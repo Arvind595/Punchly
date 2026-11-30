@@ -1,6 +1,6 @@
 // BEGIN GENERATED ASSETS
-const RELEASE = 37;
-const CACHE_NAME = 'punchly-static-v37-ff86b05a8c74';
+const RELEASE = 38;
+const CACHE_NAME = 'punchly-static-v38-8135eac9b0b6';
 const APP_ASSETS = [
   "./LICENSE",
   "./analytics-frame.html",
@@ -9,6 +9,8 @@ const APP_ASSETS = [
   "./assets/avatar-fox.svg",
   "./assets/avatar-orbit.svg",
   "./assets/avatar-whale.svg",
+  "./assets/favicon-32.png",
+  "./assets/favicon.svg",
   "./assets/fonts/comic-neue-bold.woff",
   "./assets/fonts/comic-neue-regular.woff",
   "./assets/fonts/inter-bold.woff",
@@ -21,31 +23,48 @@ const APP_ASSETS = [
   "./assets/fonts/playpen-sans-regular.woff",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
+  "./assets/icon-circle-192.png",
+  "./assets/icon-circle-512.png",
   "./assets/logo.svg",
   "./assets/punch-countryside.jpg",
   "./assets/punch-holiday.jpg",
-  "./css/style.css?v=7fd48a254e35",
-  "./js/app-tools.js?v=74d6624b1d19",
-  "./js/app.js?v=55d15889a74c",
-  "./js/attendance.js?v=0db30e083425",
+  "./css/style.css?v=3e8234a10518",
+  "./js/app-tools.js?v=20d79c1128d7",
+  "./js/app.js?v=ca16ef0d5ffa",
+  "./js/attendance.js?v=f4c889468432",
   "./js/audit.js?v=752164cdd977",
   "./js/charts.js?v=2bfe4ffaf06f",
-  "./js/export.js?v=1c6681e02ad7",
-  "./js/guided-punch.js?v=e18133dc9303",
-  "./js/holidays.js?v=7145dbe7da31",
+  "./js/export.js?v=59160d9420ef",
+  "./js/guided-punch.js?v=4367b9c3f307",
+  "./js/holidays.js?v=d3130cd55919",
   "./js/icons.js?v=74e70b32813f",
   "./js/mini-timer.js?v=51aa43dc2528",
   "./js/mobile-timer.js?v=ef5138fb4094",
   "./js/reminders.js?v=4f0d9bdc02a0",
   "./js/settings.js?v=8162426ddf7f",
   "./js/setup.js?v=8a09ae3dfd49",
-  "./js/shift.js?v=76dc0e6f7827",
-  "./js/statistics.js?v=22e5cc80e04c",
-  "./js/storage.js?v=46049c8a549b",
-  "./js/web-traffic.js?v=54ed3770121d",
-  "./manifest.webmanifest?v=2558bca903f1",
+  "./js/shift.js?v=d5fc9448130c",
+  "./js/statistics.js?v=6127110c395c",
+  "./js/storage.js?v=7da9b680fb69",
+  "./js/web-traffic.js?v=1edd3bea8e4f",
+  "./manifest.webmanifest?v=59ca960c7c16",
   "./vendor/punchly-sounds.js?v=6428b26e6b88",
   "./vendor/xlsx-0.20.3.mini.js"
+]
+  .map(path => new URL(path, self.registration.scope).href);
+const HOLIDAY_SCENES = [
+  "./assets/day_theme_assets/christmas/afternoon.webp?v=9c4907b2b3ab",
+  "./assets/day_theme_assets/christmas/evening.webp?v=ddf0005da562",
+  "./assets/day_theme_assets/christmas/morning.webp?v=e49e6bda5b3a",
+  "./assets/day_theme_assets/christmas/night.webp?v=2aa83975e800",
+  "./assets/day_theme_assets/saturday/afternoon.webp?v=f0c3b69d3c0b",
+  "./assets/day_theme_assets/saturday/evening.webp?v=46d156e73c55",
+  "./assets/day_theme_assets/saturday/morning.webp?v=6b6e4b2b378c",
+  "./assets/day_theme_assets/saturday/night.webp?v=c9201144bd0f",
+  "./assets/day_theme_assets/sunday/afternoon.webp?v=cf5ebd49f2a9",
+  "./assets/day_theme_assets/sunday/evening.webp?v=78eb3be68875",
+  "./assets/day_theme_assets/sunday/morning.webp?v=c7fdf420a9e7",
+  "./assets/day_theme_assets/sunday/night.webp?v=cf1e69099e57"
 ]
   .map(path => new URL(path, self.registration.scope).href);
 // END GENERATED ASSETS
@@ -90,6 +109,10 @@ self.addEventListener('fetch', event => {
     event.respondWith(loadHolidays(event.request));
     return;
   }
+  if (HOLIDAY_SCENES.includes(event.request.url)) {
+    event.respondWith(loadScene(event.request));
+    return;
+  }
   if (!APP_ASSETS.includes(event.request.url)) {
     if (url.origin === self.location.origin && event.request.url.includes('?v=')) {
       event.respondWith((async () => {
@@ -108,6 +131,15 @@ self.addEventListener('fetch', event => {
     return cached || fetch(event.request);
   }));
 });
+
+async function loadScene(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) await cache.put(request, response.clone()).catch(() => {});
+  return response;
+}
 
 async function loadHolidays(request) {
   try {

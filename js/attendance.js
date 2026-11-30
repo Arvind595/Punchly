@@ -11,10 +11,10 @@ const Attendance = (() => {
   const fullDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   const compactDate = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' });
 
-  function stateFor(date, today, entry) {
+  function stateFor(date, today, entry, workdays) {
     const saturday = Shift.saturdayMode(date);
     if (entry?.mode === 'leave' || entry?.mode === 'holiday') return entry.mode;
-    const sundayHoliday = Shift.isSundayHoliday(date);
+    const sundayHoliday = Shift.isSundayHoliday(date, workdays);
     const hasPunches = Shift.hasPunches(entry?.punches);
     if (!hasPunches && Shift.nationalHoliday(date)) return 'holiday';
     if (!hasPunches && !sundayHoliday && !saturday && Shift.optionalLeave(date)) return 'optional';
@@ -114,7 +114,7 @@ const Attendance = (() => {
     });
   }
 
-  function connect({ todayKey, localDateKey, entriesFor, openDay, describePunches, reserveLeave, cancelLeave }) {
+  function connect({ todayKey, localDateKey, entriesFor, workdays, openDay, describePunches, reserveLeave, cancelLeave }) {
     const grid = byId('calendarDays');
     const legend = [...byId('calendarAttendanceLegend').querySelectorAll('[data-attendance]')];
     const next = byId('calendarNext');
@@ -165,10 +165,10 @@ const Attendance = (() => {
     function showSelection() {
       const today = todayKey();
       const entry = entries.get(selected);
-      const status = stateFor(selected, today, entry);
+      const status = stateFor(selected, today, entry, workdays());
       const future = selected > today;
       const reserved = future && entry?.hasRecord && entry.mode === 'leave';
-      const holiday = Shift.calendarHoliday(selected);
+      const holiday = Shift.calendarHoliday(selected, workdays());
       const worked = Shift.hasPunches(entry?.punches);
       const detail = holiday && worked ? ` · Worked on holiday · ${holiday}` :
         holiday && status === 'holiday' ? ` · ${holiday}` :
@@ -215,7 +215,8 @@ const Attendance = (() => {
       refreshHolidayList(month.slice(0, 4));
       previous.disabled = month === '0001-01';
       next.disabled = month === '9999-12';
-      const states = dates.map(date => stateFor(date, today, entries.get(date)));
+      const scheduled = workdays();
+      const states = dates.map(date => stateFor(date, today, entries.get(date), scheduled));
       const gridKey = JSON.stringify([month, today, states]);
       if (gridKey === renderedGrid) { showSelection(); return; }
       const monthStates = new Set(states);

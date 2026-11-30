@@ -21,7 +21,7 @@ function worker() {
       const data = stores.get(name)
       return {
         addAll: async requests => { if (failAssets) throw new Error('missing asset'); requests.forEach(request => data.set(request.url, new Response('asset'))) },
-        put: async (key, value) => data.set(key, value),
+        put: async (key, value) => data.set(typeof key === 'string' ? key : key.url, value),
         match: async key => data.get(typeof key === 'string' ? key : key.url),
       }
     },
@@ -29,7 +29,7 @@ function worker() {
     match: async request => { for (const data of stores.values()) if (data.has(request.url)) return data.get(request.url); return undefined },
   }
   const context = { self, caches, URL, Request, Response, AbortController, AbortSignal, setTimeout, clearTimeout, fetch: async () => response }
-  runInNewContext(readFileSync('service-worker.js', 'utf8') + '\nthis.config = { RELEASE, CACHE_NAME, APP_ASSETS }', context)
+  runInNewContext(readFileSync('service-worker.js', 'utf8') + '\nthis.config = { RELEASE, CACHE_NAME, APP_ASSETS, HOLIDAY_SCENES }', context)
   return { handlers, stores, config: context.config, caches, self, setResponse: value => { response = value }, fail: () => { failAssets = true } }
 }
 
@@ -77,6 +77,19 @@ test('holiday requests prefer the published calendar and fall back to the bundle
   const offline = await dispatch(w.handlers.fetch, { request })
   assert.equal(offline.headers.get('X-Punchly-Offline'), '1')
   assert.equal(await offline.text(), 'asset')
+})
+
+test('holiday scenes are cached on demand after installation', async () => {
+  const w = worker()
+  const url = w.config.HOLIDAY_SCENES.find(path => path.includes('christmas/evening.webp'))
+  assert.ok(url)
+  const request = new Request(url)
+  await dispatch(w.handlers.install)
+  assert.equal(w.stores.get(w.config.CACHE_NAME).has(url), false)
+  w.setResponse(new Response('evening scene'))
+  assert.equal(await (await dispatch(w.handlers.fetch, { request })).text(), 'evening scene')
+  w.setResponse(new Response(null, { status: 503 }))
+  assert.equal(await (await dispatch(w.handlers.fetch, { request })).text(), 'evening scene')
 })
 
 test('tapping the Android timer notification focuses an open app or opens Punch', async () => {

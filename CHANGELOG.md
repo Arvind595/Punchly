@@ -2,6 +2,17 @@
 
 See the [developer changelog](docs/developer-changelog/README.md) for implementation history, commit diffs, and code references from v0 onward.
 
+## v38
+
+- Show the previous and new release highlights after updating, with options to read the full notes on GitHub or continue to Punchly.
+- Use a round logo for browser tabs and installed desktop shortcuts.
+- Add time-of-day holiday backgrounds and named asset folders. Includes Christmas and weekend scenes.
+- Treat selected Sundays as workdays across Punch, Today, Dates, Statistics, and exports while keeping named holidays and explicit leave.
+- Document every Settings section in the GitHub wiki and show aggregate Cloudflare traffic on the repository.
+- Expand the community traffic card with daily and hourly trends and device, browser, OS, country, and referrer groups.
+- Add desktop Settings navigation, request persistent browser storage, and show file details and conflicts before a backup import.
+- Recalculate timers and reminders from the current clock when Punchly returns from the background.
+
 ## v37
 
 - Show named holidays and regular Sunday and first/third Saturday holidays in Today and Punch. Starting a shift on those days requires choosing to work.

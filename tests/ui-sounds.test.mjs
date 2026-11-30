@@ -344,10 +344,11 @@ test('backup import sounds follow the committed restore, cancellation, invalid f
     addEventListener(type, handler) {
       close = handler
     },
+    querySelector: () => ({}),
   }
   const storage = {
-    validateBackup: () => {},
-    duplicateDates: () => ['2026-11-23'],
+    previewBackup: () => ({ shifts: 2, drafts: 1, weekly: 0, latestPunch: Date.parse('2026-11-23T10:00Z'),
+      overlappingDates: ['2026-11-23'], preserved: 1, added: 1, mergeBlocked: false }),
     importBackup() {
       log.push('write')
       return 2

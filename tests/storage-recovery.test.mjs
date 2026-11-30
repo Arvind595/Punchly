@@ -105,6 +105,24 @@ test('legacy history migration retries when storage could not save the imported 
   assert.equal(JSON.parse(b.data.get('punchly_history'))[0].id, 'old-week')
 })
 
+test('backup preview reports the overnight punch and overlapping dates before any writes', () => {
+  const { Storage, data } = browser()
+  Storage.saveDraft('2026-10-24', { morningIn: '08:00' })
+  Storage.saveRecord({ id: 'daily-existing', kind: 'daily', date: '2026-10-23', in: '09:00', out: '17:00' })
+  const before = [...data]
+  const result = Storage.previewBackup({ format: 'punchly-backup', version: 1, history: [
+    { id: 'incoming', kind: 'daily', date: '2026-10-23', in: '09:00', out: '17:00' },
+    { id: 'overnight', kind: 'daily', date: '2026-10-24', in: '22:00', out: '06:30' },
+  ], drafts: { '2026-10-24': { morningIn: '22:00' } } })
+  assert.equal(result.shifts, 2)
+  assert.equal(result.drafts, 1)
+  assert.equal(result.latestPunch, Date.parse('2026-10-25T06:30Z'))
+  assert.deepEqual(Array.from(result.overlappingDates), ['2026-10-24', '2026-10-23'])
+  assert.equal(result.added, 1)
+  assert.equal(result.preserved, 1)
+  assert.deepEqual([...data], before)
+})
+
 test('malformed and duplicate backup data is rejected before changing storage', () => {
   const b = browser({ punchly_history: '[]', punchly_settings: '{"displayName":"Existing"}' })
   const original = [...b.data]

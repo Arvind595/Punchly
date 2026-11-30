@@ -5,15 +5,18 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eLkzdjywByuaHFFfe/F1UV9+cfL3xNHJflUqufFeOV0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com/cdn-cgi/rum https://punchly-traffic.punchly-traffic.workers.dev/stats; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7ff">
-  <meta name="punchly-release" content="37">
+  <meta name="punchly-release" content="38">
   <meta name="description" content="A private, browser-based time tracker and weekly time-card calculator.">
   <title>Punchly | Time Tracker</title>
-  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="assets/favicon.svg" sizes="any" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-circle-192.png">
   <link rel="preload" href="assets/fonts/manrope-regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="assets/fonts/manrope-bold.woff" as="font" type="font/woff" crossorigin>
-  <link rel="manifest" href="manifest.webmanifest?v=2558bca903f1">
-  <link rel="stylesheet" href="css/style.css?v=7fd48a254e35">
+  <link rel="manifest" href="manifest.webmanifest?v=59ca960c7c16">
+  <link rel="stylesheet" href="css/style.css?v=3e8234a10518">
+  <script type="application/json" id="bundledReleaseHighlights">{"17":["National holidays and days marked Holiday get a festive scene."],"18":["The Punch background shows a countryside landscape from sunrise to night.","The mobile navigation bar and More menu follow the selected theme."],"19":["Jump to any month in Dates, look ahead at holidays, and reserve leave in advance.","Save employee details and review them before exporting. Compact mode has a tighter layout.","Playpen Sans, Nunito, and Comic Neue are available offline."],"20":["Added first-time setup and made a 12-hour clock the default for new profiles.","Added a single month and year picker. Compact Punch focuses on recorded times."],"21":["Tap the calendar heading to pick a year and month.","Punch sounds vary by time of day. Change logs are displayed in History."],"22":["Added a first-run welcome and guidance on local storage and backups.","Light and dark themes are grouped. New themes include Champagne, Lavender, and Forest.","A new profile can use the device model as its name when available."],"23":["Added the UISFX zen pack for punch confirmations, saves, and other key actions. Appearance adds volume and optional typing sounds."],"24":["First-time setup shows the Punchly title, offers offline installation first, identifies backups as .json files, and asks for confirmation before skipping.","Choose full day, half day, leave, or holiday before the day’s first punch. The prompt also recognizes scheduled Saturday holidays.","Sound effects are louder at the same volume setting.","Punchly uses the Apache License 2.0."],"25":["New setups start in Compact mode, which keeps the Punch artwork.","Removed the dial legends and added a disclosure arrow to Shift details.","The offline setup step always shows an install button, with a hosted app fallback for local copies."],"26":["Added an optional minimum lunch deduction for full days, including skipped lunch. Longer breaks deduct their full duration.","Saved shifts retain their original lunch calculation, and spreadsheet exports include the deducted lunch time."],"27":["Minimum lunch deduction is enabled by default and can be changed during setup.","Updated the welcome screen and added an option to share the Punchly install link."],"28":["Streamlined mobile History records and added an invite shortcut to the header."],"29":["Choose whether reports include change logs and recorded timestamps; full backups still retain them.","Matched the Data & backups privacy reminder to the welcome screen."],"30":["Added miniature theme previews, expanded About and privacy information, and a live mini timer countdown.","Exports use saved profile details when available, label user notes, and include the version, export type, and date in filenames."],"31":["Added backup validation, duplicate-date warnings, recovery diagnostics, quota handling, and the last backup export time.","Added report round-trip and reminder tests, and changed theme previews to vector color strips."],"32":["Added a setup completion screen, safer profile-image limits, and more efficient history and calendar updates.","Added reproducible release assets, dependency integrity checks, link checks, and a retained previous offline cache."],"33":["Added immediate punch undo, including reopening an accidental checkout, and a short guard against double taps.","Redesigned Statistics around full calendar periods with comparisons, an attendance breakdown, and work insights based on completed shifts. PNG charts use the same period aggregation. Dates marks unscheduled Sundays as holidays when they have no punches and shows a compact selected date on mobile.","Added mini timer settings for always-on-top and opacity, shift status, an overtime counter, and a shortcut back to Punch. Always on top moves the open timer immediately.","Kept desktop tabs visible while scrolling and limited mini timer controls to the desktop layout.","Put profile and export details in the Excel Timesheet header and kept the optional Change log as its own sheet. Added a weekly backup reminder and typed and final confirmations before resetting Punchly.","Limited What’s New to the latest five versions."],"34":["Added custom start and end dates to Statistics. Both dates count, and the comparison uses the preceding period of the same length.","Repaired the Project checks workflow so GitHub can run it after the Dependabot merges."],"35":["Added inclusive custom dates to record exports and a PNG holiday calendar for the year shown in Dates.","Added a year-specific holiday feed with optional leave, approval details, and offline fallback.","Added a mobile mini timer and opt-in Android timer, target-out and overtime notifications.","Added the Cloudflare page-view beacon on GitHub Pages and a public traffic panel backed by an aggregate-only Worker."],"36":["Verify backup and settings imports before clearing recovery data, resolve record ID collisions during merges, and recalculate completed daily totals from saved punches.","Protect Today from stale edits in another tab, use local dates for legacy records, and speed up repeated History lookups.","Store profile photos as small JPEG thumbnails and move existing Satoshi preferences to the bundled Inter font.","Keep a bundled holiday calendar available offline, isolate the hosted traffic beacon, and pin GitHub Actions to commit SHAs.","Limit JSON imports to 10 MB, give browser downloads more time to start, and label timesheets as self-reported records."],"37":["Show named holidays and regular Sunday and first/third Saturday holidays in Today and Punch. Starting a shift on those days requires choosing to work.","Add the selected year's holiday and optional-leave lists to Dates, with the PNG download below the lists.","Start the Android timer from Punch and display it in system notifications. Tapping the notification opens Punch.","Animate views, dialogs, and controls while respecting reduced-motion preferences.","Use day-month-year dates in the holiday file and show weekdays in Dates and the holiday PNG.","Show only the displayed month's attendance colors in Compact mode and add a local date preview command."],"38":["Show the previous and new release highlights after updating, with options to read the full notes on GitHub or continue to Punchly.","Use a round logo for browser tabs and installed desktop shortcuts.","Add time-of-day holiday backgrounds and named asset folders. Includes Christmas and weekend scenes.","Treat selected Sundays as workdays across Punch, Today, Dates, Statistics, and exports while keeping named holidays and explicit leave.","Document every Settings section in the GitHub wiki and show aggregate Cloudflare traffic on the repository.","Expand the community traffic card with daily and hourly trends and device, browser, OS, country, and referrer groups.","Add desktop Settings navigation, request persistent browser storage, and show file details and conflicts before a backup import.","Recalculate timers and reminders from the current clock when Punchly returns from the background."]}</script>
+  <script type="application/json" id="bundledHolidayScenes">{"christmas":{"afternoon":"./assets/day_theme_assets/christmas/afternoon.webp?v=9c4907b2b3ab","evening":"./assets/day_theme_assets/christmas/evening.webp?v=ddf0005da562","morning":"./assets/day_theme_assets/christmas/morning.webp?v=e49e6bda5b3a","night":"./assets/day_theme_assets/christmas/night.webp?v=2aa83975e800"},"saturday":{"afternoon":"./assets/day_theme_assets/saturday/afternoon.webp?v=f0c3b69d3c0b","evening":"./assets/day_theme_assets/saturday/evening.webp?v=46d156e73c55","morning":"./assets/day_theme_assets/saturday/morning.webp?v=6b6e4b2b378c","night":"./assets/day_theme_assets/saturday/night.webp?v=c9201144bd0f"},"sunday":{"afternoon":"./assets/day_theme_assets/sunday/afternoon.webp?v=cf5ebd49f2a9","evening":"./assets/day_theme_assets/sunday/evening.webp?v=78eb3be68875","morning":"./assets/day_theme_assets/sunday/morning.webp?v=c7fdf420a9e7","night":"./assets/day_theme_assets/sunday/night.webp?v=cf1e69099e57"}}</script>
 </head>
 <body>
   <section id="startupScreen" class="startup-screen" aria-label="Starting Punchly" hidden>
@@ -238,7 +241,7 @@
               <div><h4>Holidays</h4><ul id="calendarHolidayList"></ul></div>
               <div><h4>Optional leave</h4><ul id="calendarOptionalList"></ul></div>
             </div>
-            <p class="help-text">Sundays and the first and third Saturdays are regular holidays.</p>
+            <p class="help-text">The first and third Saturdays are regular holidays. Sunday is a holiday unless it is selected in Default workdays.</p>
             <div class="button-row">
               <button id="exportHolidayCalendar" class="btn-secondary icon-button" type="button"><span class="ui-icon" data-icon="download" aria-hidden="true"></span><span id="exportHolidayCalendarLabel">Download holiday calendar</span></button>
             </div>
@@ -349,6 +352,7 @@
     <section id="settings-view" class="tab-pane" role="tabpanel" aria-labelledby="tab-settings" hidden>
       <div class="section-heading"><h2>Settings</h2></div>
       <div class="settings-layout">
+        <nav id="settingsNavigation" class="settings-navigation desktop-only" aria-label="Settings sections"></nav>
         <details class="matte-panel appearance-panel settings-fold" open>
           <summary class="mobile-only">Appearance</summary>
           <h3 id="appearanceHeading"><span class="ui-icon" data-icon="palette" aria-hidden="true"></span> Appearance</h3>
@@ -471,6 +475,11 @@
           </div>
           <p class="help-text">Download a JSON backup of your records, drafts, and preferences, or import one from another device.</p>
           <p id="lastBackupStatus" class="help-text" role="status"></p>
+          <div class="storage-protection">
+            <h4>Storage protection</h4>
+            <p id="storageProtectionStatus" class="help-text" role="status"></p>
+            <button id="requestStorageProtection" class="btn-secondary" type="button" hidden>Request persistent storage</button>
+          </div>
           <div id="storageDiagnostics" class="storage-diagnostics" hidden>
             <strong>Data recovery</strong>
             <p id="storageDiagnosticMessage"></p>
@@ -505,6 +514,8 @@
           <summary class="mobile-only">What’s New</summary>
           <h3><span class="ui-icon" data-icon="history" aria-hidden="true"></span> What’s New</h3>
           <div class="release-notes">
+            <h4>v38</h4>
+            <ul><li>See release highlights after an update.</li><li>Check out the circular icon and new holiday scenery. Sunday follows Default workdays.</li></ul>
             <h4>v37</h4>
             <ul><li>See holiday names on Today and choose to punch in if you are working.</li><li>Browse the holiday list in Dates and show the Android timer in system notifications.</li><li>Added transitions that respect your device’s motion settings.</li></ul>
             <h4>v36</h4>
@@ -513,8 +524,6 @@
             <ul><li>Choose custom dates for record exports and download the selected year’s holiday calendar.</li><li>Open the mini timer on mobile and enable Android timer notifications in Reminders.</li><li>Added public website traffic reporting to the hosted app.</li></ul>
             <h4>v34</h4>
             <ul><li>Choose custom start and end dates in Statistics and compare the results with the preceding period of the same length.</li></ul>
-            <h4>v33</h4>
-            <ul><li>Undo a recent punch, including checkout.</li><li>Explore full-period statistics, comparisons, and an attendance breakdown. Unscheduled Sundays appear as holidays in Dates.</li><li>See your profile and export details on the Excel timesheet and get a weekly backup reminder.</li><li>Configure the desktop mini timer and see live shift status and overtime.</li></ul>
           </div>
           <p class="older-releases"><a href="https://github.com/Arvind595/Punchly/blob/main/CHANGELOG.md">Full release history on GitHub</a></p>
         </details>
@@ -543,6 +552,7 @@
           <div class="button-row">
             <button class="btn-secondary icon-button" id="settingsHelp" type="button"><span class="ui-icon" data-icon="help" aria-hidden="true"></span>How to use Punchly</button>
             <a class="btn-text" href="https://github.com/Arvind595/Punchly#how-to-use">Read the GitHub guide</a>
+            <a class="btn-text" href="https://github.com/Arvind595/Punchly/wiki/Settings">Settings reference</a>
           </div>
         </details>
         <details class="matte-panel support-panel settings-fold" open>
@@ -676,6 +686,15 @@
       </div>
     </div>
   </dialog>
+  <dialog id="releaseNoticeDialog" class="app-dialog" aria-labelledby="releaseNoticeHeading">
+    <h2 id="releaseNoticeHeading">Punchly updated</h2>
+    <p id="releaseTransition" class="release-transition"></p>
+    <div id="releaseNoticeNotes" class="release-notice-notes"></div>
+    <div class="button-row">
+      <button class="btn-primary" type="button" data-close autofocus>Continue to app</button>
+      <a id="releaseReadMore" class="btn-secondary" href="https://github.com/Arvind595/Punchly/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Read more on GitHub</a>
+    </div>
+  </dialog>
   <dialog id="firstPunchDialog" class="app-dialog" aria-labelledby="firstPunchHeading">
     <h2 id="firstPunchHeading">What type of day is today?</h2>
     <p id="firstPunchDate" class="help-text"></p>
@@ -694,7 +713,7 @@
       </div>
     </form>
   </dialog>
-  <dialog id="restoreDialog" aria-labelledby="restoreHeading">
+  <dialog id="restoreDialog" class="app-dialog" aria-labelledby="restoreHeading" aria-describedby="restorePreview">
     <h2 id="restoreHeading">Import Punchly backup</h2>
     <p id="restorePreview"></p>
     <p class="help-text">Merge keeps existing data. Replace restores the backup’s records, drafts, and settings.</p>
@@ -781,24 +800,24 @@
     <button id="toastUndo" type="button" hidden>Undo</button>
   </div>
   <script type="application/json" id="bundledHolidayCalendar">{"schemaVersion":2,"years":{"2026":{"approval":{"by":"Meltronics Systemtech HR","date":"17-11-2025"},"holidays":[{"date":"15-01-2026","name":"Makara Sankranti / Pongal"},{"date":"26-01-2026","name":"Republic Day"},{"date":"19-03-2026","name":"Ugadi"},{"date":"14-04-2026","name":"Ambedkar Jayanti"},{"date":"01-05-2026","name":"May Day"},{"date":"15-08-2026","name":"Independence Day"},{"date":"02-10-2026","name":"Gandhi Jayanti"},{"date":"20-10-2026","name":"Vijayadashami / Ayudha Pooja"},{"date":"25-12-2026","name":"Christmas"}],"optionalLeaves":[{"date":"03-04-2026","name":"Good Friday"},{"date":"27-05-2026","name":"Bakrid"},{"date":"26-08-2026","name":"Onam"},{"date":"14-09-2026","name":"Ganesh Chaturthi"}]},"2027":{"approval":{"by":"Meltronics Systemtech HR","date":"24-11-2026"},"holidays":[{"date":"15-01-2027","name":"Makara Sankranti/Pongal"},{"date":"26-01-2027","name":"Republic Day"},{"date":"10-03-2027","name":"Ramzan"},{"date":"07-04-2027","name":"Ugadi"},{"date":"14-04-2027","name":"Ambedkar Jayanti"},{"date":"09-10-2027","name":"Dussehra"},{"date":"29-10-2027","name":"Diwali"},{"date":"01-11-2027","name":"Kannada Rajyotsava"},{"date":"25-12-2027","name":"Christmas"}],"optionalLeaves":[{"date":"15-03-2027","name":"Good Friday"},{"date":"26-05-2027","name":"Bakrid"},{"date":"10-08-2027","name":"Krishna Jayanti"}]}}}</script>
-  <script src="js/shift.js?v=76dc0e6f7827"></script>
-  <script src="js/holidays.js?v=7145dbe7da31"></script>
+  <script src="js/shift.js?v=d5fc9448130c"></script>
+  <script src="js/holidays.js?v=d3130cd55919"></script>
   <script src="vendor/punchly-sounds.js?v=6428b26e6b88"></script>
   <script src="js/icons.js?v=74e70b32813f"></script>
   <script src="js/audit.js?v=752164cdd977"></script>
-  <script src="js/storage.js?v=46049c8a549b"></script>
-  <script src="js/statistics.js?v=22e5cc80e04c"></script>
+  <script src="js/storage.js?v=7da9b680fb69"></script>
+  <script src="js/statistics.js?v=6127110c395c"></script>
   <script src="js/charts.js?v=2bfe4ffaf06f"></script>
-  <script src="js/export.js?v=1c6681e02ad7"></script>
+  <script src="js/export.js?v=59160d9420ef"></script>
   <script src="js/settings.js?v=8162426ddf7f"></script>
   <script src="js/reminders.js?v=4f0d9bdc02a0"></script>
-  <script src="js/attendance.js?v=0db30e083425"></script>
+  <script src="js/attendance.js?v=f4c889468432"></script>
   <script src="js/mini-timer.js?v=51aa43dc2528"></script>
   <script src="js/mobile-timer.js?v=ef5138fb4094"></script>
-  <script src="js/guided-punch.js?v=e18133dc9303"></script>
-  <script src="js/app-tools.js?v=74d6624b1d19"></script>
+  <script src="js/guided-punch.js?v=4367b9c3f307"></script>
+  <script src="js/app-tools.js?v=20d79c1128d7"></script>
   <script src="js/setup.js?v=8a09ae3dfd49"></script>
-  <script src="js/app.js?v=55d15889a74c"></script>
-  <script src="js/web-traffic.js?v=54ed3770121d"></script>
+  <script src="js/app.js?v=ca16ef0d5ffa"></script>
+  <script src="js/web-traffic.js?v=1edd3bea8e4f"></script>
 </body>
 </html>

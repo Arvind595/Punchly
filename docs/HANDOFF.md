@@ -1,6 +1,6 @@
 # Punchly maintainer handoff
 
-This guide describes the app through v37. Start from the code in your checkout if the app version has moved on. Use the [README](../README.md#how-to-use) for the user workflow and the [changelog](../CHANGELOG.md) for release details.
+This guide describes the app through v38. Use the [README](../README.md#how-to-use) for the user workflow, the [Settings guide](SETTINGS.md) for preferences, and the [changelog](../CHANGELOG.md) for release details.
 
 ## Runtime and entry points
 
@@ -39,7 +39,11 @@ Export has its own inclusive custom range. It scopes saved entries, dated drafts
 
 ## Holiday calendar and website traffic
 
-Dates, History, Punch, Stats and exports use the effective year calendar through `Shift`. `Holidays.connect` validates the public feed before replacing its locally cached copy. Version 2 uses `DD-MM-YYYY`, while the app still accepts version 1 and normalizes both to ISO date keys. The service worker caches the bundled holiday file, and a newer validated calendar in local storage takes priority offline. Use `npm run preview:date -- DD-MM-YYYY HH:MM` to test a named holiday, weekend, or midnight rollover in an isolated localhost session. [Holiday calendar format](HOLIDAYS.md) · [Traffic Worker deployment](WEB-ANALYTICS.md)
+Dates, History, Punch, Stats and exports use the effective year calendar through `Shift`. A Sunday counts as a normal workday when selected in Default workdays, unless a named holiday or explicit day-off record takes precedence. `Holidays.connect` validates the public feed before replacing its locally cached copy. The service worker caches the bundled holiday file, and a newer validated calendar in local storage takes priority offline. The release generator catalogs provided day-period artwork. The worker caches each scene after its first successful request. Use `npm run preview:date -- DD-MM-YYYY HH:MM` to test named holidays or weekends in an isolated localhost session. [Holiday calendar format](HOLIDAYS.md) · [Artwork folders](../assets/day_theme_assets/README.md) · [Traffic Worker deployment](WEB-ANALYTICS.md)
+
+`AppTools.connectUpdates` waits for a new worker to control the page before reloading to an updated app. Once the new page opens, the startup notice compares the current version with the acknowledged version stored locally. It can recover the previous version from the update session or retained caches. `release:sync` embeds release notes from the changelog and the list of available holiday scenes.
+
+Desktop Settings uses a section sidebar. Mobile retains an accordion. The resume handlers in `js/app.js` refresh attendance, reminders, and both timers from the current clock when the page becomes visible, focused, or active again.
 
 ## Preferences and browser features
 
@@ -51,6 +55,8 @@ Dates, History, Punch, Stats and exports use the effective year calendar through
 - **External actions.** The main hostname is used for the install and invite flows. The support form builds an email draft and includes device details only when selected. Bundled fonts work offline, and legacy Satoshi preferences resolve to Inter.
 
 ## Data, backups, and recovery
+
+`AppTools.connectStorageProtection` checks existing persistent storage and requests it on the first trusted click on a supported origin. Data & backups provides status and a retry button. `Storage.previewBackup` validates the file and reads a comparison against current records before presenting Merge or Replace. The import performs its own validation and keeps the existing rollback path.
 
 | Item | Current contract |
 | --- | --- |

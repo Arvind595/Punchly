@@ -61,7 +61,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const startup = AppTools.connectStartup(version);
   Icons.init();
-  connectClientLayout();
+  const settingsSections = connectClientLayout();
+  AppTools.connectStorageProtection();
   const initialUpdate = AppTools.connectUpdates(version, localDateKey, toast);
   AppTools.connectHelp(version);
   AppTools.connectInvite(toast);
@@ -86,8 +87,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const mobileTimerNotifications = MobileTimerNotifications.connect(settings);
   document.getElementById('miniTimerToggle').hidden = mobileTimerNotifications.android;
   document.getElementById('desktopTimerSettings').hidden = mobileTimerNotifications.android;
+  settingsSections.refresh();
   const attendance = Attendance.connect({
-    todayKey: () => localDateKey(new Date()), localDateKey, entriesFor: readDayEntries,
+    todayKey: () => localDateKey(new Date()), localDateKey, entriesFor: readDayEntries, workdays: () => settings.workdays,
     openDay: openDailyLog, describePunches, reserveLeave, cancelLeave
   });
   const androidTimerButton = document.getElementById('mobileMiniTimerToggle');
@@ -98,7 +100,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   navigator.serviceWorker?.addEventListener('controllerchange', () => syncMobileTimer());
   window.addEventListener('punchly:notification-permission', () => syncMobileTimer());
-  window.addEventListener('focus', () => syncMobileTimer());
   miniTimer = MiniTimer.connect({
     desktop: () => !handheld.matches && !mobileTimerNotifications.android, snapshot: timerSnapshot, preferences: () => settings,
     openMain() {
@@ -123,21 +124,26 @@ document.addEventListener('DOMContentLoaded', () => {
   workDate.value = todayKey;
   restoreToday();
   scheduleTrackingRefresh();
+  function refreshAfterResume() {
+    if (!document.hidden) refreshTracking(new Date(), true);
+  }
   document.addEventListener('visibilitychange', () => {
-    syncMobileTimer();
-    if (document.hidden) return;
-    refreshTracking();
-    refreshGuided();
-    holidayFeed.refresh();
+    if (document.hidden) syncMobileTimer();
+    else refreshAfterResume();
   });
+  document.addEventListener('resume', refreshAfterResume);
+  window.addEventListener('pageshow', refreshAfterResume);
+  window.addEventListener('focus', refreshAfterResume);
   window.addEventListener('storage', event => {
     if (event.key === Storage.resetKey && event.newValue) {
       reopenAfterReset();
       return;
     }
     if (event.key === Storage.keys.SETTINGS) {
+      const wasWorkingSunday = settings.workdays.includes(0);
       Object.assign(settings, Storage.getSettings());
       preferences.refresh();
+      if (wasWorkingSunday !== settings.workdays.includes(0)) refreshScheduledDay();
       updateStatistics();
       syncMobileTimer();
     }
@@ -287,15 +293,47 @@ document.addEventListener('DOMContentLoaded', () => {
     activateTab(document.getElementById('tab-settings'));
     const heading = document.getElementById('profileHeading');
     const profile = heading.closest('details');
-    profile.open = true;
+    settingsSections.select(profile);
     (handheld.matches ? profile.querySelector('summary') : heading).focus();
   });
 
   function connectClientLayout() {
+    const navigation = document.getElementById('settingsNavigation');
+    let selected = settingsFolds[0];
+    const sectionButtons = settingsFolds.map((panel, index) => {
+      panel.id ||= `settings-section-${index + 1}`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn-text';
+      button.textContent = panel.querySelector('summary').textContent;
+      button.setAttribute('aria-controls', panel.id);
+      button.addEventListener('click', () => select(panel));
+      navigation.append(button);
+      return button;
+    });
+    function refresh() {
+      if (selected.hidden) selected = settingsFolds.find(panel => !panel.hidden);
+      settingsFolds.forEach((panel, index) => {
+        const active = panel === selected;
+        panel.toggleAttribute('data-settings-current', active);
+        if (!handheld.matches) panel.open = active;
+        sectionButtons[index].hidden = panel.hidden;
+        sectionButtons[index].setAttribute('aria-current', String(active));
+      });
+    }
+    function select(panel) {
+      selected = panel;
+      if (handheld.matches) panel.open = true;
+      refresh();
+      if (document.getElementById('settings-view').hidden === false) {
+        window.dispatchEvent(new Event('punchly:settings-opened'));
+      }
+    }
     function syncLayout() {
       const mobile = handheld.matches;
       document.documentElement.dataset.layout = mobile ? 'mobile' : 'desktop';
-      settingsFolds.forEach(panel => { panel.open = !mobile; });
+      if (mobile) settingsFolds.forEach(panel => { panel.open = false; });
+      refresh();
       if (mobile) miniTimer?.close();
       setTabMenu(false);
     }
@@ -313,6 +351,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const expanded = document.getElementById('shiftSummary').classList.toggle('mobile-expanded');
       summaryToggle.setAttribute('aria-expanded', String(expanded));
     });
+    return { select, refresh };
   }
 
   function connectMobileHaptics() {
@@ -332,7 +371,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (section === 'tracking') {
       if (!hasShiftTarget && !dayInputs.some(input => input.value)) shiftTarget.value = settings.targetShift;
       historyRange.value = settings.historyRange;
-      renderDay();
+      refreshScheduledDay();
       refreshDayLogs();
     }
     if (section === 'tracking' || section === 'reminders') {
@@ -343,6 +382,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (section === 'appearance' || section === 'tracking') updateStatistics();
     refreshGuided();
     miniTimer.refresh();
+  }
+  function refreshScheduledDay() {
+    if (!Shift.hasPunches(readPunches())) restoreToday();
+    renderDay();
+    refreshGuided();
+    if (!document.getElementById('calendar-view').hidden) attendance.refresh();
   }
   function punchNow(field) {
     if (guidedPunch.isGuarded()) return;
@@ -468,7 +513,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const hadPunches = dayInputs.some(input => input.value);
     manualPunchSounds.clear();
     dayInputs.forEach(input => { input.value = ''; });
-    if (Shift.calendarHoliday(selectedDay())) shiftMode.value = logInput(selectedDay()).mode;
+    if (Shift.calendarHoliday(selectedDay(), settings.workdays)) shiftMode.value = logInput(selectedDay()).mode;
     if (updateDayDraft()) toast('Punches cleared.', hadPunches ? 'delete' : null);
     else UiSounds.play('error');
   });
@@ -642,8 +687,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(scheduleTrackingRefresh, 60000 - (Date.now() % 60000));
   }
 
-  function refreshTracking() {
-    const now = new Date();
+  function refreshTracking(now = new Date(), resumed = false) {
     if (!document.hidden) holidayFeed.refresh();
     reminders.checkBackup(now);
     const nextDay = localDateKey(now);
@@ -665,7 +709,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const minute = Math.floor(now.getTime() / 60000);
-    if (minute !== lastRenderedMinute) {
+    if (resumed || minute !== lastRenderedMinute) {
       lastRenderedMinute = minute;
       renderDay(now);
       refreshDayLogs(now);
@@ -793,7 +837,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function logInput(date, record, draft) {
     const source = draft || record?.punches || { morningIn: record?.in, eveningOut: record?.out === '--:--' ? '' : record?.out };
-    const holiday = Shift.calendarHoliday(date);
+    const holiday = Shift.calendarHoliday(date, settings.workdays);
     const savedMode = draft?.mode ?? record?.mode;
     const scheduled = Shift.nationalHoliday(date) ? 'holiday' : Shift.saturdayMode(date) || 'holiday';
     const mode = Shift.normalizeMode(holiday && savedMode !== 'leave' && !Shift.hasPunches(source) ? scheduled : savedMode);
@@ -840,7 +884,7 @@ document.addEventListener('DOMContentLoaded', () => {
     entry.notes = Shift.saturdayNotes(entry.notes, date, Shift.parseTime(entry.punches.morningIn) !== null);
     const status = isDraft
       ? (result.error ? 'Draft · Check punches' : dayOff ? `Draft · ${Shift.label(entry.mode)}` : 'Draft')
-      : Shift.recordStatus(record);
+      : Shift.recordStatus(record, settings.workdays);
     const live = isDraft || !record?.out;
     const total = dayOff || (live && result.error) ? null : live ? result.total : record.totalMinutes;
     return { date, ...entry, status, total, target: result.target, analyticsTarget: isDraft ? result.target : record.targetMinutes,
@@ -1122,7 +1166,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderDay(now = new Date()) {
     const mode = shiftMode.value;
     const dayOff = Shift.isHoliday(mode, readPunches());
-    const holiday = mode !== 'leave' && Shift.calendarHoliday(selectedDay());
+    const holiday = mode !== 'leave' && Shift.calendarHoliday(selectedDay(), settings.workdays);
     const holidayView = dayOff && holiday;
     todayView.dataset.dayOff = String(dayOff);
     const half = mode === 'half';
@@ -1602,7 +1646,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const amount = document.createElement('td');
       amount.textContent = Shift.isHoliday(record.mode, record.punches) || record.entryStatus === 'No punch' ? '—' : formatDuration(record.totalMinutes || 0);
       tr.append(amount);
-      const status = document.createElement('td'); status.textContent = Shift.recordStatus(record); tr.append(status);
+      const status = document.createElement('td'); status.textContent = Shift.recordStatus(record, settings.workdays); tr.append(status);
       const actions = document.createElement('td'); actions.className = 'action-cell';
       const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'btn-text icon-button';
       edit.append(Icons.make('edit'), 'Edit');
@@ -1699,5 +1743,9 @@ document.addEventListener('DOMContentLoaded', () => {
   holidayFeed.refresh();
   window.addEventListener('online', () => holidayFeed.refresh(true));
   document.getElementById('refreshPage').addEventListener('click', () => holidayFeed.refresh(true));
-  startup.finish(initialUpdate, setup.open);
+  startup.finish(initialUpdate, () => {
+    const returning = !Storage.needsSetup();
+    AppTools.showReleaseNotice(version, returning);
+    if (!returning) setup.open();
+  });
 });

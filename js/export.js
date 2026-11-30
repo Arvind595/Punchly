@@ -140,9 +140,10 @@
   }
 
   function recordRows(records, includeLogs) {
+    const { workdays } = Storage.getSettings();
     return records.map(record => [
       record.date, record.kind === 'weekly' ? 'Weekly' : 'Daily', record.title || '', record.totalMinutes || 0,
-      Shift.recordStatus(record),
+      Shift.recordStatus(record, workdays),
       record.punches?.morningIn || record.in || '', record.punches?.lunchOut || '', record.punches?.lunchReturn || '', record.punches?.eveningOut || record.out || '',
       record.notes ? `User notes: ${record.notes}` : '', record.schedule ? JSON.stringify(record.schedule) : '',
       record.kind === 'daily' ? Shift.label(record.mode) : '',
@@ -448,16 +449,27 @@
     } catch (error) { exportOutcome(UiSounds.play, 'The settings file could not be created.'); return; }
     exportOutcome(UiSounds.play);
   };
-  function chooseRestoreMode(backup, respond) {
+  function chooseRestoreMode(preview, respond) {
     const dialog = document.getElementById('restoreDialog');
-    const count = backup.history.length;
-    const duplicates = Storage.duplicateDates?.(backup) || [];
-    const conflict = duplicates.length ? ` ${duplicates.length} attendance ${duplicates.length === 1 ? 'date already exists' : 'dates already exist'}; Merge keeps existing records for those dates.` : '';
+    const quantity = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+    const format = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+    const calendarDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
+    const { overlappingDates: dates, mergeBlocked } = preview;
+    const examples = dates.slice(0, 4).map(date => calendarDate.format(new Date(`${date}T00:00:00Z`))).join(', ');
+    const conflicts = dates.length ? `${dates.length} attendance ${dates.length === 1 ? 'date already exists' : 'dates already exist'} (${examples}${dates.length > 4 ? ', …' : ''}). Merge keeps existing shifts and local drafts on those dates when they overlap.` : '';
+    const summary = [
+      `This backup contains ${quantity(preview.shifts, 'saved shift')}, ${quantity(preview.drafts, 'draft')}, and ${quantity(preview.weekly, 'weekly report')}.`,
+      preview.latestPunch === null ? 'No punches are recorded in this backup.' : `Latest punch on ${format.format(preview.latestPunch)}.`,
+      mergeBlocked ? 'Merge is unavailable because a weekly report ID matches an existing daily record.' :
+        `Merge adds ${quantity(preview.added, 'saved record')} and keeps ${quantity(preview.preserved, 'existing matching record')}.`,
+      conflicts
+    ].filter(Boolean).join('\n');
     if (typeof dialog.showModal !== 'function') {
-      const choice = prompt(`Import ${count} records.${conflict} Type MERGE to keep existing data or REPLACE to restore the backup.`);
-      return Promise.resolve(choice?.trim().toLowerCase());
+      const choice = prompt(`${summary}\nType ${mergeBlocked ? 'REPLACE to restore the backup' : 'MERGE to keep existing data or REPLACE to restore the backup'}.`)?.trim().toLowerCase();
+      return Promise.resolve(mergeBlocked && choice === 'merge' ? 'cancel' : choice);
     }
-    document.getElementById('restorePreview').textContent = `This backup contains ${count} saved ${count === 1 ? 'record' : 'records'}.${conflict}`;
+    document.getElementById('restorePreview').textContent = summary;
+    dialog.querySelector('button[value="merge"]').disabled = mergeBlocked;
     return new Promise(resolve => {
       dialog.returnValue = 'cancel';
       dialog.showModal();
@@ -488,8 +500,7 @@
         respond('success');
         return true;
       }
-      Storage.validateBackup(backup);
-      const mode = await chooseRestoreMode(backup, respond);
+      const mode = await chooseRestoreMode(Storage.previewBackup(backup), respond);
       if (mode !== 'merge' && mode !== 'replace') { respond('cancel'); return false; }
       const count = Storage.importBackup(backup, mode === 'merge');
       window.dispatchEvent(new CustomEvent('punchly:backup-imported'));

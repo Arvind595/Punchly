@@ -231,7 +231,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .today-layout, .settings-layout { display: grid; gap: 1rem; }
 .today-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; }
-.settings-layout { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
+.settings-layout { grid-template-columns: minmax(0, 1fr); align-items: start; }
+[data-layout="desktop"] .settings-layout { grid-template-columns: clamp(10rem, 22vw, 14rem) minmax(0, 1fr); }
+[data-layout="desktop"] .settings-layout > .settings-fold:not([data-settings-current]) { display: none; }
+.settings-navigation { display: grid; gap: .2rem; padding: .4rem; border: 1px solid var(--border-color); border-radius: 12px; background: var(--surface-color); }
+.settings-navigation button { min-width: 0; text-align: start; padding-inline: .65rem; color: var(--text-secondary); }
+.settings-navigation button[aria-current="true"] { color: var(--accent-color); background: var(--input-bg); font-weight: 750; }
+.storage-protection { margin-block: .85rem; }
+.storage-protection p { margin-block: .3rem .5rem; }
+#restorePreview { white-space: pre-line; }
 .calculation-panel {
   min-width: 0;
   padding: clamp(1.15rem, 3.2vw, 1.75rem);
@@ -321,6 +329,10 @@ textarea { resize: vertical; }
 .punch-scenery[data-scene="night"]::before { background-position: 100% 100%; }
 .punch-scenery[data-scene="holiday"]::before {
   background-image: url('../assets/punch-holiday.jpg'); background-size: 100% 100%;
+}
+.punch-scenery[data-special-scene]::before {
+  background-image: var(--special-scene), url('../assets/punch-holiday.jpg');
+  background-size: cover, 100% 100%; background-position: center;
 }
 .punch-scenery::after {
   inset: 0;
@@ -691,6 +703,11 @@ dialog::backdrop { background: rgb(16 12 24 / 62%); }
 dialog p { margin-top: .65rem; }
 dialog .button-row { margin-top: 1rem; }
 dialog.app-dialog[open] { position: fixed; inset: 0; margin: auto; max-height: 90vh; overflow: auto; z-index: 30; }
+.release-transition { color: var(--accent-color); font-weight: 750; }
+.release-notice-notes { margin-block: 1rem; }
+.release-notice-notes h3 { font-size: 1rem; margin-top: .9rem; }
+.release-notice-notes ul { margin: .4rem 0 0; padding-inline-start: 1.25rem; }
+.release-notice-notes li + li { margin-top: .35rem; }
 .calendar-picker h2 { font-size: 1.3rem; }
 .decade-toolbar { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: .45rem; text-align: center; margin-top: .65rem; }
 .calendar-picker-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; margin-top: .55rem; }

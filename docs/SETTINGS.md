@@ -1,0 +1,92 @@
+# Punchly Settings
+
+This guide covers Punchly v38. Check the version number next to the app name if a control or behavior differs.
+
+Open **Settings** in the desktop navigation or under **More** on mobile. On desktop, choose a section from the sidebar. On mobile, expand a section in the list. Settings are saved to the current browser profile. Use **Export settings** to copy them to another device, or **Export backup** to include attendance records.
+
+## Appearance
+
+| Setting | What it controls |
+|---|---|
+| App theme | **Match device** follows the operating system’s light and dark preference. The light themes are Periwinkle, Ocean, Mint, Peach, Berry, Marigold, Champagne, and Lavender. The dark themes are Midnight, Lagoon, Ember, Graphite, AMOLED Black, and Forest. The default is Periwinkle. |
+| Font | Choose System, Manrope, Inter, Arial, Verdana, Tahoma, Trebuchet MS, Georgia, Courier New, Playpen Sans, Nunito, or Comic Neue. Punchly defaults to Manrope. Bundled fonts work offline, and system font choices use the fonts available on your device. |
+| Compact mode | On by default. Reduces secondary detail around Punch and Today, and shows only the attendance legend colors used in the selected month. Turn it off to see the full legend and expanded detail. Use **Show shift details** in Today to expand the editor while keeping Compact mode on. |
+| Mobile haptics | On by default. Uses short vibrations for presses on supported touch devices. Browser and device settings control vibration availability. |
+| In-app audio | On by default. Plays cues for actions such as punching, saving, and errors. Browsers generally require a tap or key press before allowing audio. Device alerts use separate permission. |
+| Sound volume | Adjusts app audio from 0% to 100%. The default is 70%. |
+| Typing sounds | Off by default. Adds a typing cue when in-app audio is enabled. |
+| Motion | Follows your device’s reduced-motion setting automatically. |
+
+## Profile
+
+| Setting or action | What it controls |
+|---|---|
+| Display name | Appears in the app and on reports. A blank profile can use a device name until you enter your own. Punchly may prompt for a name before exporting a report. |
+| Employee ID, employee email, role, department | Optional details used in report headers. They are stored in this browser and included in settings exports and backups. |
+| Profile icon | Choose Fox, Whale, Fern, Coffee, Orbit, or Initials. Initials come from your display name. |
+| Choose photo | Pick a JPEG, PNG, or WebP up to 5 MB. Use zoom and horizontal or vertical positioning to crop it, then choose **Use photo**. Punchly saves a small local JPEG thumbnail. |
+| Remove photo | Returns to the selected profile icon. |
+| Save profile | Applies the name, employee details, and icon. |
+| Delete profile | Clears the saved profile and photo after confirmation. Attendance records and other preferences stay in the browser. |
+
+## Tracking defaults
+
+| Setting | What it controls |
+|---|---|
+| Daily work target | The full-day net working time. The default is 8h 20m and excludes lunch. A half day uses half the target, rounded up to the next minute when needed. |
+| Lunch limit | The expected lunch length in minutes. The default is 45. It helps estimate checkout and flag long breaks. |
+| Always deduct at least the lunch limit on full days | On by default. With a 45-minute limit, a 30-minute break deducts 45 minutes and a 60-minute break deducts 60. Turn it off to deduct actual break time on full days. Half days have no lunch deduction. New and unfinished shifts use the current setting, while saved completed shifts keep their recorded policy. |
+| Time format | Choose 12 hour or 24 hour for clock labels. The default is 12 hour. |
+| Starting history range | The initial range for History and Statistics. Choose This week, This month, This year, or All time. The default is This week. Change the range on either page for a specific review. |
+| Default workdays | Monday through Saturday are selected by default. A selected Sunday is a normal workday unless it is a named holiday or recorded as leave or holiday. The first and third Saturdays stay scheduled holidays. Use **Work this holiday** on an off day to start a shift deliberately. Workdays also affect the missing-punch statistics and timed reminders. |
+| Save preferences | Applies these settings to the app. |
+
+## Reminders and Android mini timer
+
+| Setting or action | What it controls |
+|---|---|
+| Punch in | A daily reminder to start work when a punch is due. Leave it blank to turn it off. |
+| Lunch out and lunch return | Separate times for the two lunch punches on applicable shifts. Leave either blank to turn that reminder off. |
+| Punch out | A reminder to end an active shift. Leave it blank to turn it off. |
+| When the work target is reached | An alert when recorded work reaches the daily target. It is off by default. |
+| Show timer in notifications | On Android, shows the active shift in the system notification panel with the current state, estimated target out, and time remaining. It is off by default. The **Show timer in notifications** button on Punch can enable it and post an active shift again after dismissal. |
+| Target-out reminder | On by default for the Android timer. Alerts once when the active shift reaches the target. |
+| Overtime notification | Off by default. Alerts once when the Android timer enters overtime. |
+| Enable device alerts | Requests browser notification permission. If blocked, allow Punchly through the browser’s site settings and Android’s notification settings. On Android, tapping a timer notification returns to Punch. The system can keep the notification visible when minimized, and updates can pause if the browser suspends the app. |
+| Save reminders | Applies the reminder times and timer options. Timed reminders follow Default workdays. |
+
+## Desktop mini timer
+
+| Setting | What it controls |
+|---|---|
+| Always on top | On by default. Tries to open the timer in a floating window on supported desktop browsers. Turn it off to bring the timer back into Punchly. |
+| Opacity | Sets the timer display from 50% to 100%. The default is 100%. Use **Save opacity** to apply the change. |
+
+Open **Mini timer** in the desktop toolbar. It follows your app theme and shows the current shift state, worked time, target out, and countdown or overtime. Click the timer heading to return to Punch.
+
+## Data and backups
+
+| Action | What it does |
+|---|---|
+| Export backup | Downloads JSON with attendance, drafts, change logs, and preferences. The timestamp records when the browser started the download. Keep backups somewhere safe. |
+| Export settings | Downloads preferences and profile details without the attendance history. |
+| Import backup | Reads a Punchly JSON file and previews saved shifts, drafts, the latest punch, and overlapping dates. **Merge** preserves existing daily dates and adds missing records. **Replace** restores the records and preferences from the file. A settings-only import applies preferences while keeping records. |
+| Request persistent storage | Asks the browser to protect this origin against automatic storage eviction. Punchly also requests protection after the first real interaction in supported browsers. The Data & backups section shows whether it was granted. Keep regular backups for manual browser data clearing or device changes. |
+| Download recovery data | Available when Punchly detects storage problems or a pending restore. It downloads the original saved data for recovery. |
+| Restore recovery copy | Restores the temporary pre-import copy when available. Use it to recover from an interrupted restore. |
+| Reset Punchly | Clears local records, drafts, profile, and preferences. Punchly offers a backup and requires typing `CONFIRM` followed by a final confirmation. |
+
+Punchly reminds you about backups after a week with no recent backup or reminder. Clearing browser storage or switching profiles can make local records unavailable. Attendance is stored on the device and does not sync automatically.
+
+## Install, updates, and support
+
+| Setting or action | What it does |
+|---|---|
+| Install Punchly | Opens the browser's install prompt when available, or explains where to find the install command. The hosted app supports offline caching after a successful online visit. |
+| Desktop shortcuts | Alt+1 records morning in, Alt+2 lunch out, Alt+3 lunch return, and Alt+4 evening out. Punchly offers Undo immediately after a punch. |
+| What’s New | Shows recent releases. After a version change, the release dialog shows the new and previous release notes and offers **Continue to app** or **Read more on GitHub**. |
+| About and help | Explains Punchly’s features, privacy, open-source license, and the app’s basic workflows. Hosted traffic totals describe the website and are separate from your attendance data. |
+| Report an issue or Request a feature | Opens an email draft for you to review and send. The optional device and browser details help diagnose the issue. |
+| Invite a friend | Shares or copies the public install link. |
+
+Visit the [Punchly repository](https://github.com/Arvind595/Punchly) for the full user guide and change history.

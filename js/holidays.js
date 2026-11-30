@@ -19,6 +19,21 @@ const Holidays = (() => {
   }
   const displayDate = date => date.split('-').reverse().join('-');
   const weekday = date => weekdayFormat.format(new Date(`${date}T12:00:00Z`));
+  const sceneAliases = new Map([
+    ['makara-sankranti-pongal', 'makara-sankranti'], ['makar-sankranti', 'makara-sankranti'],
+    ['pongal', 'makara-sankranti'], ['may-day', 'labour-day'], ['labor-day', 'labour-day'],
+    ['dr-b-r-ambedkar-jayanti', 'ambedkar-jayanti'], ['maha-shivratri', 'maha-shivaratri'],
+    ['dussehara', 'dussehra'], ['vijayadashami', 'dussehra'], ['vijayadashami-ayudha-pooja', 'dussehra'],
+    ['diwali', 'deepavali'], ['eid-al-fitr', 'ramzan'], ['eid-al-adha', 'bakrid'],
+    ['janmashtami', 'krishna-jayanti'], ['sri-krishna-janmashtami', 'krishna-jayanti'],
+    ['1st-saturday-holiday', 'saturday'], ['3rd-saturday-holiday', 'saturday']
+  ]);
+
+  function sceneFor(scenes, name, period) {
+    const label = String(name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const folder = sceneAliases.get(label) || label;
+    return Object.hasOwn(scenes, folder) ? scenes[folder]?.[period] : undefined;
+  }
 
   function validate(data) {
     const version = data?.schemaVersion;
@@ -91,5 +106,5 @@ const Holidays = (() => {
     return { refresh };
   }
 
-  return { validate, connect, displayDate, weekday };
+  return { validate, connect, displayDate, weekday, sceneFor };
 })();

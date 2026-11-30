@@ -64,6 +64,15 @@ test('opening the local HTML uses the bundled holiday calendar', () => {
   assert.equal(Shift.calendarHoliday('2027-03-22'), 'Regional festival')
 })
 
+test('holiday artwork resolves aliases and uses only the requested day period', () => {
+  const { Holidays } = browser()
+  const scenes = { deepavali: { evening: 'diwali.webp' }, saturday: { morning: 'sat.webp' } }
+  assert.equal(Holidays.sceneFor(scenes, 'Diwali', 'evening'), 'diwali.webp')
+  assert.equal(Holidays.sceneFor(scenes, '3rd Saturday holiday', 'morning'), 'sat.webp')
+  assert.equal(Holidays.sceneFor(scenes, 'Diwali', 'night'), undefined)
+  assert.equal(Holidays.sceneFor(scenes, 'Christmas', 'morning'), undefined)
+})
+
 test('the holiday feed overrides only its listed years', async () => {
   const { Shift, Holidays, Attendance } = browser()
   const feed = Holidays.connect(() => {})

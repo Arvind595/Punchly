@@ -2,3 +2,4 @@ node_modules/
 .dev.vars*
 .env*
 .wrangler/
+/assets/day_theme_assets/*.png

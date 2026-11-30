@@ -109,6 +109,8 @@ const GuidedPunch = (() => {
     const metrics = byId('guidedMetrics');
     const skipLunch = byId('guidedSkipLunch');
     const status = byId('guidedStatus');
+    const scenes = JSON.parse(byId('bundledHolidayScenes').textContent);
+    let lastScene;
     let displayed;
     let lastAction = -Infinity;
     const isGuarded = () => performance.now() - lastAction < 600;
@@ -136,6 +138,13 @@ const GuidedPunch = (() => {
       const period = Shift.dayPeriod(now);
       dial.dataset.period = period;
       scenery.dataset.scene = shift.mode === 'holiday' || holiday ? 'holiday' : period;
+      const asset = Holidays.sceneFor(scenes, holiday || Shift.optionalLeave(shift.date), period);
+      if (asset !== lastScene) {
+        lastScene = asset;
+        scenery.toggleAttribute('data-special-scene', Boolean(asset));
+        if (asset) scenery.style.setProperty('--special-scene', `url("${new URL(asset, document.baseURI).href}")`);
+        else scenery.style.removeProperty('--special-scene');
+      }
       primary.hidden = !next;
       if (next) {
         const step = steps.find(([field]) => field === next);

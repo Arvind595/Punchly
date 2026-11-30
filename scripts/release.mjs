@@ -12,13 +12,16 @@ const normalized = (file, bytes) => file === 'LICENSE' || textTypes.has(extname(
   ? Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'))
   : bytes
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+const holidayScenePath = /^assets\/day_theme_assets\/([a-z]+(?:-[a-z]+)*)\/(morning|afternoon|evening|night)\.webp$/
 async function readAsset(file) { return normalized(file, await readFile(join(root, file))) }
 async function walk(directory) {
   const result = []
   for (const entry of await readdir(join(root, directory), { withFileTypes: true })) {
     const name = `${directory}/${entry.name}`
     if (entry.isDirectory()) result.push(...await walk(name))
-    else if (/\.(?:svg|png|jpe?g|woff)$/i.test(name)) result.push(name)
+    else if (name.startsWith('assets/day_theme_assets/')) {
+      if (holidayScenePath.test(name)) result.push(name)
+    } else if (/\.(?:svg|png|jpe?g|woff)$/i.test(name)) result.push(name)
   }
   return result
 }
@@ -49,12 +52,28 @@ for (const [file, limit] of Object.entries(config.assetBudgets || {})) {
   if (!entries[file] || entries[file].bytes > limit) throw new Error(`Asset is missing or exceeds its size budget: ${file}`)
 }
 const urlFor = file => `./${file}${versioned.includes(file) ? `?v=${entries[file].sha256.slice(0, 12)}` : ''}`
+const sceneFiles = assets.filter(file => holidayScenePath.test(file))
+const sceneUrls = sceneFiles.map(file => `./${file}?v=${entries[file].sha256.slice(0, 12)}`)
+const scenes = {}
+for (const [i, file] of sceneFiles.entries()) {
+  if (entries[file].bytes > 200000) throw new Error(`Holiday scene exceeds 200 KB: ${file}`)
+  const [, slug, period] = holidayScenePath.exec(file)
+  const times = scenes[slug] ??= {}
+  times[period] = sceneUrls[i]
+}
 let html = (await readFile(join(root, 'index.html'), 'utf8')).replace(/\r\n/g, '\n')
 const holidayCalendar = JSON.parse(await readFile(join(root, 'config/holidays.json'), 'utf8'))
-const holidayTag = /(<script type="application\/json" id="bundledHolidayCalendar">)[\s\S]*?(<\/script>)/
-if (!holidayTag.test(html)) throw new Error('Missing bundled holiday calendar')
-const holidayJson = JSON.stringify(holidayCalendar).replace(/</g, '\\u003c')
-html = html.replace(holidayTag, (_, start, end) => `${start}${holidayJson}${end}`)
+const highlights = {}
+let release
+for (const line of (await readFile(join(root, 'CHANGELOG.md'), 'utf8')).split(/\r?\n/)) {
+  if (/^#{1,3} /.test(line)) release = /^#{2,3} v(\d+)$/.exec(line.trim())?.[1]
+  else if (release && line.startsWith('- ')) (highlights[release] ??= []).push(line.slice(2).replace(/[`*]/g, ''))
+}
+for (const [id, data] of Object.entries({ bundledHolidayCalendar: holidayCalendar, bundledReleaseHighlights: highlights, bundledHolidayScenes: scenes })) {
+  const tag = new RegExp(`(<script type="application/json" id="${id}">)[\\s\\S]*?(</script>)`)
+  if (!tag.test(html)) throw new Error(`Missing bundled data: ${id}`)
+  html = html.replace(tag, (_, start, end) => `${start}${JSON.stringify(data).replace(/</g, '\\u003c')}${end}`)
+}
 const { endpoint } = JSON.parse(await readFile(join(root, 'config/traffic.json'), 'utf8'))
 const trafficUrl = endpoint ? new URL(endpoint) : null
 if (trafficUrl && (trafficUrl.protocol !== 'https:' || trafficUrl.username || trafficUrl.password ||
@@ -75,7 +94,8 @@ const oldWorker = (await readFile(join(root, 'service-worker.js'), 'utf8')).repl
 if (!oldWorker.includes('// BEGIN GENERATED ASSETS') || !oldWorker.includes('// END GENERATED ASSETS')) throw new Error('Service-worker asset markers are missing')
 const workerTemplate = oldWorker.replace(/\/\/ BEGIN GENERATED ASSETS[\s\S]*?\/\/ END GENERATED ASSETS/, '// GENERATED ASSETS')
 const cacheDigest = hash(Buffer.from(JSON.stringify([config.version, entries, hash(Buffer.from(html)), hash(Buffer.from(workerTemplate))]))).slice(0, 12)
-const block = `// BEGIN GENERATED ASSETS\nconst RELEASE = ${config.version};\nconst CACHE_NAME = 'punchly-static-v${config.version}-${cacheDigest}';\nconst APP_ASSETS = ${JSON.stringify(assets.map(urlFor), null, 2)}\n  .map(path => new URL(path, self.registration.scope).href);\n// END GENERATED ASSETS`
+const eagerAssets = assets.filter(file => !holidayScenePath.test(file))
+const block = `// BEGIN GENERATED ASSETS\nconst RELEASE = ${config.version};\nconst CACHE_NAME = 'punchly-static-v${config.version}-${cacheDigest}';\nconst APP_ASSETS = ${JSON.stringify(eagerAssets.map(urlFor), null, 2)}\n  .map(path => new URL(path, self.registration.scope).href);\nconst HOLIDAY_SCENES = ${JSON.stringify(sceneUrls, null, 2)}\n  .map(path => new URL(path, self.registration.scope).href);\n// END GENERATED ASSETS`
 const worker = oldWorker.replace(/\/\/ BEGIN GENERATED ASSETS[\s\S]*?\/\/ END GENERATED ASSETS/, block)
 entries['index.html'] = { sha256: hash(Buffer.from(html)), bytes: Buffer.byteLength(html) }
 entries['service-worker.js'] = { sha256: hash(Buffer.from(worker)), bytes: Buffer.byteLength(worker) }

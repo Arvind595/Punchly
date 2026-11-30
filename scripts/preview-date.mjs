@@ -18,7 +18,7 @@ const assets = new Set([...Object.keys(manifest.assets), ...manifest.mutableAsse
 const mimeTypes = {
   '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.woff': 'font/woff', '.woff2': 'font/woff2',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2',
 }
 const clockPath = '__punchly_preview_clock.js'
 const clock = `(() => {

@@ -4,4 +4,4 @@ compatibility_date = "2026-01-01"
 workers_dev = true
 
 [vars]
-CF_WEB_ANALYTICS_SITE_TAG = "7d082ed2634e4a418cfe3535e047cd27"
+CF_WEB_ANALYTICS_SITE_TAG = "042a5d129fd84b7cbaa701290c586fc9"

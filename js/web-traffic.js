@@ -9,6 +9,15 @@
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.referrerPolicy = 'no-referrer';
   frame.src = `analytics-frame.html#${publicSiteId}`;
+  let referrer = '';
+  try {
+    const source = new URL(document.referrer);
+    if (source.origin === location.origin) referrer = `${location.origin}/`;
+    else if (/^(?:www\.)?google\.(?:com|co\.in|co\.uk)$/.test(source.hostname)) referrer = 'https://www.google.com/';
+    else if (source.hostname === 'github.com' || source.hostname === 'www.github.com') referrer = 'https://github.com/';
+    else if (source.hostname === 'bing.com' || source.hostname === 'www.bing.com') referrer = 'https://www.bing.com/';
+    else referrer = 'https://external-referrer.invalid/';
+  } catch { /* Direct traffic or a browser-hidden referrer. */ }
   let relayed = 0;
   window.addEventListener('message', event => {
     const data = event.data;
@@ -18,9 +27,9 @@
     try { report = JSON.parse(data.payload); } catch { return; }
     if (report?.siteToken !== publicSiteId || typeof report.pageloadId !== 'string' || !Number.isInteger(report.eventType)) return;
     relayed++;
-    // Attribute the isolated frame's visit to the public app without sending the active tab or referring page.
+    // Report the public app URL and a fixed referrer category without forwarding referring pages.
     report.location = `${location.origin}/Punchly/`;
-    report.referrer = '';
+    report.referrer = referrer;
     fetch('https://cloudflareinsights.com/cdn-cgi/rum', {
       method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report)

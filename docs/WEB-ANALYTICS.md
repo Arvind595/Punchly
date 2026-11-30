@@ -2,19 +2,21 @@
 
 The hosted app loads Cloudflare Web Analytics in a sandboxed frame with an opaque origin. The beacon measures frame visits and timing, and switching between Punchly tabs does not create a new visit. The frame has no access to punches, profile fields, or browser storage. Because Cloudflare accepts measurement requests from the approved site origin, Punchly forwards a bounded number of measurements from its own frame to the fixed collector and never returns a response to the frame. The main document and frame each have a separate content policy. The release generator hashes both inline startup scripts. [Cloudflare beacon privacy](https://developers.cloudflare.com/speed/observatory/rum-beacon/)
 
-The **Settings → About & help → Website traffic** panel reads the deployed Worker's public **/stats** endpoint. It shows total page views and visits over the preceding seven days and when that window ended. The Worker caches the aggregate for 30 minutes in Cloudflare's cache. Its response carries counts and window metadata. It accepts a single fixed request and never forwards caller-supplied filters. [Cloudflare Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/)
+The **Settings → About & help → Website traffic** panel reads the deployed Worker’s public **/stats** endpoint. The Worker’s **/badge.svg** renders the community card in the GitHub README. Both cover visits and page views over seven days of the `/Punchly/` path, plus seven daily and 24 hourly UTC buckets. The Worker caches data for 30 minutes. The dashboard can use a different time range and bot filter, and GitHub may cache the card longer. [Cloudflare Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/)
+
+Device type, operating system, browser, country, and referrer are grouped independently. Public results skip groups with fewer than five visits and chart buckets with fewer than five page views. Referrers are reported as fixed categories such as Google, GitHub, and Direct or unknown. Cloudflare Web Analytics reports visits and page views. Estimated distinct visitors are unavailable through this feed. [Web Analytics metrics](https://developers.cloudflare.com/web-analytics/data-metrics/high-level-metrics/)
 
 ## Connect the public counts
 
-1. In Cloudflare, create a token with **Account → Account Analytics → Read**, scoped to the applicable account. The public beacon identifier is already in [wrangler.toml](../workers/traffic/wrangler.toml). [Cloudflare Analytics API authentication](https://developers.cloudflare.com/analytics/graphql-api/getting-started/authentication/api-token-auth/)
+1. In Cloudflare, create a token with **Account → Account Analytics → Read**, scoped to the applicable account. The [Wrangler configuration](../workers/traffic/wrangler.toml) uses the Web Analytics **site tag** that appears in the analytics dashboard. The separate public **site token** belongs to the beacon in the browser. [Cloudflare RUM identifiers](https://developers.cloudflare.com/api/terraform/resources/rum/) · [Cloudflare Analytics API authentication](https://developers.cloudflare.com/analytics/graphql-api/getting-started/authentication/api-token-auth/)
 2. In the [Worker directory](../workers/traffic/), authenticate Wrangler with a deployment-capable Cloudflare login and run the commands below. Enter the values at the prompts. Store the API token in the Worker secret, and keep it out of the repository, frontend configuration, and chat. [Cloudflare Workers secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
 
    ```sh
    npx wrangler login
-   npx wrangler deploy
    npx wrangler secret put CF_ACCOUNT_ID
    npx wrangler secret put CF_ANALYTICS_API_TOKEN
+   npx wrangler deploy
    ```
 
 3. Open the deployed Worker URL with `/stats` appended. Confirm the JSON contains `pageViews`, `visits`, `periodDays`, and `asOf`. Put that HTTPS URL in the `endpoint` field of [config/traffic.json](../config/traffic.json), run `npm run release:sync` to update the content policy, and publish to GitHub Pages.
-4. Open Punchly’s **Website traffic** panel and check the aggregate values. An empty endpoint shows the setup state. The panel can retain previously displayed totals through a temporary request failure.
+4. Open **/badge.svg** to verify the repository badge and check **Website traffic** in Punchly. If **/stats** returns HTTP 503, run `npx wrangler tail punchly-traffic` and request **/stats** again. The Worker logs a short diagnostic for missing bindings, rejected queries, or unavailable datasets. Update the secret bindings in Cloudflare if needed.

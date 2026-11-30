@@ -36,8 +36,10 @@ test('regular holidays are named and working on them still counts toward attenda
   assert.equal(Attendance.stateFor(sunday, today, workedSunday, workdays), 'completed')
   assert.equal(Stats.classify(workedSunday, workdays), 'completed')
   const workdaysWithSunday = [...workdays, 0]
-  assert.equal(Stats.classify({ date: sunday }, workdaysWithSunday), 'holiday')
+  assert.equal(Attendance.stateFor(sunday, today, undefined, workdaysWithSunday), 'no-punch')
+  assert.equal(Stats.classify({ date: sunday }, workdaysWithSunday), 'no-punch')
   assert.match(Shift.recordStatus({ ...workedSunday, kind: 'daily', out: '17:45' }), /Worked on holiday/)
+  assert.equal(Shift.recordStatus({ ...workedSunday, kind: 'daily', out: '17:45' }, workdaysWithSunday), 'Below target')
   for (const [date, name, state] of [['2026-11-07', '1st Saturday holiday', 'sat1'], ['2026-11-21', '3rd Saturday holiday', 'sat3']]) {
     assert.equal(Shift.calendarHoliday(date), name)
     assert.equal(Attendance.stateFor(date, today), state)

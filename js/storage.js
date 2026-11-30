@@ -555,6 +555,36 @@ const Storage = (() => {
       return data.history.filter(record => record.kind === 'daily' && dates.has(record.date)).map(record => record.date);
     } catch (error) { return []; }
   }
+  function previewBackup(data) {
+    validateBackup(data);
+    const daily = data.history.filter(record => record.kind === 'daily');
+    const weekly = data.history.filter(record => record.kind === 'weekly');
+    const drafts = Object.entries(data.drafts ?? {});
+    const existing = normalizeHistory(false);
+    const existingDates = new Set(existing.filter(record => record.kind === 'daily').map(record => record.date));
+    const existingIds = new Map(existing.map(record => [record.id, record.kind]));
+    const localDrafts = getDrafts();
+    const overlappingDates = [...new Set([...daily.map(record => record.date), ...drafts.map(([date]) => date)])]
+      .filter(date => existingDates.has(date) || Object.hasOwn(localDrafts, date)).sort().reverse();
+    const preserved = daily.filter(record => existingDates.has(record.date)).length +
+      weekly.filter(record => existingIds.get(record.id) === 'weekly').length;
+    const mergeBlocked = weekly.some(record => existingIds.get(record.id) === 'daily');
+    const shifts = [...daily.map(record => [record.date, record]), ...drafts];
+    if (typeof data.today?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.today.date)) shifts.push([data.today.date, data.today]);
+    let latestPunch = null;
+    for (const [date, record] of shifts) {
+      const punches = { ...record, ...record.punches };
+      punches.morningIn ||= record.in;
+      punches.eveningOut ||= record.out;
+      const { timeline } = Shift.measure({ mode: Shift.normalizeMode(record.mode), punches, baseTarget: 0, lunchLimit: 0, now: null });
+      if (!timeline) continue;
+      const minutes = timeline.eveningOut ?? timeline.lunchReturn ?? timeline.lunchOut ?? timeline.morningIn;
+      const stamp = Date.parse(`${date}T00:00:00Z`) + minutes * 60000;
+      if (Number.isFinite(stamp) && (latestPunch === null || stamp > latestPunch)) latestPunch = stamp;
+    }
+    return { shifts: daily.length, drafts: drafts.length, weekly: weekly.length,
+      latestPunch, overlappingDates, preserved, added: data.history.length - preserved, mergeBlocked };
+  }
   return {
     keys, resetKey, avatarOptions, profileDetails,
     getToday: () => read(keys.TODAY, null), saveToday: data => write(keys.TODAY, data),
@@ -581,7 +611,7 @@ const Storage = (() => {
       if (state.issues.length || state.recovery) throw new Error('Stored data needs recovery. Download recovery data from Settings → Data & backups before exporting a normal backup.');
       return { format: 'punchly-backup', version: 1, exportedAt: new Date().toISOString(), settings: getSettings(), today: read(keys.TODAY, null), drafts: read(keys.DRAFTS, {}), week: read(keys.WEEK, null), history: normalizeHistory() };
     },
-    validateBackup, importBackup, importSettings, needsSetup, finishSetup, deleteProfile, reset,
+    validateBackup, previewBackup, importBackup, importSettings, needsSetup, finishSetup, deleteProfile, reset,
     diagnostics, recoveryData, recoverPrevious, duplicateDates, hasBackupRecords,
     lastBackup: () => storedStamp(lastBackupKey), markBackup: () => markStamp(lastBackupKey, new Date().toISOString()),
     lastBackupReminder: () => storedStamp(backupReminderKey), markBackupReminder: stamp => markStamp(backupReminderKey, stamp),

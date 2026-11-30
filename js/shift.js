@@ -45,14 +45,14 @@ const Shift = (() => {
     return mode === 'sat1' || mode === 'sat3';
   }
 
-  function isSundayHoliday(date) {
-    return new Date(date + 'T12:00:00Z').getUTCDay() === 0;
+  function isSundayHoliday(date, workdays = []) {
+    return !workdays.includes(0) && new Date(date + 'T12:00:00Z').getUTCDay() === 0;
   }
 
-  function calendarHoliday(date) {
+  function calendarHoliday(date, workdays) {
     const saturday = saturdayMode(date);
     return nationalHoliday(date) || (saturday ? `${label(saturday)} holiday` :
-      isSundayHoliday(date) ? 'Sunday' : '');
+      isSundayHoliday(date, workdays) ? 'Sunday' : '');
   }
 
   function nationalHoliday(date) {
@@ -199,13 +199,13 @@ const Shift = (() => {
     return result;
   }
 
-  function recordStatus(record) {
+  function recordStatus(record, workdays) {
     if (record.entryStatus) return record.entryStatus;
     if (record.kind === 'weekly') return 'Saved report';
     if (isDayOff(record.mode)) return label(record.mode);
     if (isSaturday(record.mode) && !hasPunches(record.punches) && !record.in && !record.out) return label(record.mode) + ' holiday';
     const status = record.targetMet ? 'Target met' : record.out ? 'Below target' : 'In progress';
-    return record.out && record.date && calendarHoliday(record.date) && (record.in || hasPunches(record.punches))
+    return record.out && record.date && calendarHoliday(record.date, workdays) && (record.in || hasPunches(record.punches))
       ? `Worked on holiday · ${status}` : status;
   }
 

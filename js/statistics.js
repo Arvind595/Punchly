@@ -70,7 +70,7 @@ const Statistics = (() => {
     const punched = Shift.hasPunches(entry.punches);
     if (entry.mode === 'leave') return 'leave';
     if (entry.mode === 'holiday' || (!punched && (Shift.isSaturday(entry.mode) ||
-        Shift.calendarHoliday(entry.date)))) return 'holiday';
+        Shift.calendarHoliday(entry.date, workdays)))) return 'holiday';
     if (punched) {
       if (!entry.complete || !Number.isFinite(entry.total)) return 'incomplete';
       return entry.mode === 'half' ? 'half' : 'completed';

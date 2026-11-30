@@ -103,6 +103,30 @@ const AppTools = (() => {
       status.textContent = { checking: 'Checking connection…', online: 'Connected', offline: 'Offline' }[state];
     }
 
+    async function loadWorker(worker, controller) {
+      const manager = navigator.serviceWorker;
+      if (!controller || manager.controller !== controller) return true;
+      if (!worker) return false;
+      let changed;
+      let timeout;
+      const ready = new Promise(resolve => {
+        changed = () => resolve(manager.controller !== controller);
+        manager.addEventListener('controllerchange', changed);
+        timeout = setTimeout(() => resolve(false), 10000);
+      });
+      try {
+        await worker.update();
+        if (manager.controller !== controller) return true;
+        if (worker.installing || worker.waiting || worker.active !== controller) return await ready;
+        return false;
+      } catch {
+        return false;
+      } finally {
+        clearTimeout(timeout);
+        manager.removeEventListener('controllerchange', changed);
+      }
+    }
+
     async function check(manual = false) {
       if (pending) return;
       if (!navigator.onLine) {
@@ -118,6 +142,7 @@ const AppTools = (() => {
       pending = true;
       button.setAttribute('aria-busy', 'true');
       const day = dateKey(new Date());
+      const controller = navigator.serviceWorker?.controller;
       request = new AbortController();
       const timeout = setTimeout(() => request.abort(), 5000);
       try {
@@ -131,14 +156,20 @@ const AppTools = (() => {
         const newer = Number(next) > Number(version) && triedRelease !== next;
         const editing = Boolean(document.querySelector('dialog[open]'));
         if (!newer || !editing) checkedDay = day;
-        if (manual || daily) {
+        if (!newer && (manual || daily)) {
           registration.then(worker => worker?.update()).catch(() => {});
         }
-        if (manual || (daily && newer && !editing && !hasReloaded(next))) {
-          triedRelease = next;
-          if (newer) {
-            try { sessionStorage.setItem(`punchly-update-${version}`, next); } catch (error) { /* optional */ }
+        if (newer && !editing && !hasReloaded(next)) {
+          if (!await loadWorker(await registration, controller) || document.querySelector('dialog[open]')) {
+            if (manual) notify('The new version is preparing. Punchly will check again shortly.');
+            return 'current';
           }
+          triedRelease = next;
+          try { sessionStorage.setItem(`punchly-update-${version}`, next); } catch { /* optional */ }
+          location.reload();
+          return 'updating';
+        }
+        if (manual && !newer) {
           location.reload();
           return 'updating';
         }
@@ -182,6 +213,102 @@ const AppTools = (() => {
     setInterval(() => { if (!document.hidden) check(); }, 60000);
     display('checking');
     return check();
+  }
+
+  async function showReleaseNotice(version, returning) {
+    const key = 'punchly_seen_release';
+    const seenRelease = () => {
+      try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; }
+    };
+    const seen = seenRelease();
+    if (seen >= Number(version)) return;
+
+    let previous = seen || 0;
+    if (!previous) {
+      try {
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const name = sessionStorage.key(i);
+          const match = /^punchly-update-(\d+)$/.exec(name);
+          if (match && sessionStorage.getItem(name) === String(version)) previous = Math.max(previous, Number(match[1]));
+        }
+      } catch { /* optional */ }
+    }
+    if (!previous && returning) {
+      try {
+        const versions = (await caches.keys()).map(name => Number(/^punchly-static-v(\d+)-/.exec(name)?.[1]));
+        previous = Math.max(0, ...versions.filter(value => value < Number(version)));
+      } catch { /* optional */ }
+    }
+
+    function acknowledge() {
+      try { localStorage.setItem(key, String(Math.max(seenRelease(), Number(version)))); } catch { /* optional */ }
+    }
+    if (!returning || previous >= Number(version)) { acknowledge(); return; }
+
+    let highlights = {};
+    try { highlights = JSON.parse(byId('bundledReleaseHighlights').textContent); } catch { /* use the history link */ }
+    byId('releaseTransition').textContent = `${previous ? `V${previous}` : 'Previous version'} → V${version}`;
+    const notes = byId('releaseNoticeNotes');
+    notes.replaceChildren();
+    for (const [release, label] of [[version, `What’s new in v${version}`], [previous, previous ? `Previously in v${previous}` : 'Previous release']]) {
+      const heading = document.createElement('h3');
+      heading.textContent = label;
+      notes.append(heading);
+      const entries = highlights[release];
+      const list = document.createElement(entries?.length ? 'ul' : 'p');
+      if (entries?.length) {
+        for (const value of entries) {
+          const item = document.createElement('li');
+          item.textContent = value;
+          list.append(item);
+        }
+      } else list.textContent = 'See the full release history on GitHub.';
+      notes.append(list);
+    }
+    byId('releaseReadMore').href = `https://github.com/Arvind595/Punchly/blob/main/CHANGELOG.md#v${version}`;
+    modal('releaseNoticeDialog', acknowledge, false).open(false);
+  }
+
+  function connectStorageProtection() {
+    const manager = navigator.storage;
+    const status = byId('storageProtectionStatus');
+    const button = byId('requestStorageProtection');
+    const available = window.isSecureContext && location.protocol !== 'file:' && typeof manager?.persist === 'function';
+    let persistent = false;
+    let requesting = false;
+    let tried = false;
+
+    function display() {
+      button.hidden = !available || persistent;
+      button.disabled = requesting;
+      status.textContent = persistent ? 'Persistent storage is enabled for Punchly in this browser.' :
+        requesting ? 'Requesting persistent storage…' :
+        available ? (tried ? 'The browser is using best-effort storage. Keep regular backups.' : 'Punchly can ask the browser to keep its data when space runs low.') :
+        'Storage protection is unavailable here. Use the hosted app and keep regular backups.';
+    }
+
+    async function request() {
+      if (!available || persistent || requesting) return;
+      tried = requesting = true;
+      display();
+      try { persistent = await manager.persist(); } catch { /* Browser permission remains unchanged. */ }
+      requesting = false;
+      display();
+    }
+
+    if (available && typeof manager.persisted === 'function') {
+      Promise.resolve().then(() => manager.persisted()).then(result => {
+        if (!tried) persistent = result;
+        display();
+      }).catch(() => {});
+    }
+    document.addEventListener('click', function onFirstClick(event) {
+      if (!event.isTrusted) return;
+      document.removeEventListener('click', onFirstClick);
+      if (!tried && event.target !== button) request();
+    });
+    button.addEventListener('click', request);
+    display();
   }
 
   function connectInvite(notify) {
@@ -468,5 +595,5 @@ const AppTools = (() => {
     });
   }
 
-  return { modal, connectStartup, connectUpdates, connectHelp, connectInvite, connectPhoto, validatePhotoFile, compactSavedPhoto, connectReset };
+  return { modal, connectStartup, connectUpdates, showReleaseNotice, connectStorageProtection, connectHelp, connectInvite, connectPhoto, validatePhotoFile, compactSavedPhoto, connectReset };
 })();

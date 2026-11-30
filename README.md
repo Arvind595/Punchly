@@ -16,7 +16,7 @@ Punchly is a private time tracker for daily punches, weekly hours, and monthly a
 
 ### Record a shift
 
-1. Open **Punch** and tap the dial. Before the day’s first punch, choose **Full day** or **Half day** and confirm to punch in. Named holidays, Sundays, and the first and third Saturdays display as holidays on **Today** and **Punch**. Choose **Work this holiday** to start recording a shift.
+1. Open **Punch** and tap the dial. Before the day’s first punch, choose **Full day** or **Half day** and confirm to punch in. Named holidays and the first and third Saturdays appear as holidays in **Today** and **Punch**. Sunday also appears as a holiday unless selected in **Default workdays**. Choose **Work this holiday** to start recording a shift on a holiday.
 2. Return to the dial for each remaining punch. Full days use morning in, lunch out, lunch return, and evening out. Use **Punch out without lunch** if you skipped your break. Half days use two punches and half the daily work target. Each punch saves locally, and the final punch saves the shift to **History**. Choose **Undo** within 12 seconds to reverse a punch, including checkout.
 3. Open **Today** to enter or correct punches, change the day type, or edit notes. The work target excludes lunch. The lunch limit defaults to 45 minutes and drives the checkout estimate and long-break warning. For overnight work, use the shift’s start date. Punch can resume an unfinished overnight shift.
 4. On desktop, **Alt + 1** through **Alt + 4** enter punches. The desktop mini timer shows elapsed work, estimated checkout, and a live countdown or overtime counter in the selected theme. Desktop Settings has controls for opacity and an always-on-top window on browsers with Document Picture-in-Picture support.

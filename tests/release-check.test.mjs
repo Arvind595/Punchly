@@ -10,7 +10,7 @@ test('release check accepts the generated files with LF and CRLF license checkou
   const parent = realpathSync(tmpdir())
   const scratch = mkdtempSync(join(parent, 'punchly-release-'))
   try {
-    for (const file of [...Object.keys(manifest.assets), ...manifest.mutableAssets, 'deployment-manifest.json', 'release.json', 'scripts/release.mjs']) {
+    for (const file of [...Object.keys(manifest.assets), ...manifest.mutableAssets, 'CHANGELOG.md', 'deployment-manifest.json', 'release.json', 'scripts/release.mjs']) {
       const destination = join(scratch, file)
       mkdirSync(dirname(destination), { recursive: true })
       copyFileSync(file, destination)
