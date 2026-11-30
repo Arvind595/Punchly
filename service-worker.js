@@ -1,8 +1,9 @@
 // BEGIN GENERATED ASSETS
-const RELEASE = 35;
-const CACHE_NAME = 'punchly-static-v35-60e6a0312e89';
+const RELEASE = 36;
+const CACHE_NAME = 'punchly-static-v36-5367de9f483c';
 const APP_ASSETS = [
   "./LICENSE",
+  "./analytics-frame.html",
   "./assets/avatar-coffee.svg",
   "./assets/avatar-fern.svg",
   "./assets/avatar-fox.svg",
@@ -24,24 +25,24 @@ const APP_ASSETS = [
   "./assets/punch-countryside.jpg",
   "./assets/punch-holiday.jpg",
   "./css/style.css?v=bf863e5e1b0d",
-  "./js/app-tools.js?v=c48a0c2b78a4",
-  "./js/app.js?v=d2d7e1990340",
+  "./js/app-tools.js?v=74d6624b1d19",
+  "./js/app.js?v=64bae467659b",
   "./js/attendance.js?v=1d77eee19a31",
   "./js/audit.js?v=752164cdd977",
   "./js/charts.js?v=2bfe4ffaf06f",
-  "./js/export.js?v=3e97570aa4ab",
+  "./js/export.js?v=37031ad1c257",
   "./js/guided-punch.js?v=7ade12da661a",
-  "./js/holidays.js?v=5e4d136c295b",
+  "./js/holidays.js?v=c024e1128575",
   "./js/icons.js?v=74e70b32813f",
   "./js/mini-timer.js?v=51aa43dc2528",
   "./js/mobile-timer.js?v=81be853bbe54",
   "./js/reminders.js?v=401da2544c05",
-  "./js/settings.js?v=41d225bf368f",
+  "./js/settings.js?v=8162426ddf7f",
   "./js/setup.js?v=8a09ae3dfd49",
   "./js/shift.js?v=79e2fe9926b5",
   "./js/statistics.js?v=f889887a7785",
-  "./js/storage.js?v=21d5df1afc06",
-  "./js/web-traffic.js?v=3400f3826c75",
+  "./js/storage.js?v=46049c8a549b",
+  "./js/web-traffic.js?v=54ed3770121d",
   "./manifest.webmanifest?v=2558bca903f1",
   "./vendor/punchly-sounds.js?v=6428b26e6b88",
   "./vendor/xlsx-0.20.3.mini.js"
@@ -49,6 +50,7 @@ const APP_ASSETS = [
   .map(path => new URL(path, self.registration.scope).href);
 // END GENERATED ASSETS
 const entryUrl = new URL('./index.html', self.registration.scope).href;
+const holidayUrl = new URL('./config/holidays.json', self.registration.scope).href;
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -59,7 +61,7 @@ self.addEventListener('install', event => {
     }
     const cache = await caches.open(CACHE_NAME);
     try {
-      await cache.addAll(APP_ASSETS.map(url => new Request(url, { cache: 'reload' })));
+      await cache.addAll([...APP_ASSETS, holidayUrl].map(url => new Request(url, { cache: 'reload' })));
       await cache.put(entryUrl, page);
     } catch (error) {
       await caches.delete(CACHE_NAME);
@@ -84,6 +86,10 @@ self.addEventListener('fetch', event => {
     event.respondWith(loadAppPage(event.request));
     return;
   }
+  if (url.href === holidayUrl) {
+    event.respondWith(loadHolidays(event.request));
+    return;
+  }
   if (!APP_ASSETS.includes(event.request.url)) {
     if (url.origin === self.location.origin && event.request.url.includes('?v=')) {
       event.respondWith((async () => {
@@ -102,6 +108,16 @@ self.addEventListener('fetch', event => {
     return cached || fetch(event.request);
   }));
 });
+
+async function loadHolidays(request) {
+  try {
+    const response = await fetch(request, { cache: 'no-cache', signal: AbortSignal.timeout(3500) });
+    if (response.ok) return response;
+  } catch { /* The install-time calendar is available offline. */ }
+  const cached = await (await caches.open(CACHE_NAME)).match(holidayUrl);
+  if (!cached) return Response.error();
+  return new Response(await cached.text(), { headers: { 'Content-Type': 'application/json', 'X-Punchly-Offline': '1' } });
+}
 
 async function loadAppPage(request) {
   const cache = await caches.open(CACHE_NAME);

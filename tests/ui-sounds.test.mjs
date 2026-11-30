@@ -403,6 +403,11 @@ test('backup import sounds follow the committed restore, cancellation, invalid f
   assert.deepEqual(log.splice(0), ['shown', 'open', 'cancel'])
   assert.equal(await begin(async () => 'invalid json'), false)
   assert.deepEqual(log.splice(0), ['status', 'error'])
+  assert.equal(await window.importBackupFile(
+    { files: [{ size: 10 * 1024 * 1024 + 1, text: () => { throw new Error('must not read') } }] },
+    message => { assert.match(message, /up to 10 MB/); log.push('status') },
+  ), false)
+  assert.deepEqual(log.splice(0), ['status', 'error'])
   storage.importBackup = () => {
     throw new Error('Storage full')
   }

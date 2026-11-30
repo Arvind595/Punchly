@@ -1,6 +1,6 @@
 # Punchly maintainer handoff
 
-This guide describes the app through v35. Start from the code in your checkout if the app version has moved on. Use the [README](../README.md#how-to-use) for the user workflow and the [changelog](../CHANGELOG.md) for release details.
+This guide describes the app through v36. Use the [README](../README.md#how-to-use) for the user workflow and the [changelog](../CHANGELOG.md) for release details.
 
 ## Runtime and entry points
 
@@ -39,7 +39,7 @@ Export has its own inclusive custom range. It scopes saved entries, dated drafts
 
 ## Holiday calendar and website traffic
 
-Dates, History, Punch, Stats and exports use the effective year calendar through `Shift`. `Holidays.connect` validates the public feed before replacing its locally cached copy. Optional leave is a calendar category and becomes recorded leave only through an existing leave action. The two public config files use stable URLs outside the versioned app cache. [Holiday calendar format](HOLIDAYS.md) · [Traffic Worker deployment](WEB-ANALYTICS.md)
+Dates, History, Punch, Stats and exports use the effective year calendar through `Shift`. `Holidays.connect` validates the public feed before replacing its locally cached copy. Optional leave is a calendar category and becomes recorded leave only through an existing leave action. Both public config URLs are stable. The service worker caches the bundled holiday file at installation and serves that copy offline. A newer validated calendar in local storage takes priority. [Holiday calendar format](HOLIDAYS.md) · [Traffic Worker deployment](WEB-ANALYTICS.md)
 
 ## Preferences and browser features
 
@@ -48,7 +48,7 @@ Dates, History, Punch, Stats and exports use the effective year calendar through
 - **Reminders and audio.** Reminder checks run from the open app and use stored deduplication keys. Punchly shows in-app banners and can send device notifications when the browser grants permission. Sound uses one client-side UISFX `zen` player after a trusted gesture, with event cues for committed actions. The persisted volume defaults to 70%, per-cue gain is applied separately, and typing sounds are opt-in. A loading cue can play while Excel is preparing and is stopped on completion, failure, navigation, mute, or teardown. Preserve the visible and accessible feedback when touching either path.
 - **Mini timer.** Desktop Settings stores the always-on-top preference and timer opacity. The Always on top checkbox applies immediately. Re-enabling it requests the floating window during the checkbox gesture, while disabling it returns the open timer to the app. The floating window uses Document Picture-in-Picture when available and the in-app panel otherwise. Opacity applies to the timer content. The timer follows the theme and lunch policy, and clicking it focuses the app and opens Punch.
 - **Android notifications.** `js/mobile-timer.js` uses one service worker notification tag for the timer snapshot and optional milestone alerts. Tapping it opens the in-app mini timer. Settings → Reminders controls the feature and device permission. The posted snapshot can stay visible while minimized, while updates and alerts depend on the browser keeping the page alive. A PWA cannot guarantee a running chronometer or an alert during Android suspension. [Chrome page lifecycle](https://developer.chrome.com/docs/web-platform/page-lifecycle-api)
-- **External actions.** The main hostname is used for the install and invite flows. The support form builds an email draft and includes device details only when selected. Satoshi is loaded from Fontshare if selected. The core app assets and the other bundled fonts work offline after caching.
+- **External actions.** The main hostname is used for the install and invite flows. The support form builds an email draft and includes device details only when selected. Bundled fonts work offline, and legacy Satoshi preferences resolve to Inter.
 
 ## Data, backups, and recovery
 
@@ -60,9 +60,9 @@ Dates, History, Punch, Stats and exports use the effective year calendar through
 | Settings export | `format: 'punchly-settings'`, `version: 1`, with `settings` and export metadata. Applying it updates preferences without importing shifts. |
 | Recovery export | `format: 'punchly-recovery'`, `version: 1`, with raw stored strings. **Data & backups** can download this when data is damaged and can restore an interrupted import from the saved recovery copy. This file can contain private data. |
 
-Full restore validates dates, time formats, record structure, audit entries, and duplicate daily dates or IDs before any record writes. **Merge** keeps existing daily dates, weekly IDs, drafts, and preferences when they overlap. **Replace** restores the backup's contents and preferences. Both full restore modes create a temporary recovery snapshot before writes. Storage failures trigger rollback, and a recovery copy remains available if rollback fails. The diagnostics path preserves unreadable or invalid stored values for recovery and ordinary writes refuse to overwrite known damaged data. Keep recovery conditions visible if changing import or storage.
+JSON imports are limited to 10 MB. Full restore validates dates, times, record structure, audit entries, and unique daily dates and record IDs. It recalculates completed daily shifts from their punches and saved lunch policy. Open shifts and legacy weekly reports retain their recorded totals. **Merge** keeps existing records and drafts when they overlap and assigns a unique ID to an incoming record when needed. When an imported draft overlaps an imported completed shift, a newer audited edit takes priority. Full and settings-only imports keep a temporary recovery snapshot until storage readback succeeds. Failed writes roll back, and a recovery copy remains available if rollback fails.
 
-`js/export.js` reports a successful import through `punchly:backup-imported` or `punchly:settings-imported`. `js/app.js` uses those events and `punchly:profile-updated` to reload the affected view state. Storage diagnostics and cross-tab storage events keep recovery indicators and relevant views current.
+`js/export.js` reports a successful import through `punchly:backup-imported` or `punchly:settings-imported`. `js/app.js` uses those events and `punchly:profile-updated` to reload affected views. Storage events invalidate History's index, and Today compares the saved shift to its loaded copy before writing. Timesheet exports identify records and logs as self-reported.
 
 Report formats are PDF, PNG, Excel, and CSV. **Export** can use a date range or **History search and filters**. The **Include change logs** checkbox controls report disclosure, including recorded timestamps and PNG metadata. A full JSON backup always retains the audit log. Exports include profile, release, and time metadata. A blank or automatic device name prompts for a name and saves it for later reports. The Excel Timesheet puts profile and export details above its filterable records and writes native date cells. A separate **Change log** sheet appears only when enabled.
 

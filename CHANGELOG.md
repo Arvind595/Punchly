@@ -2,6 +2,14 @@
 
 See the [developer changelog](docs/developer-changelog/README.md) for implementation history, commit diffs, and code references from v0 onward.
 
+## v36
+
+- Verify backup and settings imports before clearing recovery data, resolve record ID collisions during merges, and recalculate completed daily totals from saved punches.
+- Protect Today from stale edits in another tab, use local dates for legacy records, and speed up repeated History lookups.
+- Store profile photos as small JPEG thumbnails and move existing Satoshi preferences to the bundled Inter font.
+- Keep a bundled holiday calendar available offline, isolate the hosted traffic beacon, and pin GitHub Actions to commit SHAs.
+- Limit JSON imports to 10 MB, give browser downloads more time to start, and label timesheets as self-reported records.
+
 ## v35
 
 - Added inclusive custom dates to record exports and a PNG holiday calendar for the year shown in Dates.

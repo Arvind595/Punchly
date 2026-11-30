@@ -9,9 +9,13 @@ const Storage = (() => {
   const recoveryKey = 'punchly_restore_recovery_v1';
   const lastBackupKey = 'punchly_last_backup_export';
   const backupReminderKey = 'punchly_last_backup_reminder';
+  const historyKeys = [keys.HISTORY, migrationKey, legacyWeekKey];
   const issues = new Map();
   let lastWriteFailure = '';
   let historyCache;
+  if (typeof window !== 'undefined') window.addEventListener?.('storage', event => {
+    if (event.key === null || historyKeys.includes(event.key)) historyCache = null;
+  });
   const profileLengths = { displayName: 48, employeeId: 40, employeeEmail: 254, role: 60, department: 60 };
   const defaults = {
     targetShift: '08:20',
@@ -59,7 +63,12 @@ const Storage = (() => {
   }
   function write(key, value) {
     if (issues.has(key)) { lastWriteFailure = 'Saved data is damaged. Open Data & backups to download recovery data.'; return false; }
-    try { localStorage.setItem(key, JSON.stringify(value)); lastWriteFailure = ''; return true; }
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      if (historyKeys.includes(key)) historyCache = null;
+      lastWriteFailure = '';
+      return true;
+    }
     catch (error) {
       console.error(`Punchly could not save ${key}.`, error);
       lastWriteFailure = error.name === 'QuotaExceededError' ? 'Browser storage is full. Export a backup and free space before saving.' : 'Browser storage is unavailable. Your changes could not be saved.';
@@ -70,19 +79,14 @@ const Storage = (() => {
     }
   }
   function isoDate(value) {
-    if (!value) return new Date().toISOString().slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? new Date().toISOString().slice(0, 10) : `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+    const parsed = value ? new Date(value) : new Date();
+    const day = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+    return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
   }
-  function normalizeHistory(persist = true) {
-    if (persist) {
-      try {
-        const signature = historySignature();
-        if (historyCache && signature.every((value, index) => value === historyCache.signature[index])) return historyCache.records;
-        historyCache = null;
-      } catch (error) { historyCache = null; }
-    }
+  function normalizeHistory(persist = true, fresh = false) {
+    if (persist && !fresh && historyCache) return historyCache.records;
+    historyCache = null;
     const current = read(keys.HISTORY, []);
     if (!Array.isArray(current) || current.some(record => !record || typeof record !== 'object' || Array.isArray(record) ||
       (typeof record.date !== 'string' || !Number.isFinite(Date.parse(record.date)) ||
@@ -102,8 +106,9 @@ const Storage = (() => {
       if (record.id && recordIds.has(record.id)) return true;
       if (record.id) recordIds.add(record.id);
       if (record.kind && record.kind !== 'daily' || !record.date) return false;
-      if (dailyDates.has(record.date)) return true;
-      dailyDates.add(record.date);
+      const day = isoDate(record.date);
+      if (dailyDates.has(day)) return true;
+      dailyDates.add(day);
       return false;
     })) {
       issues.set(keys.HISTORY, 'Saved history contains duplicate dates or record IDs.');
@@ -114,11 +119,15 @@ const Storage = (() => {
       const targetMinutes = Number.isFinite(record.targetMinutes) ? record.targetMinutes : 500;
       const out = record.out === '--:--' ? '' : record.out;
       const kind = record.kind || 'daily';
-      const normalized = { ...record, id: record.id || `daily-${isoDate(record.date)}-${index}`, kind, date: isoDate(record.date), out, totalMinutes, targetMinutes };
+      const date = isoDate(record.date);
+      const id = record.id || availableId(`${kind}-${date}-${index}`, recordIds);
+      recordIds.add(id);
+      const normalized = { ...record, id, kind, date, out, totalMinutes, targetMinutes };
       if (kind !== 'daily') return normalized;
       const mode = Shift.normalizeMode(record.mode);
       if (Shift.isDayOff(mode)) return { ...normalized, mode, totalMinutes: 0, targetMinutes: 0, extraMinutes: 0, out: '', targetMet: false };
-      return { ...normalized, mode, extraMinutes: Math.max(0, totalMinutes - targetMinutes), targetMet: Boolean(out) && targetMinutes > 0 && totalMinutes >= targetMinutes };
+      return { ...normalized, mode, extraMinutes: targetMinutes > 0 ? Math.max(0, totalMinutes - targetMinutes) : 0,
+        targetMet: Boolean(out) && targetMinutes > 0 && totalMinutes >= targetMinutes };
     }) : [];
     // Bring records saved by the original standalone weekly calculator into the main history.
     const migrationDone = read(migrationKey, false);
@@ -134,18 +143,9 @@ const Storage = (() => {
     if (persist && !issues.has(keys.HISTORY) && !issues.has(migrationKey) && !issues.has(legacyWeekKey)) {
       const saved = JSON.stringify(history) === JSON.stringify(current) || write(keys.HISTORY, history);
       if (!saved || (!migrationDone && !write(migrationKey, true))) return history;
-      try {
-        historyCache = {
-          signature: historySignature(),
-          records: history,
-          daily: dailyIndex(history)
-        };
-      } catch (error) { historyCache = null; }
+      historyCache = { records: history, daily: dailyIndex(history) };
     }
     return history;
-  }
-  function historySignature() {
-    return [keys.HISTORY, migrationKey, legacyWeekKey].map(key => localStorage.getItem(key));
   }
   function dailyIndex(history) {
     return new Map(history.filter(record => record.kind === 'daily').map(record => [record.date, record]));
@@ -161,14 +161,18 @@ const Storage = (() => {
       issues.set(keys.SETTINGS, 'Saved settings are malformed.');
       value = {};
     }
-    const settings = { ...defaults, ...(value && typeof value === 'object' ? value : {}) };
+    return normalizeSettings(value);
+  }
+  function normalizeSettings(value) {
+    const settings = Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, value?.[key] ?? fallback]));
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(settings.targetShift) || settings.targetShift === '00:00') settings.targetShift = defaults.targetShift;
     if (!Number.isInteger(settings.lunchLimit) || settings.lunchLimit < 0 || settings.lunchLimit > 720) settings.lunchLimit = defaults.lunchLimit;
     settings.minimumLunch = settings.minimumLunch === true;
     if (!['none', '5', '15', '30'].includes(settings.rounding)) settings.rounding = defaults.rounding;
     if (!['24', '12'].includes(settings.clockFormat)) settings.clockFormat = defaults.clockFormat;
     if (!['weekly', 'monthly', 'yearly', 'all'].includes(settings.historyRange)) settings.historyRange = defaults.historyRange;
-    if (!['system', 'manrope', 'inter', 'satoshi', 'arial', 'verdana', 'tahoma', 'trebuchet', 'georgia', 'courier',
+    if (settings.font === 'satoshi') settings.font = 'inter';
+    if (!['system', 'manrope', 'inter', 'arial', 'verdana', 'tahoma', 'trebuchet', 'georgia', 'courier',
       'playpen-sans', 'nunito', 'comic-neue'].includes(settings.font)) settings.font = defaults.font;
     settings.avatar = oldAvatars.get(settings.avatar) ?? settings.avatar;
     if (!avatarOptions.some(([id]) => id === settings.avatar)) settings.avatar = defaults.avatar;
@@ -201,9 +205,13 @@ const Storage = (() => {
     ]));
   }
   function saveRecord(record) {
-    const history = normalizeHistory().slice();
+    const history = normalizeHistory(true, true).slice();
     const next = { ...record, id: record.id || `${record.kind || 'daily'}-${record.date}-${Date.now()}` };
-    const index = history.findIndex(item => item.id === next.id || (next.kind === 'daily' && item.kind === 'daily' && item.date === next.date));
+    const index = history.findIndex(item => next.kind === 'daily'
+      ? item.kind === 'daily' && item.date === next.date
+      : item.kind === next.kind && item.id === next.id);
+    if (index >= 0) next.id = history[index].id;
+    next.id = availableId(next.id, new Set(history.filter((_, i) => i !== index).map(item => item.id)));
     if (index >= 0) history[index] = next; else history.push(next);
     return write(keys.HISTORY, history);
   }
@@ -223,7 +231,7 @@ const Storage = (() => {
   function validSettings(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
     return Object.entries(value).every(([key, item]) => {
-      if (!(key in defaults) || item == null) return true;
+      if (!Object.hasOwn(defaults, key) || item == null) return true;
       if (key === 'workdays') return Array.isArray(item) && item.every(day => Number.isInteger(day) && day >= 0 && day <= 6);
       if (typeof item !== typeof defaults[key] || (typeof item === 'number' && !Number.isFinite(item))) return false;
       if (key === 'lunchLimit') return Number.isInteger(item) && item >= 0 && item <= 720;
@@ -250,6 +258,7 @@ const Storage = (() => {
         !data.history.every(record => validDay(record) && typeof record.id === 'string' && record.id && date(record.date) &&
           ['totalMinutes', 'targetMinutes', 'extraMinutes', 'lunchMinutes', 'lunchLimitMinutes', 'lunchDeductionMinutes', 'baseTargetMinutes']
             .every(key => record[key] == null || (Number.isFinite(record[key]) && record[key] >= 0)) &&
+          (record.minimumLunch == null || typeof record.minimumLunch === 'boolean') &&
           (record.kind === 'daily' || (record.kind === 'weekly' && schedule(record.schedule)))) ||
         (data.settings != null && !validSettings(data.settings)) || (data.today != null && !validDay(data.today)) ||
         (data.week != null && (!object(data.week) || !schedule(data.week.rows))) ||
@@ -270,13 +279,13 @@ const Storage = (() => {
   function importSettings(data) {
     if (data?.format !== 'punchly-settings' || data.version !== 1 || !data.settings ||
         !validSettings(data.settings)) throw new Error('This file is not a supported Punchly settings export.');
-    const settings = Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, data.settings[key] ?? value]));
-    if (!write(keys.SETTINGS, settings)) throw new Error(lastWriteFailure || 'The browser could not save these settings.');
+    restoreWithRecovery([[keys.SETTINGS, normalizeSettings(data.settings)]], 'settings');
   }
 
   function restoreKeys(entries) {
     const previous = entries.map(([key]) => [key, localStorage.getItem(key)]);
     const changed = [];
+    if (entries.some(([key]) => historyKeys.includes(key))) historyCache = null;
     try {
       entries.forEach(([key, value], index) => {
         if (value == null) localStorage.removeItem(key);
@@ -290,15 +299,15 @@ const Storage = (() => {
     }
   }
 
-  function punchState(date) {
-    const history = normalizeHistory();
+  function punchState(date, fresh = false) {
+    const history = normalizeHistory(true, fresh);
     const record = historyCache ? historyCache.daily.get(date) : history.find(item => item.kind === 'daily' && item.date === date);
     const draft = getDrafts()[date];
     return { record, draft };
   }
 
   function undoPunch(date, before, after) {
-    const current = punchState(date);
+    const current = punchState(date, true);
     if (issues.has(keys.HISTORY) || issues.has(keys.DRAFTS)) throw new Error('Undo is unavailable while stored records need recovery.');
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     if (!same(current, after)) return false;
@@ -329,7 +338,11 @@ const Storage = (() => {
   function beginRecovery() {
     if (localStorage.getItem(recoveryKey)) throw new Error('A previous recovery snapshot is still available. Restore or download it before importing again.');
     const snapshot = recoverySnapshot();
-    try { localStorage.setItem(recoveryKey, JSON.stringify(snapshot)); }
+    try {
+      const raw = JSON.stringify(snapshot);
+      localStorage.setItem(recoveryKey, raw);
+      verifyReadback([[recoveryKey, raw]]);
+    }
     catch (error) {
       throw new Error(error.name === 'QuotaExceededError' ? 'Storage is full. Free space before importing so Punchly can create a recovery copy.' : 'Punchly could not create a recovery copy. Check browser storage access.');
     }
@@ -340,9 +353,32 @@ const Storage = (() => {
         !recoveryKeys.every(key => Object.hasOwn(snapshot.raw, key) && (snapshot.raw[key] === null || typeof snapshot.raw[key] === 'string'))) {
       throw new Error('The recovery copy is invalid.');
     }
+    historyCache = null;
     recoveryKeys.forEach(key => localStorage.removeItem(key));
     recoveryKeys.forEach(key => { if (snapshot.raw[key] !== null) localStorage.setItem(key, snapshot.raw[key]); });
+    verifyReadback(recoveryKeys.map(key => [key, snapshot.raw[key]]));
     issues.clear();
+  }
+  function verifyReadback(entries) {
+    if (entries.some(([key, expected]) => localStorage.getItem(key) !== expected)) {
+      throw new Error('The browser did not retain the restored data.');
+    }
+  }
+  function restoreWithRecovery(entries, description, verify = () => {}) {
+    const snapshot = beginRecovery();
+    try {
+      restoreKeys(entries);
+      verifyReadback(entries.map(([key, value]) => [key, value == null ? null : JSON.stringify(value)]));
+      verify();
+      entries.forEach(([key]) => issues.delete(key));
+      localStorage.removeItem(recoveryKey);
+    } catch (error) {
+      console.warn(`Punchly ${description} restore could not be completed.`, error);
+      let restored = false;
+      try { applyRecovery(snapshot); localStorage.removeItem(recoveryKey); restored = true; } catch { /* Keep the recovery copy. */ }
+      const reason = error.name === 'QuotaExceededError' ? 'Browser storage is full.' : `The browser could not save the ${description}.`;
+      throw new Error(`${reason} ${restored ? 'Your original data was restored.' : 'Automatic recovery failed; download the recovery copy in Settings → Data & backups.'}`);
+    }
   }
   function recoverPrevious() {
     const raw = localStorage.getItem(recoveryKey);
@@ -406,7 +442,7 @@ const Storage = (() => {
 
   function finishSetup(settings) {
     try {
-      restoreKeys([[keys.SETTINGS, settings], [setupKey, true]]);
+      restoreKeys([[keys.SETTINGS, normalizeSettings(settings)], [setupKey, true]]);
       return true;
     } catch (error) {
       console.warn('Punchly could not save initial setup.', error);
@@ -426,47 +462,96 @@ const Storage = (() => {
     }
   }
 
+  function availableId(id, used) {
+    let candidate = id;
+    for (let suffix = 2; used.has(candidate); suffix++) candidate = `${id}-${suffix}`;
+    return candidate;
+  }
+
+  function reconcileImportedRecord(record) {
+    if (record.kind !== 'daily') return record;
+    const mode = Shift.normalizeMode(record.mode);
+    const punches = Shift.punchesForMode({
+      ...record.punches, morningIn: record.punches?.morningIn || record.in,
+      eveningOut: record.punches?.eveningOut || (record.out === '--:--' ? '' : record.out)
+    }, mode);
+    if (!Shift.isDayOff(mode) && !punches.eveningOut) return record;
+    const baseTarget = record.baseTargetMinutes ?? (record.targetMinutes == null ? 500
+      : mode === 'half' ? record.targetMinutes * 2 : record.targetMinutes);
+    const result = Shift.measure({
+      mode, punches, baseTarget, now: null,
+      lunchLimit: record.lunchLimitMinutes ?? record.lunchDeductionMinutes ?? 0, minimumLunch: record.minimumLunch === true
+    });
+    if (result.error) throw new Error(`The backup has invalid punches on ${record.date}. ${result.error}`);
+    return { ...record, mode, punches, in: punches.morningIn || '', out: punches.eveningOut || '',
+      targetMinutes: result.target, totalMinutes: result.total, extraMinutes: result.extra,
+      lunchMinutes: result.lunch, lunchDeductionMinutes: result.lunchDeduction,
+      targetMet: result.complete && result.target > 0 && result.total >= result.target };
+  }
+
+  function importedDrafts(data, existing, retainedDates, history) {
+    const drafts = { ...existing };
+    for (const [date, draft] of Object.entries(data.drafts ?? {})) {
+      if (Object.hasOwn(drafts, date) || retainedDates.has(date)) continue;
+      const record = history.get(`daily:${date}`);
+      if (record && (record.out || Shift.isDayOff(record.mode))) {
+        // A saved shift can leave behind a copy of its draft. Keep explicitly newer pending edits.
+        const savedAt = Date.parse(record.audit?.updatedAt);
+        const editedAt = Date.parse(draft.audit?.updatedAt);
+        if (!Number.isFinite(editedAt) || (Number.isFinite(savedAt) && editedAt <= savedAt)) continue;
+      }
+      drafts[date] = draft;
+    }
+    return drafts;
+  }
+
   function importBackup(data, merge = true) {
     validateBackup(data);
     const identity = record => record.kind === 'daily' ? `daily:${record.date}` : `weekly:${record.id}`;
     if (merge && diagnostics().issues.length) throw new Error('Existing stored data is damaged. Download recovery data or use Replace with a valid backup.');
-    const snapshot = beginRecovery();
-    try {
-      const history = new Map(merge ? normalizeHistory().map(record => [identity(record), record]) : []);
-      let added = 0;
-      for (const record of data.history) {
-        const key = identity(record);
-        if (!history.has(key)) {
-          history.set(key, record);
-          added++;
-        }
+    const existing = merge ? normalizeHistory(false) : [];
+    const history = new Map(existing.map(record => [identity(record), record]));
+    const usedIds = new Set(existing.map(record => record.id));
+    const reservedIds = new Set([...usedIds, ...data.history.map(record => record.id)]);
+    const retainedDates = new Set(existing.filter(record => record.kind === 'daily').map(record => record.date));
+    let added = 0;
+    for (const record of data.history) {
+      const key = identity(record);
+      if (history.has(key)) continue;
+      // Weekly archive entries use the ID as their identity across backups.
+      if (record.kind === 'weekly' && usedIds.has(record.id)) {
+        throw new Error(`A weekly report ID is already used by another record: ${record.id}.`);
       }
-      const drafts = { ...data.drafts, ...(merge ? read(keys.DRAFTS, {}) : {}) };
-      const entries = [
-        [keys.HISTORY, [...history.values()]],
-        [keys.DRAFTS, drafts],
-        [keys.TODAY, (merge && read(keys.TODAY, null)) || data.today || null],
-        [keys.WEEK, (merge && read(keys.WEEK, null)) || data.week || null]
-      ];
-      if (!merge) entries.push([keys.SETTINGS, { ...defaults, ...data.settings }], [migrationKey, true]);
-      restoreKeys(entries);
-      issues.clear();
-      localStorage.removeItem(recoveryKey);
-      return added;
-    } catch (error) {
-      console.warn('Punchly backup restore could not be completed.', error);
-      let restored = false;
-      try { applyRecovery(snapshot); localStorage.removeItem(recoveryKey); restored = true; } catch (recoveryError) { /* Keep the recovery copy. */ }
-      const reason = error.name === 'QuotaExceededError' ? 'Browser storage is full.' : 'The browser could not save the backup.';
-      throw new Error(`${reason} ${restored ? 'Your original data was restored.' : 'Automatic recovery failed; download the recovery copy in Settings → Data & backups.'}`);
+      const id = usedIds.has(record.id) ? availableId(record.id, reservedIds) : record.id;
+      usedIds.add(id);
+      reservedIds.add(id);
+      history.set(key, { ...reconcileImportedRecord(record), id });
+      added++;
     }
+    const drafts = importedDrafts(data, merge ? getDrafts() : {}, retainedDates, history);
+    const entries = [
+      [keys.HISTORY, [...history.values()]],
+      [keys.DRAFTS, drafts],
+      [keys.TODAY, (merge && read(keys.TODAY, null)) || data.today || null],
+      [keys.WEEK, (merge && read(keys.WEEK, null)) || data.week || null],
+      [migrationKey, true]
+    ];
+    if (!merge) entries.push([keys.SETTINGS, normalizeSettings(data.settings)]);
+    restoreWithRecovery(entries, 'backup', () => {
+      const restored = normalizeHistory(false);
+      getDrafts();
+      if (restored.length !== history.size || issues.has(keys.HISTORY) || issues.has(keys.DRAFTS)) {
+        throw new Error('The restored attendance data could not be verified.');
+      }
+    });
+    return added;
   }
   function duplicateDates(data) {
     validateBackup(data);
     try {
       const current = JSON.parse(localStorage.getItem(keys.HISTORY) || '[]');
       if (!Array.isArray(current)) return [];
-      const dates = new Set(current.filter(record => record && (record.kind === 'daily' || !record.kind)).map(record => record.date));
+      const dates = new Set(current.filter(record => record?.date && (record.kind === 'daily' || !record.kind)).map(record => isoDate(record.date)));
       return data.history.filter(record => record.kind === 'daily' && dates.has(record.date)).map(record => record.date);
     } catch (error) { return []; }
   }
@@ -488,9 +573,9 @@ const Storage = (() => {
       const index = historyCache?.daily ?? dailyIndex(history);
       return new Map(dates.map(date => [date, index.get(date)]));
     },
-    getSettings, saveSettings: value => write(keys.SETTINGS, value),
+    getSettings, saveSettings: value => write(keys.SETTINGS, normalizeSettings(value)),
     saveRecord, punchState, undoPunch,
-    deleteRecord(id) { return write(keys.HISTORY, normalizeHistory().filter(item => item.id !== id)); },
+    deleteRecord(id) { return write(keys.HISTORY, normalizeHistory(true, true).filter(item => item.id !== id)); },
     exportBackup() {
       const state = diagnostics();
       if (state.issues.length || state.recovery) throw new Error('Stored data needs recovery. Download recovery data from Settings → Data & backups before exporting a normal backup.');

@@ -6,7 +6,8 @@
   const employeeFields = [
     ['employeeId', 'Employee ID'], ['employeeEmail', 'Employee email'], ['role', 'Role'], ['department', 'Department']
   ];
-  const metaLabels = ['Profile name', 'Punchly version', 'Exported at (UTC)', 'Export time zone', ...employeeFields.map(([, label]) => label)];
+  const reportSource = 'Self-reported local records. Punchly does not authenticate punches or change logs.';
+  const metaLabels = ['Profile name', 'Punchly version', 'Exported at (UTC)', 'Export time zone', ...employeeFields.map(([, label]) => label), 'Record source'];
   let sheetJs;
   let requestProfile;
   function filename(field, extension) {
@@ -18,7 +19,7 @@
   function download(content, filename, type) {
     const url = URL.createObjectURL(new Blob([content], { type }));
     const link = document.createElement('a'); link.href = url; link.download = filename; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
   window.exportHolidayCalendar = year => {
     const { approval, holidays, optionalLeaves } = Shift.holidaysForYear(year);
@@ -121,17 +122,18 @@
     const appVersion = document.querySelector('meta[name="punchly-release"]').content;
     const exportedAt = new Date().toISOString();
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time';
-    return { profileName, appVersion, exportedAt, timeZone, ...employee };
+    return { profileName, appVersion, exportedAt, timeZone, ...employee, reportSource };
   }
   function metaValues(meta) {
     return [meta.profileName, `v${meta.appVersion}`, meta.exportedAt, meta.timeZone,
-      ...employeeFields.map(([field]) => meta[field])];
+      ...employeeFields.map(([field]) => meta[field]), meta.reportSource];
   }
   function stamp(meta) {
     return `${meta.profileName} · Punchly v${meta.appVersion} · ${Audit.format(meta.exportedAt)} (${meta.timeZone})`;
   }
   function employeeLines(meta) {
-    return employeeFields.filter(([field]) => meta[field]).map(([field, label]) => `${label} · ${meta[field]}`);
+    return [...employeeFields.filter(([field]) => meta[field]).map(([field, label]) => `${label} · ${meta[field]}`),
+      meta.reportSource];
   }
 
   function recordRows(records, includeLogs) {
@@ -461,6 +463,7 @@
     });
   }
   function readBackupFile(file) {
+    if (file.size > 10 * 1024 * 1024) throw new Error('Choose a Punchly JSON file of up to 10 MB.');
     if (typeof file.text === 'function') return file.text();
     return new Promise((resolve, reject) => {
       const reader = new FileReader();

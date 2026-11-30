@@ -37,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastDayLogs = '';
   let lastHistoryRender = '';
   let hasShiftTarget = false;
+  let loadedDay;
   let miniTimer;
   let pendingFirstPunch;
   let customStatsPeriod;
@@ -315,7 +316,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const input = document.getElementById(field);
     const previous = input.value;
     const date = selectedDay();
-    const before = Storage.punchState(date);
+    const before = Storage.punchState(date, true);
     input.value = formatClock(now.getHours() * 60 + now.getMinutes());
     manualPunchSounds.delete(input);
     if (!updateDayDraft(now)) { restoreToday(); renderDay(now); UiSounds.play('error'); return; }
@@ -966,8 +967,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function restoreToday() {
     manualPunchSounds.clear();
     const date = selectedDay();
-    const draft = Storage.getDraft(date);
-    const record = Storage.getDaily(date);
+    const { draft, record } = Storage.punchState(date);
+    loadedDay = { date, record, draft };
     loadDayFields(draft || (!record && legacyDraftOn(date, Storage.getToday())), record);
     renderDayHeading();
   }
@@ -1148,8 +1149,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!date || date > localDateKey(new Date())) return false;
     const draftTarget = (hasShiftTarget || Object.values(punches).some(Boolean)) && toMinutes(shiftTarget.value) > 0
       ? shiftTarget.value : '';
-    const record = Storage.getDaily(date);
-    const previous = Storage.getDraft(date) || (!record && legacyDraftOn(date, Storage.getToday()));
+    const { record, draft } = Storage.punchState(date, true);
+    if (loadedDay?.date === date &&
+        (JSON.stringify(record) !== JSON.stringify(loadedDay.record) || JSON.stringify(draft) !== JSON.stringify(loadedDay.draft))) {
+      restoreToday();
+      renderDay(now);
+      toast('This shift changed in another tab. The latest punches are shown. Try your edit again.', 'error');
+      return false;
+    }
+    const previous = draft || (!record && legacyDraftOn(date, Storage.getToday()));
     const before = logInput(date, record, previous);
     const next = {
       ...punches, targetShift: draftTarget, mode: shiftMode.value, notes: dayNotes.value
@@ -1161,6 +1169,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const ok = Storage.saveDraft(date, next);
     if (!ok) toast(Storage.lastError() || 'Could not save the draft to browser storage.');
     else {
+      loadedDay = { date, record, draft: next };
       refreshDayLogs(now);
       if (!document.getElementById('calendar-view').hidden) attendance.refresh();
     }
@@ -1203,6 +1212,7 @@ document.addEventListener('DOMContentLoaded', () => {
       targetMet: result.complete && result.total >= result.target, audit: Storage.getDraft(date)?.audit
     };
     if (!Storage.saveRecord(record)) return toast(Storage.lastError() || 'Could not save. Browser storage may be full or unavailable.', 'error');
+    loadedDay = { date, ...Storage.punchState(date) };
     renderDay(now);
     updateHistory();
     refreshDayLogs(now);

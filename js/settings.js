@@ -26,7 +26,6 @@ const Preferences = (() => {
     ['system', 'System', 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif'],
     ['manrope', 'Manrope', 'Manrope, "Segoe UI", Arial, sans-serif'],
     ['inter', 'Inter', 'Inter, "Segoe UI", Arial, sans-serif'],
-    ['satoshi', 'Satoshi', 'Satoshi, Inter, "Segoe UI", Arial, sans-serif'],
     ['arial', 'Arial', 'Arial, Helvetica, sans-serif'],
     ['verdana', 'Verdana', 'Verdana, Geneva, sans-serif'],
     ['tahoma', 'Tahoma', 'Tahoma, Verdana, sans-serif'],
@@ -51,14 +50,6 @@ const Preferences = (() => {
     root.dataset.compact = String(settings.compactMode);
     const font = fonts.find(option => option[0] === settings.font) || fonts[0];
     root.style.setProperty('--app-font', font[2]);
-    if (settings.font === 'satoshi' && !byId('satoshiStyles')) {
-      const link = document.createElement('link');
-      link.id = 'satoshiStyles';
-      link.rel = 'stylesheet';
-      link.href = 'https://api.fontshare.com/v2/css?f[]=satoshi@400,700&display=swap';
-      link.referrerPolicy = 'no-referrer';
-      document.head.append(link);
-    }
     root.style.setProperty('--bg-color', background);
     root.style.setProperty('--accent-color', accent);
     root.style.setProperty('--primary-color', primary);
@@ -175,11 +166,23 @@ const Preferences = (() => {
     const themeInputs = [...themeOptions.querySelectorAll('input')];
     const workdayInputs = [...workdayOptions.querySelectorAll('input')];
     const avatarInputs = [...avatarOptions.querySelectorAll('input')];
+    let checkedPhoto;
 
     function refresh() {
       applyAppearance(settings);
       applyProfile(settings.displayName, settings.avatar, settings.profilePhoto);
       byId('profilePhotoRemove').hidden = !settings.profilePhoto;
+      const photo = settings.profilePhoto;
+      if (photo && photo !== checkedPhoto) {
+        checkedPhoto = photo;
+        AppTools.compactSavedPhoto(photo).then(compact => {
+          if (compact === photo || settings.profilePhoto !== photo) return;
+          const current = Storage.getSettings();
+          if (current.profilePhoto !== photo || !Storage.saveSettings({ ...current, profilePhoto: compact })) return;
+          checkedPhoto = settings.profilePhoto = compact;
+          applyProfile(settings.displayName, settings.avatar, compact);
+        }).catch(() => {});
+      }
       for (const [name, value] of Object.entries(Storage.profileDetails(settings))) profileForm.elements[name].value = value;
       byId('fontSelect').value = settings.font;
       byId('compactMode').checked = settings.compactMode;

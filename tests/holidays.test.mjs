@@ -14,22 +14,30 @@ const calendar = {
   },
 }
 
-function browser() {
-  const memory = new Map()
+function browser(initial) {
+  const memory = new Map([['punchly_holiday_calendar_v1', initial ? JSON.stringify(initial) : null]])
   let payload = calendar
+  let offline = false
   const context = {
     location: { protocol: 'https:' }, AbortSignal,
-    fetch: async () => ({ ok: true, text: async () => JSON.stringify(payload) }),
+    fetch: async () => Response.json(payload, { headers: offline ? { 'X-Punchly-Offline': '1' } : {} }),
     localStorage: { getItem: key => memory.get(key), setItem: (key, value) => memory.set(key, value) },
   }
   for (const name of ['shift', 'holidays', 'attendance']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), context)
-  return { ...runInNewContext('({ Shift, Holidays, Attendance })', context), setPayload: data => { payload = data } }
+  return { ...runInNewContext('({ Shift, Holidays, Attendance })', context), setPayload(data, fallback = false) {
+    payload = data
+    offline = fallback
+  } }
 }
 
-test('repository holiday calendar validates and overrides only its listed years', async () => {
-  const { Shift, Holidays, Attendance } = browser()
+test('the published holiday calendar conforms to the schema', () => {
+  const { Holidays } = browser()
   const published = JSON.parse(readFileSync('config/holidays.json', 'utf8'))
-  Holidays.validate(published)
+  assert.deepEqual([...Holidays.validate(published).keys()], Object.keys(published.years))
+})
+
+test('the holiday feed overrides only its listed years', async () => {
+  const { Shift, Holidays, Attendance } = browser()
   const feed = Holidays.connect(() => {})
   await feed.refresh(true)
   assert.equal(Shift.nationalHoliday('2027-03-22'), 'Regional festival')
@@ -40,6 +48,17 @@ test('repository holiday calendar validates and overrides only its listed years'
   assert.equal(Attendance.stateFor('2027-04-14', '2027-02-01', null, [1, 2, 3, 4, 5]), 'optional')
   assert.equal(Attendance.stateFor('2027-04-14', '2027-04-15', { mode: 'leave' }, [1, 2, 3, 4, 5]), 'leave')
   assert.equal(Shift.recordStatus({ date: '2027-03-22', kind: 'daily', in: '08:00', out: '17:00', targetMet: true }), 'Worked on holiday · Target met')
+})
+
+test('the bundled offline feed works without replacing a newer validated calendar', async () => {
+  const updated = structuredClone(calendar)
+  updated.years[2027].holidays[0].name = 'Revised festival'
+  for (const initial of [null, updated]) {
+    const { Shift, Holidays, setPayload } = browser(initial)
+    setPayload(calendar, true)
+    await Holidays.connect(() => {}).refresh(true)
+    assert.equal(Shift.nationalHoliday('2027-03-22'), initial ? 'Revised festival' : 'Regional festival')
+  }
 })
 
 test('holiday refresh retains the last validated calendar when the next update is invalid', async () => {

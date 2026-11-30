@@ -24,10 +24,22 @@ async function walk(directory) {
 }
 const scripts = (await readdir(join(root, 'js'))).filter(name => name.endsWith('.js')).map(name => `js/${name}`)
 const versioned = ['css/style.css', 'manifest.webmanifest', 'vendor/punchly-sounds.js', ...scripts]
-const assets = [...new Set([...versioned, 'vendor/xlsx-0.20.3.mini.js', 'LICENSE', ...await walk('assets')])].sort()
+const assets = [...new Set([...versioned, 'analytics-frame.html', 'vendor/xlsx-0.20.3.mini.js', 'LICENSE', ...await walk('assets')])].sort()
 const entries = {}
+const policyTag = /(<meta http-equiv="Content-Security-Policy" content=")[^"]*(">)/;
+function applyPolicy(html, directives) {
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  if (scripts.length !== 1 || !policyTag.test(html)) throw new Error('Expected a CSP meta tag and one inline startup script')
+  const scriptHash = createHash('sha256').update(scripts[0][1]).digest('base64')
+  const policy = directives(`'sha256-${scriptHash}'`).join('; ')
+  return html.replace(policyTag, (_, prefix, suffix) => `${prefix}${policy}${suffix}`)
+}
+const frame = applyPolicy((await readAsset('analytics-frame.html')).toString(), scriptHash => [
+  "default-src 'none'", `script-src ${scriptHash} https://static.cloudflareinsights.com/beacon.min.js`,
+  "base-uri 'none'", "form-action 'none'"
+])
 for (const file of assets) {
-  const bytes = await readAsset(file)
+  const bytes = file === 'analytics-frame.html' ? Buffer.from(frame) : await readAsset(file)
   entries[file] = { sha256: hash(bytes), bytes: bytes.length }
 }
 for (const [file, expected] of Object.entries(config.vendorSha256 || {})) {
@@ -38,6 +50,16 @@ for (const [file, limit] of Object.entries(config.assetBudgets || {})) {
 }
 const urlFor = file => `./${file}${versioned.includes(file) ? `?v=${entries[file].sha256.slice(0, 12)}` : ''}`
 let html = (await readFile(join(root, 'index.html'), 'utf8')).replace(/\r\n/g, '\n')
+const { endpoint } = JSON.parse(await readFile(join(root, 'config/traffic.json'), 'utf8'))
+const trafficUrl = endpoint ? new URL(endpoint) : null
+if (trafficUrl && (trafficUrl.protocol !== 'https:' || trafficUrl.username || trafficUrl.password ||
+    trafficUrl.pathname !== '/stats' || trafficUrl.search || trafficUrl.hash)) throw new Error('Invalid traffic endpoint')
+html = applyPolicy(html, scriptHash => [
+  "default-src 'self'", `script-src 'self' ${scriptHash}`,
+  "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+  `connect-src 'self' https://cloudflareinsights.com/cdn-cgi/rum${trafficUrl ? ` ${trafficUrl.href}` : ''}`,
+  "frame-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'"
+])
 html = html.replace(/(<meta name="punchly-release" content=")\d+("\s*>)/, `$1${config.version}$2`)
 html = html.replace(/((?:src|href)=")(js\/[^"?]+|css\/style\.css|manifest\.webmanifest|vendor\/punchly-sounds\.js)(?:\?[^" ]*)?("\s*)/g,
   (all, prefix, file, suffix) => {
@@ -52,8 +74,9 @@ const block = `// BEGIN GENERATED ASSETS\nconst RELEASE = ${config.version};\nco
 const worker = oldWorker.replace(/\/\/ BEGIN GENERATED ASSETS[\s\S]*?\/\/ END GENERATED ASSETS/, block)
 entries['index.html'] = { sha256: hash(Buffer.from(html)), bytes: Buffer.byteLength(html) }
 entries['service-worker.js'] = { sha256: hash(Buffer.from(worker)), bytes: Buffer.byteLength(worker) }
-const manifest = JSON.stringify({ version: config.version, cache: `punchly-static-v${config.version}-${cacheDigest}`, assets: entries }, null, 2) + '\n'
-const outputs = [['index.html', html], ['service-worker.js', worker], ['deployment-manifest.json', manifest]]
+const manifest = JSON.stringify({ version: config.version, cache: `punchly-static-v${config.version}-${cacheDigest}`,
+  assets: entries, mutableAssets: ['config/holidays.json', 'config/traffic.json'] }, null, 2) + '\n'
+const outputs = [['index.html', html], ['analytics-frame.html', frame], ['service-worker.js', worker], ['deployment-manifest.json', manifest]]
 let different = false
 for (const [file, output] of outputs) {
   const existing = await readFile(join(root, file), 'utf8').catch(() => '')

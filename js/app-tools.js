@@ -287,6 +287,37 @@ const AppTools = (() => {
     }
   }
 
+  // The largest avatar is 50 CSS pixels. Store a 2x thumbnail with a 6 KiB data URL budget.
+  const photoSize = 100;
+  const photoBudget = 6 * 1024;
+
+  function encodePhoto(source, left, top, side) {
+    const thumbnail = document.createElement('canvas');
+    const context = thumbnail.getContext('2d');
+    for (const size of [Math.min(photoSize, side), 80, 64]) {
+      thumbnail.width = thumbnail.height = Math.max(1, Math.floor(Math.min(size, side)));
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, thumbnail.width, thumbnail.height);
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(source, left, top, side, side, 0, 0, thumbnail.width, thumbnail.height);
+      for (const quality of [.8, .65, .5, .35]) {
+        const photo = thumbnail.toDataURL('image/jpeg', quality);
+        if (photo.startsWith('data:image/jpeg;base64,') && photo.length <= photoBudget) return photo;
+      }
+    }
+    throw new Error('This browser could not create a small profile photo.');
+  }
+
+  async function compactSavedPhoto(photo) {
+    const image = new Image();
+    image.src = photo;
+    await image.decode();
+    if (image.naturalWidth <= photoSize && image.naturalHeight <= photoSize && photo.length <= photoBudget) return photo;
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    const compact = encodePhoto(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side);
+    return compact.length < photo.length ? compact : photo;
+  }
+
   function connectPhoto(onCrop, notify) {
     const crop = modal('photoDialog');
     const fileInput = byId('profilePhotoFile');
@@ -347,8 +378,13 @@ const AppTools = (() => {
     });
     [zoom, x, y].forEach(input => input.addEventListener('input', render));
     byId('applyPhoto').addEventListener('click', () => {
-      onCrop(canvas.toDataURL('image/jpeg', .86));
-      crop.close();
+      try {
+        onCrop(encodePhoto(canvas, 0, 0, size));
+        crop.close();
+      } catch (error) {
+        notify(error.message);
+        UiSounds.play('error');
+      }
     });
   }
 
@@ -432,5 +468,5 @@ const AppTools = (() => {
     });
   }
 
-  return { modal, connectStartup, connectUpdates, connectHelp, connectInvite, connectPhoto, validatePhotoFile, connectReset };
+  return { modal, connectStartup, connectUpdates, connectHelp, connectInvite, connectPhoto, validatePhotoFile, compactSavedPhoto, connectReset };
 })();

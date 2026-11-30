@@ -74,6 +74,7 @@ test('CSV and Excel reports can be read back with their records and change logs'
     'Punchly version': 'v30',
     'Exported at (UTC)': details['Exported at (UTC)'],
     'Export time zone': Intl.DateTimeFormat().resolvedOptions().timeZone,
+    'Record source': 'Self-reported local records. Punchly does not authenticate punches or change logs.',
     'Employee ID': profile.employeeId,
     'Employee email': profile.employeeEmail,
     Role: profile.role,

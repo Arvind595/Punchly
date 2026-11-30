@@ -1,6 +1,6 @@
 # Punchly web traffic
 
-The hosted app loads the Cloudflare Web Analytics beacon with its public site identifier. Only document visits are measured. The beacon runs on the Punchly GitHub Pages origin, and switching between Punchly tabs does not create a new tracked navigation. Attendance, profile data, exports, and backups stay on the device. [Cloudflare beacon privacy](https://developers.cloudflare.com/speed/observatory/rum-beacon/)
+The hosted app loads Cloudflare Web Analytics in a sandboxed frame with an opaque origin. The beacon measures frame visits and timing, and switching between Punchly tabs does not create a new visit. The frame has no access to punches, profile fields, or browser storage. Because Cloudflare accepts measurement requests from the approved site origin, Punchly forwards a bounded number of measurements from its own frame to the fixed collector and never returns a response to the frame. The main document and frame each have a separate content policy. The release generator hashes both inline startup scripts. [Cloudflare beacon privacy](https://developers.cloudflare.com/speed/observatory/rum-beacon/)
 
 The **Settings → About & help → Website traffic** panel reads the deployed Worker's public **/stats** endpoint. It shows total page views and visits over the preceding seven days and when that window ended. The Worker caches the aggregate for 30 minutes in Cloudflare's cache. Its response carries counts and window metadata. It accepts a single fixed request and never forwards caller-supplied filters. [Cloudflare Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/)
 
@@ -16,5 +16,5 @@ The **Settings → About & help → Website traffic** panel reads the deployed W
    npx wrangler secret put CF_ANALYTICS_API_TOKEN
    ```
 
-3. Open the deployed Worker URL with `/stats` appended. Confirm the JSON contains `pageViews`, `visits`, `periodDays`, and `asOf`. Put that HTTPS URL in the `endpoint` field of [config/traffic.json](../config/traffic.json) and publish it to GitHub Pages.
+3. Open the deployed Worker URL with `/stats` appended. Confirm the JSON contains `pageViews`, `visits`, `periodDays`, and `asOf`. Put that HTTPS URL in the `endpoint` field of [config/traffic.json](../config/traffic.json), run `npm run release:sync` to update the content policy, and publish to GitHub Pages.
 4. Open Punchly’s **Website traffic** panel and check the aggregate values. An empty endpoint shows the setup state. The panel can retain previously displayed totals through a temporary request failure.

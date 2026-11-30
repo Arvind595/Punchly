@@ -58,8 +58,9 @@ const Holidays = (() => {
       pending = (async () => {
         try {
           const response = await fetch(file, { cache: 'no-cache', signal: AbortSignal.timeout(5000) });
-          if (response.ok && apply(await response.text())) {
-            try { localStorage.setItem(cacheKey, current); } catch {}
+          const offline = response.headers.get('X-Punchly-Offline') === '1';
+          if (response.ok && (!offline || !current) && apply(await response.text())) {
+            if (!offline) try { localStorage.setItem(cacheKey, current); } catch {}
             onChange();
           }
         } catch {

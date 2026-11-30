@@ -28,7 +28,7 @@ function worker() {
     keys: async () => [...stores.keys()], delete: async name => stores.delete(name),
     match: async request => { for (const data of stores.values()) if (data.has(request.url)) return data.get(request.url); return undefined },
   }
-  const context = { self, caches, URL, Request, Response, AbortController, setTimeout, clearTimeout, fetch: async () => response }
+  const context = { self, caches, URL, Request, Response, AbortController, AbortSignal, setTimeout, clearTimeout, fetch: async () => response }
   runInNewContext(readFileSync('service-worker.js', 'utf8') + '\nthis.config = { RELEASE, CACHE_NAME, APP_ASSETS }', context)
   return { handlers, stores, config: context.config, caches, self, setResponse: value => { response = value }, fail: () => { failAssets = true } }
 }
@@ -62,6 +62,21 @@ test('failed install removes its partial cache and mismatched HTML falls back to
   active.setResponse(new Response(`<meta name="punchly-release" content="${version + 1}">`))
   const result = await dispatch(active.handlers.fetch, { request: { method: 'GET', mode: 'navigate', url: 'https://example.test/Punchly/index.html' } })
   assert.ok((await result.text()).includes(`content="${version}"`))
+})
+
+test('holiday requests prefer the published calendar and fall back to the bundled file', async () => {
+  const w = worker()
+  const url = 'https://example.test/Punchly/config/holidays.json'
+  const request = new Request(url)
+  await dispatch(w.handlers.install)
+  assert.ok(w.stores.get(w.config.CACHE_NAME).has(url))
+  w.setResponse(Response.json({ schemaVersion: 1 }))
+  const live = await dispatch(w.handlers.fetch, { request })
+  assert.equal((await live.json()).schemaVersion, 1)
+  w.setResponse(new Response(null, { status: 503 }))
+  const offline = await dispatch(w.handlers.fetch, { request })
+  assert.equal(offline.headers.get('X-Punchly-Offline'), '1')
+  assert.equal(await offline.text(), 'asset')
 })
 
 test('tapping the mobile timer notification focuses an open app or opens the mini timer route', async () => {

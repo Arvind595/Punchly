@@ -8,20 +8,28 @@ const example = JSON.parse(readFileSync('test-data/Punchly_v18_test_backup.json'
 function browser(initial = {}) {
   const data = new Map(Object.entries(initial))
   const events = []
+  let storageEvent
   let fail = () => false
+  let discard = () => false
   const localStorage = {
     getItem: key => data.get(key) ?? null,
     setItem(key, value) {
       if (fail(key, value)) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' })
-      data.set(key, String(value))
+      if (!discard(key, value)) data.set(key, String(value))
     },
     removeItem: key => data.delete(key),
   }
   class CustomEvent { constructor(type, options) { this.type = type; this.detail = options.detail } }
-  const ctx = { localStorage, window: { dispatchEvent: event => events.push(event) }, CustomEvent, console: { warn() {}, error() {} } }
+  const ctx = { localStorage, window: {
+    dispatchEvent: event => events.push(event),
+    addEventListener: (type, listener) => { if (type === 'storage') storageEvent = listener },
+  }, CustomEvent, console: { warn() {}, error() {} } }
   for (const name of ['shift', 'audit', 'storage']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), ctx)
   runInNewContext('this.Storage = Storage; this.Audit = Audit', ctx)
-  return { Storage: ctx.Storage, Audit: ctx.Audit, data, events, setFailure: callback => { fail = callback } }
+  return { Storage: ctx.Storage, Audit: ctx.Audit, data, events,
+    setFailure: callback => { fail = callback }, discardWrite: callback => { discard = callback },
+    externalChange(key, value) { data.set(key, value); storageEvent({ key }) },
+  }
 }
 
 test('undoing checkout restores the previous draft and record without touching other dates', () => {
@@ -122,6 +130,63 @@ test('merge identifies existing attendance dates and keeps existing records', ()
   assert.equal(b.Storage.getHistory().length, example.history.length)
 })
 
+test('merge assigns a unique ID when different attendance dates share an ID', () => {
+  const b = browser()
+  const original = example.history[0]
+  b.Storage.importBackup({ ...example, drafts: {}, history: [original] }, false)
+  const incoming = { ...original, date: '2026-01-28' }
+  assert.equal(b.Storage.importBackup({ ...example, drafts: {}, history: [incoming] }), 1)
+  assert.equal(b.Storage.getDaily(original.date).id, original.id)
+  assert.notEqual(b.Storage.getDaily(incoming.date).id, original.id)
+  assert.equal(b.Storage.diagnostics().issues.length, 0)
+})
+
+test('restore recalculates completed punches and preserves newer pending draft edits', () => {
+  const b = browser()
+  const original = {
+    ...example.history[0], totalMinutes: 99999, minimumLunch: true,
+    out: '10:00', punches: { morningIn: '09:00', eveningOut: '10:00' },
+  }
+  const second = { ...original, id: 'second', date: '2026-01-28' }
+  const audit = b.Audit.track(original.audit, { notes: '' }, { notes: 'Pending' }, new Date('2026-01-29T12:00Z'))
+  const settings = JSON.parse('{"targetShift":null,"evil":"discard","__proto__":{"evil":true},"font":"satoshi"}')
+  b.Storage.importBackup({
+    ...example, settings, history: [original, second],
+    drafts: { [original.date]: { morningIn: '09:01' }, [second.date]: { notes: 'Pending', audit } },
+  }, false)
+  assert.equal(b.Storage.getDaily(original.date).totalMinutes, 15)
+  assert.equal(b.Storage.getDaily(original.date).extraMinutes, 0)
+  assert.equal(b.Storage.getDaily(original.date).targetMet, false)
+  assert.equal(b.Storage.getDraft(original.date), null)
+  assert.equal(b.Storage.getDraft(second.date).notes, 'Pending')
+  const saved = JSON.parse(b.data.get('punchly_settings'))
+  assert.equal(saved.targetShift, '08:20')
+  assert.equal(saved.font, 'inter')
+  assert.equal(Object.hasOwn(saved, 'evil') || Object.hasOwn(saved, '__proto__'), false)
+})
+
+test('failed readback rolls back a full or settings-only import', () => {
+  for (const mode of ['backup', 'settings']) {
+    const initial = { punchly_history: '[]', punchly_settings: '{"displayName":"Original"}' }
+    const b = browser(initial)
+    b.discardWrite((key, value) => key === 'punchly_settings' && value.includes('"Changed"'))
+    const settings = { displayName: 'Changed' }
+    assert.throws(() => mode === 'backup'
+      ? b.Storage.importBackup({ ...example, settings }, false)
+      : b.Storage.importSettings({ format: 'punchly-settings', version: 1, settings }), /original data was restored/i)
+    assert.deepEqual(Object.fromEntries(b.data), initial)
+  }
+})
+
+test('a timestamp and date-only record on the same local day are diagnosed as duplicates', () => {
+  const date = '2026-11-02'
+  const raw = JSON.stringify([{ id: 'first', date }, { id: 'second', date: `${date}T00:00` }])
+  const b = browser({ punchly_history: raw })
+  assert.equal(b.Storage.getHistory().length, 0)
+  assert.match(b.Storage.diagnostics().issues[0].message, /duplicate dates/i)
+  assert.equal(b.data.get('punchly_history'), raw)
+})
+
 test('cached history refreshes after external changes and never exposes stale data after corruption', () => {
   const b = browser()
   b.Storage.importBackup(example, false)
@@ -129,9 +194,9 @@ test('cached history refreshes after external changes and never exposes stale da
   assert.equal(b.Storage.getDaily(original.date).id, original.id)
   b.Storage.getHistory().pop()
   assert.equal(b.Storage.getHistory().length, example.history.length)
-  b.data.set('punchly_history', JSON.stringify([{ ...original, notes: 'Changed in another tab' }]))
+  b.externalChange('punchly_history', JSON.stringify([{ ...original, notes: 'Changed in another tab' }]))
   assert.equal(b.Storage.getDaily(original.date).notes, 'Changed in another tab')
-  b.data.set('punchly_history', '{broken')
+  b.externalChange('punchly_history', '{broken')
   assert.equal(b.Storage.getDaily(original.date), undefined)
   assert.ok(b.Storage.diagnostics().issues.some(issue => issue.key === 'punchly_history'))
 })

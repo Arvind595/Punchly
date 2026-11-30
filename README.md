@@ -39,7 +39,7 @@ Punchly is a private time tracker for daily punches, weekly hours, and monthly a
 
 Punchly stores records and settings in this browser. They stay on this device unless you export and transfer a backup. Clearing browser data can remove them.
 
-The GitHub Pages site uses Cloudflare Web Analytics for public site traffic and performance. [Website traffic and deployment](docs/WEB-ANALYTICS.md)
+The GitHub Pages site uses an isolated Cloudflare Web Analytics frame to measure public site traffic. [Website traffic and deployment](docs/WEB-ANALYTICS.md)
 
 - **Settings → Data & backups → Export backup** saves records, drafts, change logs, and preferences in a `.json` file. Punchly shows a weekly reminder in the open app when there are records to back up.
 - The last backup timestamp records when the browser started the download; check your downloads to confirm the file was saved. If damaged data or an interrupted import is detected, **Data & backups** offers recovery diagnostics and a download of the original stored data.
@@ -101,4 +101,4 @@ Punchly is distributed under the [Apache License 2.0](LICENSE).
 
 - [SheetJS Community Edition](vendor/SheetJS-LICENSE.txt) and [Google Material Symbols](assets/Material-Symbols-LICENSE.txt) use Apache 2.0.
 - The UISFX runtime uses the [MIT license](vendor/UISFX-LICENSE.txt), and the sound library is [CC0](vendor/UISFX-LICENSE-AUDIO.txt).
-- [Inter](assets/fonts/Inter-OFL.txt), [Manrope](assets/fonts/Manrope-OFL.txt), [Playpen Sans](assets/fonts/PlaypenSans-OFL.txt), [Nunito](assets/fonts/Nunito-OFL.txt), and [Comic Neue](assets/fonts/ComicNeue-OFL.txt) use the SIL Open Font License. [Satoshi](https://www.fontshare.com/fonts/satoshi) loads from Fontshare when selected.
+- [Inter](assets/fonts/Inter-OFL.txt), [Manrope](assets/fonts/Manrope-OFL.txt), [Playpen Sans](assets/fonts/PlaypenSans-OFL.txt), [Nunito](assets/fonts/Nunito-OFL.txt), and [Comic Neue](assets/fonts/ComicNeue-OFL.txt) use the SIL Open Font License.

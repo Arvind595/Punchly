@@ -1,13 +1,32 @@
 (() => {
   if (location.origin !== 'https://arvind595.github.io' || !location.pathname.startsWith('/Punchly/')) return;
 
-  // Public site identifier for measurement. The GraphQL credential exists only in the Worker.
-  const beacon = document.createElement('script');
-  beacon.type = 'module';
-  beacon.async = true;
-  beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-  beacon.setAttribute('data-cf-beacon', '{"token":"7d082ed2634e4a418cfe3535e047cd27","spa":false}');
-  document.head.append(beacon);
+  // Keep the remotely served beacon in an opaque origin with no access to app data.
+  const frame = document.createElement('iframe');
+  const publicSiteId = '7d082ed2634e4a418cfe3535e047cd27';
+  frame.title = 'Website traffic';
+  frame.hidden = true;
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.referrerPolicy = 'no-referrer';
+  frame.src = `analytics-frame.html#${publicSiteId}`;
+  let relayed = 0;
+  window.addEventListener('message', event => {
+    const data = event.data;
+    if (event.origin !== 'null' || event.source !== frame.contentWindow || relayed >= 4 ||
+        data?.type !== 'punchly-traffic-measurement' || typeof data.payload !== 'string' || data.payload.length > 16384) return;
+    let report;
+    try { report = JSON.parse(data.payload); } catch { return; }
+    if (report?.siteToken !== publicSiteId || typeof report.pageloadId !== 'string' || !Number.isInteger(report.eventType)) return;
+    relayed++;
+    // Attribute the isolated frame's visit to the public app without sending the active tab or referring page.
+    report.location = `${location.origin}/Punchly/`;
+    report.referrer = '';
+    fetch('https://cloudflareinsights.com/cdn-cgi/rum', {
+      method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report)
+    }).catch(() => {});
+  });
+  document.body.append(frame);
 
   const panel = document.getElementById('webTraffic');
   const status = document.getElementById('webTrafficStatus');

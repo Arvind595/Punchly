@@ -35,7 +35,7 @@ test('the traffic Worker caches and exposes only fixed-window totals', async t =
   assert.equal(upstream.mock.callCount(), 1)
 })
 
-test('hosted traffic UI loads the page-view beacon and renders aggregate counts without credentials', async () => {
+test('hosted traffic UI isolates the page-view beacon and renders aggregate counts without credentials', async () => {
   const source = readFileSync('js/web-traffic.js', 'utf8')
   assert.doesNotThrow(() => runInNewContext(source, { location: { origin: 'null' } }))
   const calls = []
@@ -45,18 +45,24 @@ test('hosted traffic UI loads the page-view beacon and renders aggregate counts 
     webTrafficStatus: {}, webTrafficTotals: { hidden: true },
     webPageViews: {}, webVisits: {}, 'settings-view': { hidden: true },
   }
-  const beacon = { setAttribute(name, value) { this[name] = value } }
+  const frame = { contentWindow: {}, setAttribute(name, value) { this[name] = value } }
+  const reports = []
   const context = {
     location: { origin: 'https://arvind595.github.io', pathname: '/Punchly/' },
     document: {
-      hidden: false, head: { append(node) { calls.push(node.src) } }, addEventListener() {},
-      createElement: () => beacon, getElementById: id => elements[id],
+      hidden: false, body: { append(node) { calls.push(node.src) } }, addEventListener() {},
+      createElement: tag => { assert.equal(tag, 'iframe'); return frame }, getElementById: id => elements[id],
     },
     window: { addEventListener(name, callback) { handlers[name] = callback }, setInterval() {} },
     URL, AbortSignal,
     fetch: async (url, options) => {
       calls.push(url)
       assert.equal(options.credentials, 'omit')
+      if (options.method === 'POST') {
+        assert.equal(url, 'https://cloudflareinsights.com/cdn-cgi/rum')
+        reports.push(JSON.parse(options.body))
+        return new Response(null, { status: 204 })
+      }
       assert.equal(options.headers, undefined)
       return url === 'config/traffic.json'
         ? Response.json({ endpoint: 'https://example.test/stats' })
@@ -64,12 +70,56 @@ test('hosted traffic UI loads the page-view beacon and renders aggregate counts 
     },
   }
   runInNewContext(source, context)
-  assert.deepEqual(calls, ['https://static.cloudflareinsights.com/beacon.min.js'])
-  assert.equal(JSON.parse(beacon['data-cf-beacon']).spa, false)
+  assert.match(calls[0], /^analytics-frame\.html#[a-f0-9]{32}$/)
+  assert.equal(frame.sandbox, 'allow-scripts')
+  assert.equal(frame.referrerPolicy, 'no-referrer')
   elements['settings-view'].hidden = false
   await handlers['punchly:settings-opened']()
   assert.deepEqual(calls.slice(1), ['config/traffic.json', 'https://example.test/stats'])
   assert.equal(elements.webTrafficTotals.hidden, false)
   assert.equal(elements.webPageViews.textContent, '23')
   assert.equal(elements.webVisits.textContent, '15')
+  const measurement = {
+    origin: 'null', source: frame.contentWindow,
+    data: { type: 'punchly-traffic-measurement', payload: JSON.stringify({
+      siteToken: frame.src.split('#')[1], pageloadId: 'test-id', eventType: 1,
+      location: 'https://arvind595.github.io/Punchly/analytics-frame.html', referrer: 'https://hidden.test/',
+    }) },
+  }
+  handlers.message({ ...measurement, source: {} })
+  handlers.message({ ...measurement, origin: context.location.origin })
+  handlers.message({ ...measurement, data: { ...measurement.data, payload: '"invalid"' } })
+  assert.equal(reports.length, 0)
+  for (let i = 0; i < 5; i++) handlers.message(measurement)
+  assert.equal(reports.length, 4)
+  assert.equal(reports[0].location, 'https://arvind595.github.io/Punchly/')
+  assert.equal(reports[0].referrer, '')
+})
+
+test('the frame loads Cloudflare only on the public host and with an opaque origin', () => {
+  const source = readFileSync('analytics-frame.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1]
+  const host = 'https://arvind595.github.io'
+  for (const [origin, locationOrigin, expected] of [[host, host, false], ['null', 'http://localhost', false], ['null', host, true]]) {
+    const scripts = []
+    const messages = []
+    const parent = { postMessage: (...message) => messages.push(message) }
+    const window = { origin, parent }
+    const navigator = {}
+    runInNewContext(source, {
+      window, parent, navigator, Blob, location: { origin: locationOrigin, hash: '#0123456789abcdef0123456789abcdef' },
+      document: { createElement: () => ({ dataset: {} }), head: { append: script => scripts.push(script) } },
+    })
+    assert.equal(scripts.length, Number(expected))
+    if (expected) {
+      assert.equal(JSON.parse(scripts[0].dataset.cfBeacon).spa, false)
+      const request = new window.XMLHttpRequest()
+      request.open('POST', 'https://example.test/collect')
+      request.send('{}')
+      assert.equal(messages.length, 0)
+      request.open('POST', 'https://cloudflareinsights.com/cdn-cgi/rum')
+      request.send('{}')
+      assert.equal(messages[0][0].payload, '{}')
+      assert.equal(messages[0][1], host)
+    }
+  }
 })

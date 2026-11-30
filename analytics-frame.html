@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-E4uFJ6E2Seelp68UaYjP5mVeNeLfT2HKaVWBLTm8pRk=' https://static.cloudflareinsights.com/beacon.min.js; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Punchly website traffic</title>
+</head>
+<body>
+  <script>
+    // Opening this URL directly must never load the beacon with the app's origin.
+    if (window.origin === 'null' && window.parent !== window && location.origin === 'https://arvind595.github.io') {
+      const siteToken = location.hash.slice(1);
+      const collector = 'https://cloudflareinsights.com/cdn-cgi/rum';
+      function report(url, payload) {
+        if (url !== collector || typeof payload !== 'string' || payload.length > 16384) return false;
+        parent.postMessage({ type: 'punchly-traffic-measurement', payload }, location.origin);
+        return true;
+      }
+      // Cloudflare requires the site's HTTP origin. Relay its reports through the parent
+      // without giving the beacon any storage access or any response from the parent.
+      navigator.sendBeacon = (url, blob) => {
+        if (url !== collector || !(blob instanceof Blob) || blob.size > 16384) return false;
+        blob.text().then(payload => report(url, payload)).catch(() => {});
+        return true;
+      };
+      window.XMLHttpRequest = class {
+        open(method, url) { this.url = method === 'POST' ? url : ''; }
+        setRequestHeader() {}
+        send(payload) { report(this.url, payload); }
+      };
+      const beacon = document.createElement('script');
+      beacon.type = 'module';
+      beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+      if (/^[a-f0-9]{32}$/.test(siteToken)) {
+        beacon.dataset.cfBeacon = JSON.stringify({ token: siteToken, spa: false });
+        document.head.append(beacon);
+      }
+    }
+  </script>
+</body>
+</html>
