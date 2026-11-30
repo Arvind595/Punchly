@@ -11,13 +11,13 @@ const Attendance = (() => {
   const fullDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   const compactDate = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' });
 
-  function stateFor(date, today, entry, workdays) {
+  function stateFor(date, today, entry) {
     const saturday = Shift.saturdayMode(date);
     if (entry?.mode === 'leave' || entry?.mode === 'holiday') return entry.mode;
-    const sundayHoliday = Shift.isSundayHoliday(date, workdays);
+    const sundayHoliday = Shift.isSundayHoliday(date);
     const hasPunches = Shift.hasPunches(entry?.punches);
     if (!hasPunches && Shift.nationalHoliday(date)) return 'holiday';
-    if (!hasPunches && Shift.optionalLeave(date)) return 'optional';
+    if (!hasPunches && !sundayHoliday && !saturday && Shift.optionalLeave(date)) return 'optional';
     if (date > today) return sundayHoliday ? 'holiday' : saturday || 'upcoming';
     if (entry?.mode === 'half' && hasPunches) return 'half';
     if (saturday) return saturday;
@@ -114,8 +114,9 @@ const Attendance = (() => {
     });
   }
 
-  function connect({ todayKey, localDateKey, workdays, entriesFor, openDay, describePunches, reserveLeave, cancelLeave }) {
+  function connect({ todayKey, localDateKey, entriesFor, openDay, describePunches, reserveLeave, cancelLeave }) {
     const grid = byId('calendarDays');
+    const legend = [...byId('calendarAttendanceLegend').querySelectorAll('[data-attendance]')];
     const next = byId('calendarNext');
     const previous = byId('calendarPrevious');
     const edit = byId('calendarEdit');
@@ -127,16 +128,50 @@ const Attendance = (() => {
     let selected;
     let entries;
     let renderedGrid = '';
+    let renderedHolidays = '';
+
+    function refreshHolidayList(year) {
+      const { holidays, optionalLeaves } = Shift.holidaysForYear(year);
+      const lists = [[byId('calendarHolidayList'), [...holidays]], [byId('calendarOptionalList'), [...optionalLeaves]]];
+      const key = JSON.stringify([year, ...lists.map(([, dates]) => dates)]);
+      if (key === renderedHolidays) return;
+      renderedHolidays = key;
+      byId('calendarHolidayHeading').textContent = `Holidays · ${year}`;
+      byId('exportHolidayCalendarLabel').textContent = `Download ${year} holiday calendar (PNG)`;
+      for (const [list, dates] of lists) {
+        const items = dates.map(([date, name]) => {
+          const item = document.createElement('li');
+          const time = document.createElement('time');
+          time.dateTime = date;
+          time.textContent = Holidays.displayDate(date);
+          const day = document.createElement('small');
+          day.className = 'holiday-weekday';
+          day.textContent = Holidays.weekday(date);
+          time.append(' ', day);
+          const label = document.createElement('span');
+          label.textContent = name;
+          item.append(time, label);
+          return item;
+        });
+        if (!items.length) {
+          const empty = document.createElement('li');
+          empty.textContent = 'None listed';
+          items.push(empty);
+        }
+        list.replaceChildren(...items);
+      }
+    }
 
     function showSelection() {
       const today = todayKey();
       const entry = entries.get(selected);
-      const status = stateFor(selected, today, entry, workdays());
+      const status = stateFor(selected, today, entry);
       const future = selected > today;
       const reserved = future && entry?.hasRecord && entry.mode === 'leave';
-      const holiday = Shift.nationalHoliday(selected);
+      const holiday = Shift.calendarHoliday(selected);
       const worked = Shift.hasPunches(entry?.punches);
       const detail = holiday && worked ? ` · Worked on holiday · ${holiday}` :
+        holiday && status === 'holiday' ? ` · ${holiday}` :
         status === 'optional' ? ` · ${Shift.optionalLeave(selected)}` :
         Shift.isSaturday(status) ? (worked ? ' · Worked' : ' · Scheduled holiday') : '';
       const date = asDate(selected);
@@ -177,13 +212,14 @@ const Attendance = (() => {
       const dates = Array.from({ length: last.getDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
       entries = new Map(entriesFor(dates).map(entry => [entry.date, entry]));
       byId('calendarMonth').textContent = monthTitle.format(first);
-      byId('exportHolidayCalendar').textContent = `Download ${month.slice(0, 4)} holiday calendar (PNG)`;
+      refreshHolidayList(month.slice(0, 4));
       previous.disabled = month === '0001-01';
       next.disabled = month === '9999-12';
-      const scheduled = workdays();
-      const states = dates.map(date => stateFor(date, today, entries.get(date), scheduled));
+      const states = dates.map(date => stateFor(date, today, entries.get(date)));
       const gridKey = JSON.stringify([month, today, states]);
       if (gridKey === renderedGrid) { showSelection(); return; }
+      const monthStates = new Set(states);
+      legend.forEach(item => item.toggleAttribute('data-month-status', monthStates.has(item.dataset.attendance)));
 
       const fragment = document.createDocumentFragment();
       for (let i = 0; i < (first.getDay() + 6) % 7; i++) {

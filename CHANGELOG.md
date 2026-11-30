@@ -2,6 +2,15 @@
 
 See the [developer changelog](docs/developer-changelog/README.md) for implementation history, commit diffs, and code references from v0 onward.
 
+## v37
+
+- Show named holidays and regular Sunday and first/third Saturday holidays in Today and Punch. Starting a shift on those days requires choosing to work.
+- Add the selected year's holiday and optional-leave lists to Dates, with the PNG download below the lists.
+- Start the Android timer from Punch and display it in system notifications. Tapping the notification opens Punch.
+- Animate views, dialogs, and controls while respecting reduced-motion preferences.
+- Use day-month-year dates in the holiday file and show weekdays in Dates and the holiday PNG.
+- Show only the displayed month's attendance colors in Compact mode and add a local date preview command.
+
 ## v36
 
 - Verify backup and settings imports before clearing recovery data, resolve record ID collisions during merges, and recalculate completed daily totals from saved punches.

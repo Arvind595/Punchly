@@ -7,6 +7,7 @@ const context = {}
 for (const name of ['shift', 'statistics', 'attendance']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), context)
 const Stats = runInNewContext('Statistics', context)
 const Attendance = runInNewContext('Attendance', context)
+const Shift = runInNewContext('Shift', context)
 const workdays = [1, 2, 3, 4, 5, 6]
 const worked = (date, total = 480, target = 480) => ({ date, total, target, state: 'completed' })
 const sum = model => model.rows.reduce((total, row) => total + (row.minutes ?? 0), 0)
@@ -26,7 +27,7 @@ test('attendance separates complete and incomplete punches from leave, holidays,
   assert.equal(state('2026-08-15', { punches: { morningIn: '09:00', eveningOut: '18:00' }, complete: true, total: 480 }), 'completed')
 })
 
-test('Sundays default to holidays while worked Sundays and explicitly scheduled Sundays use their usual states', () => {
+test('regular holidays are named and working on them still counts toward attendance', () => {
   const sunday = '2026-11-22'
   const today = '2026-11-24'
   const workedSunday = { date: sunday, mode: 'full', complete: true, total: 480, punches: { morningIn: '09:00', eveningOut: '17:45' } }
@@ -35,8 +36,15 @@ test('Sundays default to holidays while worked Sundays and explicitly scheduled 
   assert.equal(Attendance.stateFor(sunday, today, workedSunday, workdays), 'completed')
   assert.equal(Stats.classify(workedSunday, workdays), 'completed')
   const workdaysWithSunday = [...workdays, 0]
-  assert.equal(Attendance.stateFor(sunday, today, undefined, workdaysWithSunday), 'no-punch')
-  assert.equal(Stats.classify({ date: sunday }, workdaysWithSunday), 'no-punch')
+  assert.equal(Stats.classify({ date: sunday }, workdaysWithSunday), 'holiday')
+  assert.match(Shift.recordStatus({ ...workedSunday, kind: 'daily', out: '17:45' }), /Worked on holiday/)
+  for (const [date, name, state] of [['2026-11-07', '1st Saturday holiday', 'sat1'], ['2026-11-21', '3rd Saturday holiday', 'sat3']]) {
+    assert.equal(Shift.calendarHoliday(date), name)
+    assert.equal(Attendance.stateFor(date, today), state)
+    assert.equal(Stats.classify({ date }, workdays), 'holiday')
+  }
+  assert.equal(Shift.calendarHoliday(sunday), 'Sunday')
+  assert.equal(Shift.calendarHoliday('2026-11-14'), '')
 })
 
 test('half days have their own breakdown category and count once toward hours, averages, and targets', () => {

@@ -14,7 +14,7 @@ Punchly is a private time tracker for daily punches, weekly hours, and monthly a
 
 ### Record a shift
 
-1. Open **Punch** and tap the dial. Before the day’s first punch, choose **Full day** or **Half day** and confirm to punch in. Choose **Leave**, **Holiday**, or a scheduled Saturday holiday to save the day without a punch.
+1. Open **Punch** and tap the dial. Before the day’s first punch, choose **Full day** or **Half day** and confirm to punch in. Named holidays, Sundays, and the first and third Saturdays display as holidays on **Today** and **Punch**. Choose **Work this holiday** to start recording a shift.
 2. Return to the dial for each remaining punch. Full days use morning in, lunch out, lunch return, and evening out. Use **Punch out without lunch** if you skipped your break. Half days use two punches and half the daily work target. Each punch saves locally, and the final punch saves the shift to **History**. Choose **Undo** within 12 seconds to reverse a punch, including checkout.
 3. Open **Today** to enter or correct punches, change the day type, or edit notes. The work target excludes lunch. The lunch limit defaults to 45 minutes and drives the checkout estimate and long-break warning. For overnight work, use the shift’s start date. Punch can resume an unfinished overnight shift.
 4. On desktop, **Alt + 1** through **Alt + 4** enter punches. The desktop mini timer shows elapsed work, estimated checkout, and a live countdown or overtime counter in the selected theme. Desktop Settings has controls for opacity and an always-on-top window on browsers with Document Picture-in-Picture support.
@@ -22,7 +22,7 @@ Punchly is a private time tracker for daily punches, weekly hours, and monthly a
 ### Review attendance and export
 
 - **Week** shows shifts and drafts from Monday. Use **Edit** on an entry or **Log** on an empty date.
-- **Dates** shows a monthly attendance calendar. Tap the month heading, choose a year, and then choose a month. You can look ahead at holidays and reserve, update, or cancel future leave. Punchly marks unscheduled Sundays without punches, the first and third Saturdays, and the built-in national holidays. Working on a scheduled Saturday adds a note automatically.
+- **Dates** shows a monthly attendance calendar. Tap the month heading to choose a year and month. Expand **Holidays** below the calendar for the displayed year’s dates, weekdays, and optional leave. Compact mode shows the legend colors used in the displayed month. You can also reserve, update, or cancel future leave.
 - **History** can search dates and notes and filter leave, holidays, incomplete shifts, overtime, long lunches, and unpunched dates. Expand a record’s **Change log** to see when punches or other details were entered or edited. **Stats** shows worked-hour charts, an attendance breakdown, previous-period comparisons, and work insights. Choose **Custom dates**, enter **From** and **To**, and select **Apply dates** to review an exact period.
 - **Export** offers PDF timesheets, PNG charts, Excel, and CSV. Reports include the export time, app version, and saved profile details. If the profile has no name or uses an automatic device name, Punchly asks for a name and saves it for later exports. Filenames include the app version, export type, and local date. The **Include change logs** checkbox controls change history and recorded timestamps in reports; PNG stores them in image metadata. Excel uses native date cells and, when enabled, a separate **Change log** sheet. Full backups always include change logs.
 - **Custom dates** in Export include both endpoints. In **Dates**, download a PNG of the displayed year’s holiday calendar with its approval details and optional leave. [Holiday calendar format](docs/HOLIDAYS.md)
@@ -31,7 +31,7 @@ Punchly is a private time tracker for daily punches, weekly hours, and monthly a
 
 - **Appearance** includes light and dark themes with vector color previews, thirteen fonts, Compact mode, mobile haptics, and in-app sound. New setups start in Compact mode with the Punch artwork visible. Use **Show shift details** in Today to expand the form. Audio defaults to 70%, and typing sounds are optional.
 - **Profile** stores your display name, employee ID, employee email, role, department, and avatar or cropped local photo.
-- **Android mini timer** can show the current shift and expected checkout in the notification panel. Enable it in **Settings → Reminders** with device alert permission. The app can update the notification while the browser keeps it running. Tap it to open the mini timer.
+- **Android mini timer** shows active shifts in the Android notification panel. Choose **Show timer in notifications** on Punch and allow notifications when prompted. Tap the notification to return to Punch. The timer refreshes while Android lets the browser run.
 - **Tracking defaults** controls the daily target, lunch limit, workdays, clock format, and default date range. By default, full days require a minimum lunch deduction: a shorter or skipped lunch deducts the configured limit, while a longer lunch deducts its full duration. You can turn this option off in setup or settings. Half days are unaffected. Existing completed shifts retain their saved calculation; the setting applies to current unfinished and new shifts. While a shift is in progress, the unused portion of the minimum is reserved from worked time. **Reminders** can prompt you to punch or tell you when you meet the target while Punchly is open. Device alerts require browser permission.
 - Open **?** for help or use **Settings → Developer & Support** to report an issue, request a feature, or share the Punchly install link. Device details are optional in the email draft.
 
@@ -56,6 +56,12 @@ python -m http.server 8000
 ```
 
 Open [localhost:8000](http://localhost:8000), or open `index.html` directly for a browser-only session. The PWA requires HTTPS or localhost and one successful online visit to cache its files.
+
+To test a specific day, run the command below and open the localhost link it prints. It starts at the requested time and uses separate browser storage. Press Ctrl+C to stop and run the command again with a different date. The time defaults to 09:00.
+
+```sh
+npm run preview:date -- 25-12-2026 09:30
+```
 
 The browser bundle is checked in so GitHub Pages can serve the repository root directly. To change or verify the sound bundle, use Node.js 24 or later.
 

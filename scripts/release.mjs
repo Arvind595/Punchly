@@ -50,6 +50,11 @@ for (const [file, limit] of Object.entries(config.assetBudgets || {})) {
 }
 const urlFor = file => `./${file}${versioned.includes(file) ? `?v=${entries[file].sha256.slice(0, 12)}` : ''}`
 let html = (await readFile(join(root, 'index.html'), 'utf8')).replace(/\r\n/g, '\n')
+const holidayCalendar = JSON.parse(await readFile(join(root, 'config/holidays.json'), 'utf8'))
+const holidayTag = /(<script type="application\/json" id="bundledHolidayCalendar">)[\s\S]*?(<\/script>)/
+if (!holidayTag.test(html)) throw new Error('Missing bundled holiday calendar')
+const holidayJson = JSON.stringify(holidayCalendar).replace(/</g, '\\u003c')
+html = html.replace(holidayTag, (_, start, end) => `${start}${holidayJson}${end}`)
 const { endpoint } = JSON.parse(await readFile(join(root, 'config/traffic.json'), 'utf8'))
 const trafficUrl = endpoint ? new URL(endpoint) : null
 if (trafficUrl && (trafficUrl.protocol !== 'https:' || trafficUrl.username || trafficUrl.password ||

@@ -60,3 +60,16 @@ test('Android timer is opt-in, persistent, deep-linked and sends each threshold 
   await reloaded.timer.update({ ...overtime, active: false })
   assert.equal(reloaded.current(), undefined)
 })
+
+test('the Android timer can be posted again explicitly after dismissal', async () => {
+  const app = android(new Map())
+  app.notification.permission = 'granted'
+  const snapshot = { ...shift, counter: '1h 00m left' }
+  assert.equal(await app.timer.update(snapshot), true)
+  assert.match(app.calls[0].body, /1h 00m left/)
+  app.current().close()
+  assert.equal(await app.timer.update(snapshot), false)
+  assert.equal(app.calls.length, 1)
+  assert.equal(await app.timer.update(snapshot, true), true)
+  assert.equal(app.calls.length, 2)
+})

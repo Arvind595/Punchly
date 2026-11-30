@@ -7,7 +7,7 @@ const GuidedPunch = (() => {
   ];
 
   function isDayOff(shift) {
-    return Shift.isDayOff(shift.mode) || (shift.saved && Shift.isHoliday(shift.mode, shift.punches));
+    return Shift.isHoliday(shift.mode, shift.punches);
   }
 
   function nextAction(shift) {
@@ -123,20 +123,19 @@ const GuidedPunch = (() => {
       const noLunch = shift.result.complete && !shift.punches.lunchOut;
       const isHalf = shift.mode === 'half';
       const rows = off ? [] : steps.filter(([field]) => !(isHalf || noLunch) || !field.startsWith('lunch'));
-      const nationalHoliday = Shift.nationalHoliday(shift.date);
-      const holiday = shift.mode === 'holiday' ? nationalHoliday : null;
+      const holiday = shift.mode !== 'leave' && shift.holiday;
       const line = shift.result.error ? `Review your punches in Today. ${shift.result.error}` :
-        off && shift.firstPunch ? `${holiday || Shift.label(shift.mode)} · Choose today’s day type to continue.` :
+        off && holiday ? `${holiday} · No punches scheduled.` :
+        off && shift.firstPunch ? `${Shift.label(shift.mode)} · Choose today’s day type to continue.` :
         off ? `${holiday || Shift.label(shift.mode)} · No punches scheduled.` :
         shift.saved && shift.result.complete ? `Shift saved · ${formatDuration(shift.result.total)} worked.` :
         next === 'save' ? 'All punches are captured. Save the shift to add it to History.' :
-        Shift.isSaturday(shift.mode) && next === 'morningIn' ? `${Shift.label(shift.mode)} holiday. Punch in if you are working.` :
         shift.overnight ? 'Continuing your overnight shift.' :
         next === 'morningIn' ? 'Start with your first punch. Each punch is saved as you go.' : 'Your punches are saved on this device.';
       if (status.textContent !== line) status.textContent = line;
       const period = Shift.dayPeriod(now);
       dial.dataset.period = period;
-      scenery.dataset.scene = shift.mode === 'holiday' || nationalHoliday ? 'holiday' : period;
+      scenery.dataset.scene = shift.mode === 'holiday' || holiday ? 'holiday' : period;
       primary.hidden = !next;
       if (next) {
         const step = steps.find(([field]) => field === next);
@@ -145,7 +144,7 @@ const GuidedPunch = (() => {
           actionIcon.dataset.icon = icon;
           Icons.draw(actionIcon, icon);
         }
-        actionLabel.textContent = off && shift.firstPunch ? 'Set day type' : step?.[2] || 'Save shift';
+        actionLabel.textContent = off && shift.firstPunch ? (holiday ? 'Work this holiday' : 'Set day type') : step?.[2] || 'Save shift';
       }
       done.hidden = Boolean(next);
       done.textContent = off ? Shift.label(shift.mode) : shift.result.error ? 'Review punches' : 'Shift complete';

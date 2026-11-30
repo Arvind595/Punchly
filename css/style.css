@@ -506,6 +506,7 @@ textarea { resize: vertical; }
 .calendar-day[aria-pressed="true"] { border-color: var(--accent-color); box-shadow: inset 0 0 0 1px var(--accent-color); }
 .attendance-legend { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin: .8rem 0 1rem; padding: 0; list-style: none; color: var(--text-secondary); font-size: .78rem; }
 .attendance-legend li::before { content: ''; display: inline-block; width: .65rem; height: .65rem; margin-inline-end: .3rem; border-radius: 50%; background: var(--attendance-ink); }
+[data-compact="true"] #calendarAttendanceLegend li:not([data-month-status]) { display: none; }
 .calendar-selection { margin-bottom: .65rem; }
 #calendarSelection { font-weight: 700; }
 .export-range { max-width: 18rem; margin-bottom: .6rem; }
@@ -668,6 +669,19 @@ kbd { padding: .12rem .35rem; border: 1px solid var(--border-color); border-radi
 .backup-notice .btn-secondary { white-space: nowrap; }
 .backup-notice .btn-text { padding-inline: .55rem; }
 #resetPhraseField { margin-top: .75rem; }
+.calendar-holidays { margin-top: 1rem; padding-top: .5rem; border-top: 1px solid var(--border-color); }
+.calendar-holidays summary { cursor: pointer; padding: .65rem .1rem; font-weight: 750; }
+.holiday-list-content { padding: .15rem .1rem .5rem; }
+.holiday-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .8rem 1rem; }
+.holiday-lists h4 { margin: 0 0 .25rem; }
+.holiday-lists ul { margin: 0; padding: 0; list-style: none; }
+.holiday-lists li { display: flex; align-items: baseline; gap: .65rem; padding: .3rem 0; overflow-wrap: anywhere; }
+.holiday-lists li + li { border-top: 1px solid var(--border-color); }
+.holiday-lists time { flex: 0 0 6.1rem; color: var(--text-secondary); font-size: .85em; }
+.holiday-weekday { display: block; font-size: inherit; }
+.calendar-holidays .help-text { margin-top: .65rem; }
+#punch-view #mobileMiniTimerToggle { text-align: start; }
+#today-view #workHolidayBtn:not([hidden]) + #saveDayBtn { background: var(--surface-color); color: var(--accent-color); border: 1px solid var(--border-color); }
 dialog:not([open]) { display: none; }
 dialog {
   width: min(92vw, 460px); padding: 1.25rem; border: 1px solid var(--border-color);
@@ -895,6 +909,31 @@ dialog.app-dialog[open] { position: fixed; inset: 0; margin: auto; max-height: 9
   [data-layout="mobile"] .settings-fold[open] > summary { margin-bottom: .5rem; border-bottom: 1px solid var(--border-color); }
   [data-layout="mobile"] .settings-fold > h3,
   [data-layout="mobile"] .settings-fold .profile-heading h3 { display: none; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  @keyframes pane-appear {
+    from { opacity: .65; transform: translateY(7px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes dialog-appear {
+    from { opacity: 0; transform: translateY(9px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes backdrop-appear {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .tab-pane.active:not([hidden]) { animation: pane-appear .24s ease-out; }
+  dialog[open] { animation: dialog-appear .2s ease-out; }
+  dialog[open]::backdrop { animation: backdrop-appear .18s ease-out; }
+  details[open] > .holiday-list-content,
+  [data-layout="mobile"] .settings-fold[open] > :not(summary),
+  #workHolidayBtn:not([hidden]) { animation: pane-appear .2s ease-out; }
+  .tab-btn, .btn-primary, .btn-secondary, .btn-text, .btn-now, .calendar-day {
+    transition: background-color .16s ease, color .16s ease, border-color .16s ease, scale .12s ease;
+  }
+  .btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled),
+  .btn-now:active:not(:disabled), .calendar-day:active, .tab-btn:active { scale: .97; }
 }
 @media (prefers-reduced-motion: reduce) {
   .progress-bar, .toast { transition: none; }

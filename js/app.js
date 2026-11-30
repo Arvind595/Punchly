@@ -84,17 +84,23 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const reminders = Reminders.connect(settings);
   const mobileTimerNotifications = MobileTimerNotifications.connect(settings);
+  document.getElementById('miniTimerToggle').hidden = mobileTimerNotifications.android;
+  document.getElementById('desktopTimerSettings').hidden = mobileTimerNotifications.android;
   const attendance = Attendance.connect({
-    todayKey: () => localDateKey(new Date()), localDateKey, workdays: () => settings.workdays, entriesFor: readDayEntries,
+    todayKey: () => localDateKey(new Date()), localDateKey, entriesFor: readDayEntries,
     openDay: openDailyLog, describePunches, reserveLeave, cancelLeave
   });
-  document.getElementById('mobileMiniTimerToggle').addEventListener('click', openMobileTimer);
+  const androidTimerButton = document.getElementById('mobileMiniTimerToggle');
+  androidTimerButton.hidden = !mobileTimerNotifications.android;
+  androidTimerButton.addEventListener('click', enableAndroidTimer);
   navigator.serviceWorker?.addEventListener('message', event => {
-    if (event.data?.type === 'open-mini-timer') openMobileTimer();
+    if (event.data?.type === 'open-mini-timer') openPunchFromNotification();
   });
   navigator.serviceWorker?.addEventListener('controllerchange', () => syncMobileTimer());
+  window.addEventListener('punchly:notification-permission', () => syncMobileTimer());
+  window.addEventListener('focus', () => syncMobileTimer());
   miniTimer = MiniTimer.connect({
-    desktop: () => !handheld.matches, snapshot: timerSnapshot, preferences: () => settings,
+    desktop: () => !handheld.matches && !mobileTimerNotifications.android, snapshot: timerSnapshot, preferences: () => settings,
     openMain() {
       window.focus();
       activateTab(document.getElementById('tab-punch'));
@@ -228,15 +234,48 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function openLinkedTab() {
-    if (location.hash === '#mini-timer') { openMobileTimer(); return; }
+    if (location.hash === '#mini-timer') { openPunchFromNotification(); return; }
     const tab = tabs.find(item => `#${item.dataset.target}` === location.hash);
     activateTab(tab || tabs[0], false);
   }
-  function openMobileTimer() {
-    activateTab(document.getElementById('tab-punch'), false);
-    miniTimer.show();
+  function openPunchFromNotification() {
+    activateTab(document.getElementById('tab-punch'), true, false, false);
     syncMobileTimer();
-    document.getElementById('miniTimerClose').focus();
+  }
+  async function enableAndroidTimer() {
+    if (!mobileTimerNotifications.supported) {
+      toast(location.protocol === 'file:' ? 'Open the hosted Punchly app on Android to use notification timers.' :
+        'This Android browser does not support the notification timer.', 'blocked');
+      return;
+    }
+    androidTimerButton.disabled = true;
+    try {
+      const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+      if (permission !== 'granted') {
+        toast('Allow Punchly notifications in your browser to use the timer.', 'blocked');
+        return;
+      }
+      if (!settings.mobileTimerEnabled) {
+        if (!Storage.saveSettings({ ...Storage.getSettings(), mobileTimerEnabled: true })) {
+          toast(Storage.lastError() || 'Could not save the timer setting.', 'error');
+          return;
+        }
+        settings.mobileTimerEnabled = true;
+        document.getElementById('mobileTimerEnabled').checked = true;
+      }
+      const snapshot = timerSnapshot(new Date(), true);
+      if (!snapshot.active) {
+        toast('Notification timer enabled. It will appear after you punch in.');
+        return;
+      }
+      const visible = await mobileTimerNotifications.update(snapshot, true);
+      toast(visible ? 'Timer posted to Android notifications.' : 'Could not post the timer. Check Android and browser notification settings.',
+        visible ? 'success' : 'blocked');
+    } catch {
+      toast('Could not enable the Android notification timer.', 'error');
+    } finally {
+      androidTimerButton.disabled = false;
+    }
   }
   window.addEventListener('hashchange', openLinkedTab);
   openLinkedTab();
@@ -309,7 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (guidedPunch.isGuarded()) return;
     const now = new Date();
     if (field === 'morningIn' && requestFirstPunch(selectedDay(), now)) return;
-    if (Shift.isDayOff(shiftMode.value) || (shiftMode.value === 'half' && (field === 'lunchOut' || field === 'lunchReturn'))) {
+    if (Shift.isHoliday(shiftMode.value, readPunches()) || (shiftMode.value === 'half' && (field === 'lunchOut' || field === 'lunchReturn'))) {
       toast('This punch is unavailable for the selected day type.', 'blocked');
       return;
     }
@@ -417,10 +456,19 @@ document.addEventListener('DOMContentLoaded', () => {
     updateDayDraft();
   });
   document.getElementById('saveDayBtn').addEventListener('click', () => saveDay());
+  document.getElementById('workHolidayBtn').addEventListener('click', () => {
+    const now = new Date();
+    if (requestFirstPunch(selectedDay(), now)) return;
+    // For a past date, open the editor without stamping the current time.
+    shiftMode.value = 'full';
+    renderDay(now);
+    document.getElementById('morningIn').focus();
+  });
   document.getElementById('clearDayBtn').addEventListener('click', () => {
     const hadPunches = dayInputs.some(input => input.value);
     manualPunchSounds.clear();
     dayInputs.forEach(input => { input.value = ''; });
+    if (Shift.calendarHoliday(selectedDay())) shiftMode.value = logInput(selectedDay()).mode;
     if (updateDayDraft()) toast('Punches cleared.', hadPunches ? 'delete' : null);
     else UiSounds.play('error');
   });
@@ -640,7 +688,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const result = Shift.measure({ ...input, now: elapsed });
     const saved = Boolean(record && (!draft || matchingDraft(record, draft)));
     const firstPunch = date === localDateKey(now) && !Shift.hasPunches(input.punches) &&
-      (!saved || !Shift.isHoliday(input.mode, input.punches));
+      (!saved || !Shift.isHoliday(input.mode, input.punches) || (input.holiday && input.mode !== 'leave'));
     return { ...input, date, result, saved, elapsed, firstPunch, audit: draft?.audit ?? record?.audit };
   }
 
@@ -669,12 +717,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (date !== localDateKey(now)) return false;
     const shift = readPunchShift(date, now);
     if (!shift.firstPunch) return false;
-    const saturday = Shift.saturdayMode(date);
-    for (const option of firstPunchMode.options) {
-      if (Shift.isSaturday(option.value)) option.disabled = option.hidden = option.value !== saturday;
-    }
-    firstPunchMode.value = Shift.isSaturday(shift.mode) && shift.mode !== saturday ? 'full' : shift.mode;
-    document.getElementById('firstPunchDate').textContent = [formatDate(date), Shift.nationalHoliday(date)].filter(Boolean).join(' · ');
+    const workingHoliday = shift.holiday && shift.mode !== 'leave';
+    firstPunchMode.value = workingHoliday || Shift.isSaturday(shift.mode) ? 'full' : shift.mode;
+    setText(document.getElementById('firstPunchHeading'), workingHoliday ? 'Working this holiday?' : 'What type of day is today?');
+    setText(document.getElementById('firstPunchDate'), [formatDate(date), shift.holiday].filter(Boolean).join(' · '));
     if (enteredTime) restoreToday();
     pendingFirstPunch = { date, enteredTime };
     updateFirstPunchAction();
@@ -747,12 +793,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function logInput(date, record, draft) {
     const source = draft || record?.punches || { morningIn: record?.in, eveningOut: record?.out === '--:--' ? '' : record?.out };
-    const scheduled = Shift.nationalHoliday(date) && !Shift.hasPunches(source) ? 'holiday' : Shift.saturdayMode(date);
-    const mode = Shift.normalizeMode(draft?.mode ?? record?.mode ?? scheduled);
+    const holiday = Shift.calendarHoliday(date);
+    const savedMode = draft?.mode ?? record?.mode;
+    const scheduled = Shift.nationalHoliday(date) ? 'holiday' : Shift.saturdayMode(date) || 'holiday';
+    const mode = Shift.normalizeMode(holiday && savedMode !== 'leave' && !Shift.hasPunches(source) ? scheduled : savedMode);
     const punches = Shift.punchesForMode(source, mode);
     const savedTarget = record?.baseTargetMinutes ?? (record?.mode === 'half' ? record.targetMinutes * 2 : record?.targetMinutes);
     return {
-      mode, punches, ...lunchPolicy(record),
+      mode, punches, holiday, ...lunchPolicy(record),
       baseTarget: toMinutes(draft?.targetShift) || savedTarget || toMinutes(settings.targetShift),
       notes: Shift.holidayNotes(draft?.notes ?? record?.notes, date).trim()
     };
@@ -781,10 +829,9 @@ document.addEventListener('DOMContentLoaded', () => {
       Object.values(draftInput.punches).some(Boolean));
     const isDraft = Boolean(hasDraft && (!record || !matchingDraft(record, draft)));
     if (!record && !isDraft) {
-      const holiday = Shift.nationalHoliday(date);
-      if (holiday) return { date, mode: 'holiday', notes: holiday, status: 'Holiday', total: null };
-      const saturday = Shift.saturdayMode(date);
-      return { date, mode: saturday, status: saturday ? Shift.label(saturday) + ' holiday' : 'No entry', total: null };
+      const input = logInput(date);
+      if (input.holiday) return { date, mode: input.mode, status: input.holiday, notes: Shift.nationalHoliday(date) || '', total: null };
+      return { date, mode: null, status: 'No entry', total: null };
     }
 
     const entry = isDraft ? draftInput : logInput(date, record);
@@ -1027,6 +1074,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nextDay = result.targetOut !== null && result.targetOut >= 1440 ? ' +1d' : '';
     const elapsed = nowMinutesForDay(now, shift.date);
     const attendance = Statistics.classify(shift, settings.workdays);
+    const timing = MiniTimer.timing(result, elapsed, now, ['day-off', 'holiday', 'leave'].includes(attendance));
     return {
       active: result.started && !result.complete && !result.error && result.timeline?.now != null,
       shift: `${shift.date}:${shift.punches.morningIn}`,
@@ -1034,7 +1082,10 @@ document.addEventListener('DOMContentLoaded', () => {
       targetReached: result.target > 0 && result.total >= result.target && !result.lunchOpen,
       worked: formatDuration(result.total),
       target: result.targetOut === null ? '—' : `${displayClock(result.targetOut)}${nextDay}`,
-      ...MiniTimer.timing(result, elapsed, now, ['day-off', 'holiday', 'leave'].includes(attendance)),
+      ...timing,
+      counter: timing.status === 'Overtime' ? `+${formatDuration(result.extra)} overtime` :
+        timing.status === 'Working' && result.targetOut !== null && elapsed !== null
+          ? `${formatDuration(result.targetOut - elapsed)} left` : '',
       note: result.error || (Shift.isDayOff(shift.mode) ? Shift.label(shift.mode) :
         shift.date !== today ? `Overnight shift · ${formatDate(shift.date)}` : '')
     };
@@ -1043,7 +1094,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function syncMobileTimer(now = new Date()) {
     if (mobileTimerNotifications.supported) {
       const active = settings.mobileTimerEnabled && Notification.permission === 'granted';
-      mobileTimerNotifications.update(active ? timerSnapshot(now, true) : null);
+      return mobileTimerNotifications.update(active ? timerSnapshot(now, true) : null);
     }
   }
 
@@ -1052,7 +1103,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const date = localDateKey(now);
     const today = dayForReminder(date);
     let activeShift = today;
-    if (!today.punches.morningIn && !Shift.isDayOff(today.mode)) activeShift = dayForReminder(yesterdayKey(now));
+    if (!today.punches.morningIn) activeShift = dayForReminder(yesterdayKey(now));
     const elapsed = nowMinutesForDay(now, activeShift.date);
     const start = Shift.parseTime(activeShift.punches.morningIn);
     const completed = Boolean(activeShift.punches.eveningOut);
@@ -1064,16 +1115,19 @@ document.addEventListener('DOMContentLoaded', () => {
       activeShift.result = Shift.measure({ ...activeShift, now: elapsed });
     }
     const mobileTarget = mobileTimerNotifications.supported && navigator.serviceWorker.controller &&
-      settings.mobileTimerEnabled && settings.mobileTimerTarget;
+      settings.mobileTimerEnabled && settings.mobileTimerTarget && Notification.permission === 'granted';
     reminders.check(now, date, today, activeShift, audible, mobileTarget);
   }
 
   function renderDay(now = new Date()) {
     const mode = shiftMode.value;
     const dayOff = Shift.isHoliday(mode, readPunches());
+    const holiday = mode !== 'leave' && Shift.calendarHoliday(selectedDay());
+    const holidayView = dayOff && holiday;
     todayView.dataset.dayOff = String(dayOff);
     const half = mode === 'half';
-    document.getElementById('punchDetails').hidden = Shift.isDayOff(mode);
+    document.getElementById('punchDetails').hidden = dayOff;
+    document.getElementById('workHolidayBtn').hidden = !holidayView;
     document.querySelectorAll('[data-lunch-punch]').forEach(group => { group.hidden = half; });
     setText(document.getElementById('punchInLabel'), half ? 'Start punch' : 'Morning in');
     setText(document.getElementById('punchOutLabel'), half ? 'End punch' : 'Evening out');
@@ -1089,10 +1143,10 @@ document.addEventListener('DOMContentLoaded', () => {
     setText(validation, problem);
 
     document.getElementById('workSummary').hidden = dayOff;
-    setText(document.getElementById('targetOutLabel'), dayOff ? 'Day type' : 'Target out time');
+    setText(document.getElementById('targetOutLabel'), holidayView ? 'Holiday' : dayOff ? 'Day type' : 'Target out time');
     const extraDays = result.targetOut === null ? 0 : Math.floor(result.targetOut / 1440);
     const clockOut = result.targetOut === null ? '--:--' : `${displayClock(result.targetOut)}${extraDays ? ` +${extraDays}d` : ''}`;
-    setText(document.getElementById('targetOutDisplay'), dayOff ? Shift.label(mode) : clockOut);
+    setText(document.getElementById('targetOutDisplay'), holidayView ? holiday : dayOff ? Shift.label(mode) : clockOut);
     const hint = document.getElementById('targetOutHint');
     hint.hidden = !result.estimatedLunch;
     setText(hint, 'Estimate until lunch is recorded');
@@ -1110,9 +1164,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('.progress-container').setAttribute('aria-valuenow', String(percent));
 
     let status = 'Add your first punch to get started.';
-    if (dayOff) status = Shift.isSaturday(mode)
-      ? 'Scheduled Saturday holiday. Enter punches if you worked.'
-      : 'This day has no work target or punches.';
+    if (dayOff) status = holidayView ? 'No punches scheduled.' : 'This day has no work target or punches.';
     else if (problem) status = 'Check the shift details to continue.';
     else if (result.started && !remaining) status = 'Work target reached.';
     else if (result.complete) status = 'Shift complete. Below target.';

@@ -1,6 +1,6 @@
 // BEGIN GENERATED ASSETS
-const RELEASE = 36;
-const CACHE_NAME = 'punchly-static-v36-5367de9f483c';
+const RELEASE = 37;
+const CACHE_NAME = 'punchly-static-v37-ff86b05a8c74';
 const APP_ASSETS = [
   "./LICENSE",
   "./analytics-frame.html",
@@ -24,23 +24,23 @@ const APP_ASSETS = [
   "./assets/logo.svg",
   "./assets/punch-countryside.jpg",
   "./assets/punch-holiday.jpg",
-  "./css/style.css?v=bf863e5e1b0d",
+  "./css/style.css?v=7fd48a254e35",
   "./js/app-tools.js?v=74d6624b1d19",
-  "./js/app.js?v=64bae467659b",
-  "./js/attendance.js?v=1d77eee19a31",
+  "./js/app.js?v=55d15889a74c",
+  "./js/attendance.js?v=0db30e083425",
   "./js/audit.js?v=752164cdd977",
   "./js/charts.js?v=2bfe4ffaf06f",
-  "./js/export.js?v=37031ad1c257",
-  "./js/guided-punch.js?v=7ade12da661a",
-  "./js/holidays.js?v=c024e1128575",
+  "./js/export.js?v=1c6681e02ad7",
+  "./js/guided-punch.js?v=e18133dc9303",
+  "./js/holidays.js?v=7145dbe7da31",
   "./js/icons.js?v=74e70b32813f",
   "./js/mini-timer.js?v=51aa43dc2528",
-  "./js/mobile-timer.js?v=81be853bbe54",
-  "./js/reminders.js?v=401da2544c05",
+  "./js/mobile-timer.js?v=ef5138fb4094",
+  "./js/reminders.js?v=4f0d9bdc02a0",
   "./js/settings.js?v=8162426ddf7f",
   "./js/setup.js?v=8a09ae3dfd49",
-  "./js/shift.js?v=79e2fe9926b5",
-  "./js/statistics.js?v=f889887a7785",
+  "./js/shift.js?v=76dc0e6f7827",
+  "./js/statistics.js?v=22e5cc80e04c",
   "./js/storage.js?v=46049c8a549b",
   "./js/web-traffic.js?v=54ed3770121d",
   "./manifest.webmanifest?v=2558bca903f1",
@@ -147,7 +147,7 @@ self.addEventListener('notificationclick', event => {
       if (miniTimer) page.postMessage({ type: 'open-mini-timer' });
       await page.focus();
     } else {
-      await self.clients.openWindow(miniTimer ? `${entryUrl}#mini-timer` : entryUrl);
+      await self.clients.openWindow(miniTimer ? `${entryUrl}#punch-view` : entryUrl);
     }
   })());
 });

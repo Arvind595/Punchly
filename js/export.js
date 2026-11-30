@@ -34,7 +34,7 @@
     const canvas = document.createElement('canvas');
     const maxRows = 48;
     const columns = Math.ceil(rows.length / maxRows);
-    const columnWidth = columns === 1 ? 720 : 440;
+    const columnWidth = columns === 1 ? 720 : 530;
     canvas.width = 64 + columns * columnWidth;
     canvas.height = 156 + 32 * Math.min(rows.length, maxRows);
     const ctx = canvas.getContext('2d');
@@ -49,14 +49,17 @@
     ctx.fillStyle = '#213858';
     ctx.font = '17px sans-serif';
     ctx.fillText(`Approved by: ${approval?.by ?? 'Approval not recorded'}`, 32, 116, canvas.width - 64);
-    ctx.fillText(`Approval date: ${approval?.date ?? '—'}`, 32, 140);
+    ctx.fillText(`Approval date: ${approval ? Holidays.displayDate(approval.date) : '—'}`, 32, 140);
     rows.forEach(({ heading, date, name }, index) => {
       const x = 32 + columnWidth * Math.floor(index / maxRows);
       const y = 171 + 32 * (index % maxRows);
       ctx.fillStyle = heading ? '#213858' : '#273447';
       ctx.font = heading ? 'bold 19px sans-serif' : '16px sans-serif';
-      if (date) ctx.fillText(date, x, y);
-      ctx.fillText(heading ?? name, x + (date ? 110 : 0), y, columnWidth - (date ? 130 : 20));
+      if (date) {
+        ctx.fillText(Holidays.displayDate(date), x, y);
+        ctx.fillText(Holidays.weekday(date), x + 110, y, 100);
+      }
+      ctx.fillText(heading ?? name, x + (date ? 225 : 0), y, columnWidth - (date ? 245 : 20));
     });
     canvas.toBlob(blob => {
       if (blob) download(blob, filename(`holidays_${year}`, 'png'), 'image/png');

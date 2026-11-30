@@ -3,19 +3,32 @@ const Holidays = (() => {
   const refreshInterval = 15 * 60000;
   const file = 'config/holidays.json';
   const maxLength = 262144;
+  const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' });
   const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
   const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     value >= '0001-01-01' && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
   const validName = (value, limit) => typeof value === 'string' && value.trim().length > 0 &&
     value.length <= limit && !/[\r\n\t]/.test(value);
 
+  function toISO(value, version) {
+    if (version === 2) {
+      if (typeof value !== 'string' || !/^\d{2}-\d{2}-\d{4}$/.test(value)) return null;
+      value = value.split('-').reverse().join('-');
+    }
+    return validDate(value) ? value : null;
+  }
+  const displayDate = date => date.split('-').reverse().join('-');
+  const weekday = date => weekdayFormat.format(new Date(`${date}T12:00:00Z`));
+
   function validate(data) {
-    if (data?.schemaVersion !== 1 || !isObject(data.years)) throw new Error('Expected a version 1 holiday calendar with years.');
+    const version = data?.schemaVersion;
+    if (![1, 2].includes(version) || !isObject(data.years)) throw new Error('Expected a supported holiday calendar with years.');
     const years = new Map();
     for (const [year, schedule] of Object.entries(data.years)) {
       if (!/^[1-9]\d{3}$/.test(year) || !isObject(schedule)) throw new Error(`Invalid holiday year: ${year}`);
       const { approval = null, holidays, optionalLeaves } = schedule;
-      if (approval !== null && (!isObject(approval) || !validName(approval.by, 100) || !validDate(approval.date))) {
+      const approvedOn = toISO(approval?.date, version);
+      if (approval !== null && (!isObject(approval) || !validName(approval.by, 100) || !approvedOn)) {
         throw new Error(`Invalid approval for ${year}.`);
       }
       const usedDates = new Set();
@@ -23,15 +36,17 @@ const Holidays = (() => {
         if (!Array.isArray(entries)) throw new Error(`Missing date list for ${year}.`);
         const result = new Map();
         for (const entry of entries) {
-          if (!validDate(entry?.date) || entry.date.slice(0, 4) !== year || !validName(entry.name, 100) || usedDates.has(entry.date)) {
+          const date = toISO(entry?.date, version);
+          if (!date || date.slice(0, 4) !== year || !validName(entry.name, 100) || usedDates.has(date)) {
             throw new Error(`Invalid or duplicate date in the ${year} calendar.`);
           }
-          usedDates.add(entry.date);
-          result.set(entry.date, entry.name.trim());
+          usedDates.add(date);
+          result.set(date, entry.name.trim());
         }
         return new Map([...result].sort(([a], [b]) => a.localeCompare(b)));
       };
-      years.set(year, { approval, holidays: validateDates(holidays), optionalLeaves: validateDates(optionalLeaves) });
+      years.set(year, { approval: approval && { by: approval.by, date: approvedOn },
+        holidays: validateDates(holidays), optionalLeaves: validateDates(optionalLeaves) });
     }
     return years;
   }
@@ -50,6 +65,9 @@ const Holidays = (() => {
     }
 
     try { apply(localStorage.getItem(cacheKey)); } catch {}
+    if (!current && location.protocol === 'file:') {
+      try { apply(document.getElementById('bundledHolidayCalendar')?.textContent); } catch {}
+    }
 
     function refresh(force = false) {
       if (pending || !['http:', 'https:'].includes(location.protocol) ||
@@ -73,5 +91,5 @@ const Holidays = (() => {
     return { refresh };
   }
 
-  return { validate, connect };
+  return { validate, connect, displayDate, weekday };
 })();

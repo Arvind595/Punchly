@@ -57,6 +57,7 @@ const Reminders = (() => {
       try {
         const permission = await Notification.requestPermission();
         showPermission();
+        window.dispatchEvent(new Event('punchly:notification-permission'));
         if (permission === 'granted') respond('success');
         else if (permission === 'denied') respond('blocked');
       } catch (error) {

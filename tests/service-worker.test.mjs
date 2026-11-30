@@ -79,7 +79,7 @@ test('holiday requests prefer the published calendar and fall back to the bundle
   assert.equal(await offline.text(), 'asset')
 })
 
-test('tapping the mobile timer notification focuses an open app or opens the mini timer route', async () => {
+test('tapping the Android timer notification focuses an open app or opens Punch', async () => {
   const w = worker()
   const notification = { tag: 'punchly-mini-timer', data: { openMiniTimer: true }, close() {} }
   const actions = []
@@ -94,5 +94,5 @@ test('tapping the mobile timer notification focuses an open app or opens the min
   assert.deepEqual(actions, ['open-mini-timer', 'focus'])
   w.self.clients.matchAll = async () => []
   await dispatch(w.handlers.notificationclick, { notification })
-  assert.equal(actions.at(-1), 'https://example.test/Punchly/index.html#mini-timer')
+  assert.equal(actions.at(-1), 'https://example.test/Punchly/index.html#punch-view')
 })

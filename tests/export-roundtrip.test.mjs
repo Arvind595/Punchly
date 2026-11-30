@@ -32,7 +32,9 @@ function environment() {
   const png = readFileSync('assets/icon-192.png').toString('base64')
   const jpeg = readFileSync('assets/punch-countryside.jpg').toString('base64')
   const canvas = { getContext: () => ({ fillRect() {}, fillText: text => lines.push(text), measureText: value => ({ width: value.length * 7 }) }),
-    toDataURL: type => `data:${type};base64,${type === 'image/jpeg' ? jpeg : png}` }
+    toDataURL: type => `data:${type};base64,${type === 'image/jpeg' ? jpeg : png}`,
+    toBlob: (done, type) => done(new Blob([Buffer.from(png, 'base64')], { type })),
+  }
   const context = {
     localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key) },
     console, Blob, TextEncoder, Uint8Array, DataView, atob, Intl, Event, setTimeout() {},
@@ -43,13 +45,21 @@ function environment() {
     UiSounds: { feedback: () => () => {}, startLoading: () => () => {}, play() {} },
     Setup: { isDeviceProfile: async () => false }, Charts: { exportChart: () => canvas },
   }
-  for (const name of ['shift', 'audit', 'storage']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), context)
+  for (const name of ['shift', 'holidays', 'audit', 'storage']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), context)
   runInNewContext('this.Storage = Storage', context)
   context.Storage.importBackup(backup, false)
   context.window.getExportRecords = () => context.Storage.getHistory().slice(0, 2)
   runInNewContext(readFileSync('js/export.js', 'utf8'), context)
   return { context, blobs, lines, workbook: () => workbookBytes }
 }
+
+test('the holiday PNG prints weekdays and day-month-year dates', () => {
+  const e = environment()
+  const format = new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' })
+  e.context.window.exportHolidayCalendar('2026')
+  assert.deepEqual(e.lines.slice(4, 7), ['26-01-2026', format.format(new Date('2026-01-26T00:00Z')), 'Republic Day'])
+  assert.equal(e.blobs[0].type, 'image/png')
+})
 
 test('CSV and Excel reports can be read back with their records and change logs', async () => {
   const e = environment()
