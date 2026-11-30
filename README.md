@@ -2,7 +2,9 @@
 
 Punchly is a private time tracker for daily punches, weekly hours, and monthly attendance. It runs in your browser with no account.
 
-[Open Punchly](https://arvind595.github.io/Punchly/) · [What’s new](CHANGELOG.md) · [Version history](#version-history) · [Developer changelog](docs/developer-changelog/README.md) · [Maintainer handoff](docs/HANDOFF.md) · [Apache License 2.0](LICENSE)
+[Open Punchly](https://arvind595.github.io/Punchly/) · [What’s new](CHANGELOG.md) · [Settings wiki](https://github.com/Arvind595/Punchly/wiki/Settings) · [Version history](#version-history) · [Developer changelog](docs/developer-changelog/README.md) · [Maintainer handoff](docs/HANDOFF.md) · [Apache License 2.0](LICENSE)
+
+[![Punchly traffic over the last seven days](https://punchly-traffic.punchly-traffic.workers.dev/badge.svg)](https://punchly-traffic.punchly-traffic.workers.dev/stats)
 
 ## How to use
 
