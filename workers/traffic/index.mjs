@@ -3,6 +3,7 @@ import { badge } from './badge.mjs';
 const analyticsUrl = 'https://api.cloudflare.com/client/v4/graphql';
 const pageOrigin = 'https://arvind595.github.io';
 const ttl = 1800;
+const retryTtl = 120;
 const hour = 3600000;
 const day = 24 * hour;
 const minimumGroup = 5;
@@ -23,12 +24,12 @@ const group = (alias, filter, limit, field = '') => `${alias}: rumPageloadEvents
 let pending;
 class TrafficError extends Error {}
 
-function json(data, status = 200) {
+function json(data, status = 200, maxAge = ttl) {
   return Response.json(data, {
     status,
     headers: {
       'Access-Control-Allow-Origin': pageOrigin,
-      'Cache-Control': status === 200 ? `public, max-age=${ttl}` : 'no-store',
+      'Cache-Control': status === 200 ? `public, max-age=${maxAge}` : 'no-store',
       'X-Content-Type-Options': 'nosniff'
     }
   });
@@ -124,12 +125,14 @@ async function readTraffic(env) {
   const pageViews = totals ? totals.count : 0;
   const visits = totals ? totals.sum?.visits : 0;
   if (![pageViews, visits].every(count)) throw new Error('Invalid aggregate');
-  return { pageViews, visits, periodDays: 7, asOf: utc(end), uniqueVisitors: null,
+  const hasDetails = ['daily', 'hourly', ...Object.keys(dimensions)].every(key => Array.isArray(detail[key]));
+  const totalsForResponse = { pageViews, visits, periodDays: 7, asOf: utc(end), uniqueVisitors: null,
     daily: timeSeries(detail.daily, 'date', dailyFrom, 7, day),
     hourly: timeSeries(detail.hourly, 'datetimeHour', hourlyFrom, 24, hour),
     breakdowns: Object.fromEntries(Object.entries(dimensions)
       .map(([key, [field, label]]) => [label, summarizeGroups(detail[key], field)]))
   };
+  return { totals: totalsForResponse, maxAge: hasDetails ? ttl : retryTtl };
 }
 
 export default {
@@ -147,14 +150,17 @@ export default {
 
     try {
       const cache = caches.default;
-      const key = new Request(`${url.origin}/stats?scope=punchly-community&site=${env.CF_WEB_ANALYTICS_SITE_TAG}`);
+      const key = new Request(`${url.origin}/stats?scope=punchly-community-v2&site=${env.CF_WEB_ANALYTICS_SITE_TAG}`);
       const cached = await cache.match(key);
-      if (cached) return asBadge ? badge(await cached.json(), ttl) : cached;
+      if (cached) {
+        const maxAge = Number(/max-age=(\d+)/.exec(cached.headers.get('Cache-Control') ?? '')?.[1]) || retryTtl;
+        return asBadge ? badge(await cached.json(), maxAge) : cached;
+      }
       if (!pending) pending = readTraffic(env).finally(() => { pending = null; });
-      const totals = await pending;
-      const response = json(totals);
+      const { totals, maxAge } = await pending;
+      const response = json(totals, 200, maxAge);
       context.waitUntil(cache.put(key, response.clone()).catch(() => {}));
-      return asBadge ? badge(totals, ttl) : response;
+      return asBadge ? badge(totals, maxAge) : response;
     } catch (error) {
       console.warn('Punchly traffic:', error instanceof TrafficError ? error.message : 'Could not read the configured analytics dataset');
       return unavailable();

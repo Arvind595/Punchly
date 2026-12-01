@@ -114,7 +114,7 @@ const Attendance = (() => {
     });
   }
 
-  function connect({ todayKey, localDateKey, entriesFor, workdays, openDay, describePunches, reserveLeave, cancelLeave }) {
+  function connect({ todayKey, localDateKey, entriesFor, workdays, openDay, describePunches, reserveLeave, cancelLeave, leaveBalances }) {
     const grid = byId('calendarDays');
     const legend = [...byId('calendarAttendanceLegend').querySelectorAll('[data-attendance]')];
     const next = byId('calendarNext');
@@ -122,6 +122,8 @@ const Attendance = (() => {
     const edit = byId('calendarEdit');
     const leaveForm = byId('calendarLeaveForm');
     const leaveNotes = byId('calendarLeaveNotes');
+    const leaveType = byId('calendarLeaveType');
+    const leaveDays = byId('calendarLeaveDays');
     const leaveButton = byId('calendarReserveLeave');
     const cancelButton = byId('calendarCancelLeave');
     let month;
@@ -178,7 +180,9 @@ const Attendance = (() => {
       const parts = Object.fromEntries(compactDate.formatToParts(date).map(({ type, value }) => [type, value]));
       byId('calendarSelectedDate').textContent = fullDate.format(date);
       byId('calendarSelectedDateCompact').textContent = `${parts.weekday}, ${parts.day}-${parts.month}-${parts.year}`;
-      byId('calendarSelectedStatus').textContent = ` · ${reserved ? 'Leave reserved' : labels[status]}${detail}`;
+      const leaveLabel = entry?.leaveDays === 0.5 ? 'Half-day leave' : 'Leave';
+      const statusLabel = status === 'leave' ? `${leaveLabel}${reserved ? ' reserved' : ''}` : labels[status];
+      byId('calendarSelectedStatus').textContent = ` · ${statusLabel}${detail}`;
       const punches = entry?.mode ? describePunches(entry).join(' · ') : '';
       const punchLine = byId('calendarPunches');
       punchLine.hidden = !punches;
@@ -188,11 +192,13 @@ const Attendance = (() => {
       note.textContent = entry?.notes || '';
       edit.hidden = future;
       edit.lastChild.textContent = entry?.mode ? 'Open shift' : 'Log shift';
-      leaveForm.hidden = !future || entry?.isDraft || (entry?.hasRecord && !reserved);
+      leaveForm.hidden = !future || Boolean(holiday) || entry?.isDraft || (entry?.hasRecord && !reserved);
+      cancelButton.hidden = !reserved || entry?.isDraft;
       if (!leaveForm.hidden) {
         leaveNotes.value = reserved ? entry.notes : '';
+        leaveType.value = reserved ? entry.leaveType : '';
+        leaveDays.value = reserved && entry.leaveDays === 0.5 ? '0.5' : '1';
         leaveButton.textContent = reserved ? 'Update reservation' : 'Reserve leave';
-        cancelButton.hidden = !reserved;
       }
       grid.querySelectorAll('button').forEach(button => {
         const active = button.dataset.date === selected;
@@ -213,6 +219,7 @@ const Attendance = (() => {
       entries = new Map(entriesFor(dates).map(entry => [entry.date, entry]));
       byId('calendarMonth').textContent = monthTitle.format(first);
       refreshHolidayList(month.slice(0, 4));
+      leaveBalances(month.slice(0, 4));
       previous.disabled = month === '0001-01';
       next.disabled = month === '9999-12';
       const scheduled = workdays();
@@ -270,9 +277,11 @@ const Attendance = (() => {
     });
     edit.addEventListener('click', () => { if (selected && selected <= todayKey()) openDay(selected); });
     byId('exportHolidayCalendar').addEventListener('click', () => window.exportHolidayCalendar(month.slice(0, 4)));
+    byId('exportCalendarFile').addEventListener('click', () =>
+      window.exportCalendarFile(month.slice(0, 4), todayKey(), workdays(), byId('calendarExportWeekends').checked));
     leaveForm.addEventListener('submit', event => {
       event.preventDefault();
-      if (reserveLeave(selected, leaveNotes.value.trim())) refresh();
+      if (reserveLeave(selected, leaveNotes.value.trim(), leaveType.value, Number(leaveDays.value))) refresh();
     });
     cancelButton.addEventListener('click', () => {
       if (confirm('Cancel this leave reservation?') && cancelLeave(selected)) refresh();

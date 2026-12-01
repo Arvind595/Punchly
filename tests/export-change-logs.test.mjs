@@ -14,7 +14,7 @@ const record = {
   audit: { createdAt: at, updatedAt: at, events: [{ at, changes: [{ field: 'morningIn', from: '', to: '09:00' }] }] },
 }
 
-function environment(includeLogs, initialSettings = { displayName: 'Demo', profileNameSource: 'user' }) {
+function environment(includeLogs, initialSettings = { displayName: 'Demo', profileNameSource: 'user' }, records = [record]) {
   const downloads = []
   const names = []
   const drawn = []
@@ -38,7 +38,7 @@ function environment(includeLogs, initialSettings = { displayName: 'Demo', profi
     fillRect() {}, fillText(text) { drawn.push(text) }, measureText: text => ({ width: text.length * 8 }),
   }
   const canvas = { getContext: () => ctx, toDataURL: () => 'data:image/png;base64,AAAAAAAAAAAAAAAA' }
-  const window = { XLSX: xlsx, getExportRecords: () => [record], showPunchlyToast() {}, dispatchEvent() {} }
+  const window = { XLSX: xlsx, getExportRecords: () => records, showPunchlyToast() {}, dispatchEvent() {} }
   const context = {
     window,
     document: {
@@ -59,9 +59,31 @@ function environment(includeLogs, initialSettings = { displayName: 'Demo', profi
     URL: { createObjectURL(blob) { downloads.push(blob); return 'blob:result' }, revokeObjectURL() {} },
     Blob, TextEncoder, Uint8Array, DataView, Event, atob, Intl, setTimeout() {},
   }
-  runInNewContext(readFileSync('js/export.js', 'utf8'), context)
+  for (const file of ['leave-balances', 'export']) runInNewContext(readFileSync(`js/${file}.js`, 'utf8'), context)
   return { window, downloads, names, drawn, workbook: () => workbook, prompts: () => prompts, settings: () => settings }
 }
+
+test('CSV and Excel include the leave type and duration for both new and legacy leave', async () => {
+  const env = environment(false, undefined, [
+    { date: '2026-11-23', kind: 'daily', mode: 'leave', leaveType: 'casual', leaveDays: 0.5 },
+    { date: '2026-11-24', kind: 'daily', mode: 'leave' },
+    { ...record, date: '2026-11-25', notes: '' },
+  ])
+  function check([headers, ...rows]) {
+    const type = headers.indexOf('Leave type')
+    const duration = headers.indexOf('Leave duration')
+    assert.ok(type >= 0 && duration >= 0)
+    assert.deepEqual(rows.map(row => [row[type] ?? '', row[duration] ?? '']), [
+      ['Casual leave', 'Half day'], ['Uncategorized', 'Full day'], ['', ''],
+    ])
+  }
+  await env.window.exportVisibleCSV()
+  const csv = XLSX.read(await env.downloads.at(-1).text(), { type: 'string', raw: true })
+  check(XLSX.utils.sheet_to_json(csv.Sheets[csv.SheetNames[0]], { header: 1 }))
+  await env.window.exportVisibleExcel()
+  const rows = XLSX.utils.sheet_to_json(env.workbook().Sheets.Timesheet, { header: 1 })
+  check(rows.slice(rows.findIndex(row => row[0] === 'Date')))
+})
 
 for (const enabled of [true, false]) {
   test(`report exports ${enabled ? 'include' : 'omit'} change logs and audit timestamps`, async () => {

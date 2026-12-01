@@ -37,6 +37,7 @@ jobs:
           path: |
             index.html
             analytics-frame.html
+            version.json
             service-worker.js
             manifest.webmanifest
             deployment-manifest.json

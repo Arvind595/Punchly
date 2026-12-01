@@ -20,13 +20,13 @@ function app(manager, protocol = 'https:') {
   return { status, button, document: context.document }
 }
 
-test('storage protection requests on the first trusted action and supports retrying', async () => {
+test('storage protection requests only from Data and backups and supports retrying', async () => {
   let requests = 0
   const ui = app({ persisted: async () => false, persist: async () => ++requests === 2 })
-  ui.document.click({ isTrusted: false })
-  assert.equal(requests, 0)
-  ui.document.click({ isTrusted: true })
   await new Promise(setImmediate)
+  assert.equal(ui.document.click, undefined)
+  assert.equal(requests, 0)
+  await ui.button.click()
   assert.equal(requests, 1)
   assert.match(ui.status.textContent, /best-effort/)
   await ui.button.click()

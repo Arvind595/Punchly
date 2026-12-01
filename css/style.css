@@ -318,21 +318,30 @@ textarea { resize: vertical; }
 .punch-scenery {
   position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none;
   --scene-opacity: .54;
+  --base-scene: url('../assets/punch-countryside.jpg');
+  --base-scene-size: 200% 200%;
+  --base-scene-position: 0 0;
 }
 .punch-scenery::before, .punch-scenery::after { content: ''; position: absolute; }
 .punch-scenery::before {
   left: 0; bottom: 0; width: min(100%, 42rem); aspect-ratio: 3 / 2; opacity: var(--scene-opacity);
-  background: url('../assets/punch-countryside.jpg') no-repeat 0 0 / 200% 200%;
+  background: var(--base-scene) no-repeat var(--base-scene-position) / var(--base-scene-size);
 }
-.punch-scenery[data-scene="afternoon"]::before { background-position: 100% 0; }
-.punch-scenery[data-scene="evening"]::before { background-position: 0 100%; }
-.punch-scenery[data-scene="night"]::before { background-position: 100% 100%; }
-.punch-scenery[data-scene="holiday"]::before {
-  background-image: url('../assets/punch-holiday.jpg'); background-size: 100% 100%;
+.punch-scenery[data-scene="afternoon"] { --base-scene-position: 100% 0; }
+.punch-scenery[data-scene="evening"] { --base-scene-position: 0 100%; }
+.punch-scenery[data-scene="night"] { --base-scene-position: 100% 100%; }
+.punch-scenery[data-scene="holiday"] {
+  --base-scene: url('../assets/punch-holiday.jpg');
+  --base-scene-size: 100% 100%;
 }
 .punch-scenery[data-special-scene]::before {
   background-image: var(--special-scene), url('../assets/punch-holiday.jpg');
   background-size: cover, 100% 100%; background-position: center;
+}
+.punch-scenery[data-birthday-art]::before {
+  background-image: var(--special-scene), var(--base-scene);
+  background-size: cover, var(--base-scene-size);
+  background-position: center, var(--base-scene-position);
 }
 .punch-scenery::after {
   inset: 0;
@@ -478,10 +487,23 @@ textarea { resize: vertical; }
 .stats-list dd { text-align: end; font-weight: 650; padding-inline-start: .4rem; }
 #statsLog .minimal-table { min-width: 0; }
 .empty-state { padding: 1rem; text-align: center; color: var(--text-secondary); }
+.scene-empty-state::before {
+  content: '';
+  display: block;
+  width: min(100%, 16rem);
+  aspect-ratio: 2.5;
+  margin: .1rem auto .7rem;
+  border-radius: .75rem;
+  background: var(--empty-scene, none) center / cover no-repeat,
+    url('../assets/punch-countryside.jpg') 0 0 / 200% 200% no-repeat;
+  filter: saturate(.2);
+  opacity: .58;
+}
 
 [data-attendance="completed"] { --attendance-bg: #e1f5e8; --attendance-ink: #17663e; }
 [data-attendance="no-punch"] { --attendance-bg: #ffe5e7; --attendance-ink: #a31e38; }
 [data-attendance="leave"] { --attendance-bg: #fff3bf; --attendance-ink: #775900; }
+[data-attendance="half-leave"] { --attendance-bg: #f8e2b1; --attendance-ink: #9c570e; }
 [data-attendance="holiday"] { --attendance-bg: #e2edff; --attendance-ink: #2554a3; }
 [data-attendance="sat1"] { --attendance-bg: #ede4fc; --attendance-ink: #6840a7; }
 [data-attendance="sat3"] { --attendance-bg: #dcf4f2; --attendance-ink: #206867; }
@@ -493,6 +515,7 @@ textarea { resize: vertical; }
 [data-color-mode="dark"] [data-attendance="completed"] { --attendance-bg: #183c30; --attendance-ink: #8fe3aa; }
 [data-color-mode="dark"] [data-attendance="no-punch"] { --attendance-bg: #492536; --attendance-ink: #ff9fb0; }
 [data-color-mode="dark"] [data-attendance="leave"] { --attendance-bg: #43371c; --attendance-ink: #ffdc74; }
+[data-color-mode="dark"] [data-attendance="half-leave"] { --attendance-bg: #48331e; --attendance-ink: #f9b873; }
 [data-color-mode="dark"] [data-attendance="holiday"] { --attendance-bg: #233756; --attendance-ink: #a9caff; }
 [data-color-mode="dark"] [data-attendance="sat1"] { --attendance-bg: #3e2e58; --attendance-ink: #d5b8ff; }
 [data-color-mode="dark"] [data-attendance="sat3"] { --attendance-bg: #193e41; --attendance-ink: #83dfd7; }
@@ -941,17 +964,52 @@ dialog.app-dialog[open] { position: fixed; inset: 0; margin: auto; max-height: 9
     to { opacity: 1; }
   }
   .tab-pane.active:not([hidden]) { animation: pane-appear .24s ease-out; }
+  [data-layout="desktop"] .settings-fold[data-settings-current],
+  #updateReady:not([hidden]) { animation: pane-appear .24s ease-out; }
   dialog[open] { animation: dialog-appear .2s ease-out; }
   dialog[open]::backdrop { animation: backdrop-appear .18s ease-out; }
   details[open] > .holiday-list-content,
   [data-layout="mobile"] .settings-fold[open] > :not(summary),
   #workHolidayBtn:not([hidden]) { animation: pane-appear .2s ease-out; }
-  .tab-btn, .btn-primary, .btn-secondary, .btn-text, .btn-now, .calendar-day {
+  .tab-btn, .btn-primary, .btn-secondary, .btn-text, .btn-now, .calendar-day, .theme-tile {
     transition: background-color .16s ease, color .16s ease, border-color .16s ease, scale .12s ease;
   }
   .btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled),
   .btn-now:active:not(:disabled), .calendar-day:active, .tab-btn:active { scale: .97; }
 }
+.update-ready {
+  position: fixed;
+  z-index: 7;
+  inset-inline-end: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  max-width: calc(100% - 2rem);
+  border: 1px solid var(--border-color);
+  border-radius: .75rem;
+  color: var(--text-primary);
+  background: var(--surface-color);
+  box-shadow: var(--shadow);
+}
+[data-layout="mobile"] .update-ready {
+  bottom: calc(var(--navigation-height) + env(safe-area-inset-bottom) + .75rem);
+}
+.birthday-greeting {
+  position: relative;
+  max-width: fit-content;
+  margin: 0 0 .65rem;
+  padding: .35rem .7rem;
+  border-radius: .7rem;
+  background: var(--surface-color);
+  color: var(--accent-color);
+  font-weight: 700;
+}
+[data-birthday] .punch-scenery {
+  background: radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--accent-color) 28%, transparent), transparent 65%),
+    radial-gradient(circle at 72% 65%, color-mix(in srgb, var(--secondary-color) 24%, transparent), transparent 70%);
+}
+[data-birthday] .punch-scenery:not([data-birthday-art])::before { opacity: .32; }
+[data-theme^="wada-"] { --input-bg: color-mix(in srgb, var(--bg-color) 80%, var(--surface-color)); }
+[data-theme^="wada-"][data-color-mode="light"] { --surface-color: color-mix(in srgb, var(--bg-color) 25%, white); }
+[data-theme^="wada-"][data-color-mode="dark"] { --surface-color: color-mix(in srgb, var(--bg-color) 92%, white); }
 @media (prefers-reduced-motion: reduce) {
   .progress-bar, .toast { transition: none; }
   .startup-content, .startup-emblem::before { animation: none; }

@@ -6,19 +6,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const manualPunchSounds = new Map();
   const workDate = document.getElementById('workDate');
   const shiftMode = document.getElementById('shiftMode');
+  const dayLeaveType = document.getElementById('dayLeaveType');
+  const dayLeaveDays = document.getElementById('dayLeaveDays');
   const firstPunchPane = document.getElementById('firstPunchDialog');
   const firstPunchMode = document.getElementById('firstPunchMode');
+  const firstPunchLeaveDays = document.getElementById('firstPunchLeaveDays');
   const firstPunchSubmit = document.getElementById('firstPunchSubmit');
   const shiftTarget = document.getElementById('targetShift');
   const dayNotes = document.getElementById('dayNotes');
   const historyRange = document.getElementById('timeRangeFilter');
-  const historySearch = document.getElementById('historySearch');
-  const historyFilter = document.getElementById('historyFilter');
-  const statsRange = document.getElementById('statsRange');
-  const statsCustomRange = document.getElementById('statsCustomRange');
-  const statsFrom = document.getElementById('statsFrom');
-  const statsTo = document.getElementById('statsTo');
-  const statsView = document.getElementById('statsView');
   const exportRange = document.getElementById('exportRange');
   const exportCustomRange = document.getElementById('exportCustomRange');
   const exportFrom = document.getElementById('exportFrom');
@@ -31,18 +27,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const moreTabs = document.getElementById('moreTabs');
   const extraTabs = document.getElementById('extraTabs');
   const handheld = window.matchMedia('(max-width: 680px), (max-width: 1024px) and (hover: none) and (pointer: coarse)');
-  const settingsFolds = [...document.querySelectorAll('.settings-fold')];
   let todayKey = localDateKey(new Date());
   let lastRenderedMinute = null;
   let lastDayLogs = '';
-  let lastHistoryRender = '';
   let hasShiftTarget = false;
   let loadedDay;
   let miniTimer;
   let pendingFirstPunch;
-  let customStatsPeriod;
   let customExportPeriod;
 
+  const { renderDay, renderDayHeading, loadDayFields, syncSaturdayNote } = TodayForm.connect({
+    todayView, currentDay: () => todayKey, dayInputs, selectedDay, shiftMode, dayLeaveType, dayLeaveDays, shiftTarget, dayNotes,
+    settings, logInput, toMinutes, formatClock, readPunches, setText, measureDay, displayClock, formatDuration,
+    formatDate, offsetDate, lunchPolicy
+  });
+  const stats = StatsView.connect({ readDayEntries, workdays: () => settings.workdays, localDateKey,
+    formatDate, formatDuration, setText, showLeaveBalances });
+  const { update: updateStatistics, statisticsChart } = stats;
+  const { filteredHistory, update: updateHistory } = HistoryView.connect({
+    historyRange, historyRecords, localDateKey, formatDate, formatDuration, settings, updateExport, openDailyLog,
+    loadDailyRecord, toast, afterDelete: refreshAfterHistoryDelete
+  });
   const holidayFeed = Holidays.connect(() => {
     const date = selectedDay();
     if (!Storage.getDaily(date) && !Storage.getDraft(date) && !Shift.hasPunches(readPunches())) {
@@ -61,9 +66,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const startup = AppTools.connectStartup(version);
   Icons.init();
-  const settingsSections = connectClientLayout();
+  const emptyScene = JSON.parse(document.getElementById('bundledHolidayScenes').textContent).sunday?.evening;
+  if (emptyScene) document.documentElement.style.setProperty('--empty-scene', `url("${new URL(emptyScene, document.baseURI).href}")`);
+  const settingsSections = SettingsLayout.connect(handheld, () => miniTimer?.close(), () => setTabMenu(false));
   AppTools.connectStorageProtection();
-  const initialUpdate = AppTools.connectUpdates(version, localDateKey, toast);
+  const initialUpdate = AppTools.connectUpdates(version, toast);
   AppTools.connectHelp(version);
   AppTools.connectInvite(toast);
   const dayTypeDialog = AppTools.modal('firstPunchDialog', () => {
@@ -75,13 +82,20 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const preferences = Preferences.connect(settings, { notify: toast, onChange: applyPreferences });
   startup.profileReady(settings.displayName);
+  const folderBackups = FolderBackups.connect(window.createFolderBackup, window.requestFolderBackupPassword, () => {
+    Storage.markBackup();
+    window.dispatchEvent(new Event('punchly:backup-exported'));
+  });
   AppTools.connectReset({
     onProfileDeleted() {
       Object.assign(settings, Storage.getSettings());
       preferences.refresh();
       toast('Profile deleted.');
     },
-    onReset: reopenAfterReset
+    onReset() {
+      folderBackups.clear().catch(() => toast('Could not disconnect the backup folder.', 'error'));
+      reopenAfterReset();
+    }
   });
   const reminders = Reminders.connect(settings);
   const mobileTimerNotifications = MobileTimerNotifications.connect(settings);
@@ -90,7 +104,8 @@ document.addEventListener('DOMContentLoaded', () => {
   settingsSections.refresh();
   const attendance = Attendance.connect({
     todayKey: () => localDateKey(new Date()), localDateKey, entriesFor: readDayEntries, workdays: () => settings.workdays,
-    openDay: openDailyLog, describePunches, reserveLeave, cancelLeave
+    openDay: openDailyLog, describePunches, reserveLeave, cancelLeave,
+    leaveBalances: year => showLeaveBalances('dates', year)
   });
   const androidTimerButton = document.getElementById('mobileMiniTimerToggle');
   androidTimerButton.hidden = !mobileTimerNotifications.android;
@@ -111,6 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const guidedPunch = GuidedPunch.connect({
     getShift: guidedShift,
+    isBirthday: now => Preferences.isBirthday(settings, now),
     recordPunch(date, field, now) {
       if (field !== 'morningIn' || !requestFirstPunch(date, now)) recordGuidedPunch(date, field, now);
     },
@@ -119,7 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   connectMobileHaptics();
   historyRange.value = settings.historyRange;
-  statsRange.value = settings.historyRange;
+  stats.setRange(settings.historyRange);
   workDate.max = todayKey;
   workDate.value = todayKey;
   restoreToday();
@@ -297,63 +313,6 @@ document.addEventListener('DOMContentLoaded', () => {
     (handheld.matches ? profile.querySelector('summary') : heading).focus();
   });
 
-  function connectClientLayout() {
-    const navigation = document.getElementById('settingsNavigation');
-    let selected = settingsFolds[0];
-    const sectionButtons = settingsFolds.map((panel, index) => {
-      panel.id ||= `settings-section-${index + 1}`;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'btn-text';
-      button.textContent = panel.querySelector('summary').textContent;
-      button.setAttribute('aria-controls', panel.id);
-      button.addEventListener('click', () => select(panel));
-      navigation.append(button);
-      return button;
-    });
-    function refresh() {
-      if (selected.hidden) selected = settingsFolds.find(panel => !panel.hidden);
-      settingsFolds.forEach((panel, index) => {
-        const active = panel === selected;
-        panel.toggleAttribute('data-settings-current', active);
-        if (!handheld.matches) panel.open = active;
-        sectionButtons[index].hidden = panel.hidden;
-        sectionButtons[index].setAttribute('aria-current', String(active));
-      });
-    }
-    function select(panel) {
-      selected = panel;
-      if (handheld.matches) panel.open = true;
-      refresh();
-      if (document.getElementById('settings-view').hidden === false) {
-        window.dispatchEvent(new Event('punchly:settings-opened'));
-      }
-    }
-    function syncLayout() {
-      const mobile = handheld.matches;
-      document.documentElement.dataset.layout = mobile ? 'mobile' : 'desktop';
-      if (mobile) settingsFolds.forEach(panel => { panel.open = false; });
-      refresh();
-      if (mobile) miniTimer?.close();
-      setTabMenu(false);
-    }
-    syncLayout();
-    if (handheld.addEventListener) handheld.addEventListener('change', syncLayout);
-    else if (handheld.addListener) handheld.addListener(syncLayout);
-
-    settingsFolds.forEach(panel => panel.addEventListener('toggle', () => {
-      if (!handheld.matches || !panel.open) return;
-      settingsFolds.forEach(other => { if (other !== panel) other.open = false; });
-    }));
-
-    const summaryToggle = document.getElementById('mobileSummaryToggle');
-    summaryToggle.addEventListener('click', () => {
-      const expanded = document.getElementById('shiftSummary').classList.toggle('mobile-expanded');
-      summaryToggle.setAttribute('aria-expanded', String(expanded));
-    });
-    return { select, refresh };
-  }
-
   function connectMobileHaptics() {
     const touch = window.matchMedia('(any-pointer: coarse)');
     document.addEventListener('click', event => {
@@ -380,6 +339,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (section === 'appearance' || section === 'tracking') updateHistory();
     if (section === 'appearance' || section === 'tracking') updateStatistics();
+    if (section === 'leave') updateStatistics();
     refreshGuided();
     miniTimer.refresh();
   }
@@ -481,6 +441,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (Shift.isHoliday(mode, {})) {
       selectPunchDate(date);
       shiftMode.value = mode;
+      if (mode === 'leave') dayLeaveDays.value = firstPunchLeaveDays.value;
       saveDay(now);
     } else recordGuidedPunch(date, 'morningIn', now, mode, enteredTime);
   });
@@ -495,6 +456,8 @@ document.addEventListener('DOMContentLoaded', () => {
     renderDay();
   });
   shiftMode.addEventListener('change', () => updateDayDraft());
+  dayLeaveType.addEventListener('change', () => updateDayDraft());
+  dayLeaveDays.addEventListener('change', () => updateDayDraft());
   dayNotes.addEventListener('input', () => { saveDayDraft(readPunches(), new Date(), true); });
   shiftTarget.addEventListener('input', () => {
     hasShiftTarget = shiftTarget.value !== settings.targetShift;
@@ -506,8 +469,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (requestFirstPunch(selectedDay(), now)) return;
     // For a past date, open the editor without stamping the current time.
     shiftMode.value = 'full';
-    renderDay(now);
-    document.getElementById('morningIn').focus();
+    if (saveDayDraft(readPunches(), now, false, true)) {
+      renderDay(now);
+      document.getElementById('morningIn').focus();
+    } else {
+      restoreToday();
+      renderDay(now);
+    }
   });
   document.getElementById('clearDayBtn').addEventListener('click', () => {
     const hadPunches = dayInputs.some(input => input.value);
@@ -517,24 +485,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (updateDayDraft()) toast('Punches cleared.', hadPunches ? 'delete' : null);
     else UiSounds.play('error');
   });
-  document.getElementById('timeRangeFilter').addEventListener('change', updateHistory);
-  historySearch.addEventListener('input', () => updateHistory());
-  historyFilter.addEventListener('change', updateHistory);
-  statsRange.addEventListener('change', updateStatistics);
-  statsCustomRange.addEventListener('input', () => statsTo.setCustomValidity(''));
-  statsCustomRange.addEventListener('submit', event => {
-    event.preventDefault();
-    const today = localDateKey(new Date());
-    const selected = Statistics.customPeriod(statsFrom.value, statsTo.value, today);
-    if (!selected) {
-      statsTo.setCustomValidity('Choose an end date on or after the start date and no later than today.');
-      statsTo.reportValidity();
-      return;
-    }
-    customStatsPeriod = selected;
-    updateStatistics();
-  });
-  statsView.addEventListener('change', updateStatistics);
   exportRange.addEventListener('change', updateExport);
   exportCustomRange.addEventListener('input', () => exportTo.setCustomValidity(''));
   exportCustomRange.addEventListener('submit', event => {
@@ -549,7 +499,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateExport();
   });
   window.getExportRecords = exportRecords;
-  window.getExportChartKind = () => statsView.value === 'log' ? 'bar' : statsView.value;
+  window.getExportChartKind = stats.chartKind;
   window.getExportChartData = records => {
     const now = new Date();
     const today = localDateKey(now);
@@ -561,18 +511,14 @@ document.addEventListener('DOMContentLoaded', () => {
       .map(entry => ({ ...entry, state: Statistics.classify(entry, settings.workdays) }));
     return range === 'custom' ? Statistics.buckets(period, days) : statisticsChart(period, days, now);
   };
-  if ('ResizeObserver' in window) {
-    const chart = document.getElementById('analyticsChart');
-    new ResizeObserver(() => { if (chart.clientWidth && statsView.value !== 'log') Charts.resize(); }).observe(chart);
-  }
-  document.fonts?.addEventListener?.('loadingdone', () => {
-    if (!document.getElementById('stats-view').hidden) updateStatistics();
-  });
   document.getElementById('exportExcel').addEventListener('click', () => window.exportVisibleExcel?.());
   document.getElementById('exportCSV').addEventListener('click', () => window.exportVisibleCSV?.());
   document.getElementById('exportChartPNG').addEventListener('click', () => window.exportChartPNG?.());
   document.getElementById('exportPDF').addEventListener('click', () => window.exportVisiblePDF?.());
   document.getElementById('backupExport').addEventListener('click', () => window.downloadBackup().catch(() => {}));
+  const encryptedBackup = document.getElementById('encryptedBackupExport');
+  encryptedBackup.hidden = !BackupCrypto.available() || typeof document.getElementById('backupPasswordDialog').showModal !== 'function';
+  encryptedBackup.addEventListener('click', () => window.downloadBackup(true).catch(() => {}));
   document.getElementById('settingsExport').addEventListener('click', () => window.downloadPunchlySettings?.());
   document.getElementById('backupImportBtn').addEventListener('click', () => document.getElementById('backupImport').click());
   document.getElementById('backupImport').addEventListener('change', event => window.importBackupFile?.(event.target));
@@ -589,7 +535,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ].filter(Boolean).join(' ');
     const timestamp = Storage.lastBackup();
     document.getElementById('lastBackupStatus').textContent = timestamp && Number.isFinite(Date.parse(timestamp))
-      ? `Last backup export started: ${new Date(timestamp).toLocaleString()}. Check your downloads to confirm the file was saved.`
+      ? `Last backup export recorded: ${new Date(timestamp).toLocaleString()}. Check your backup location for the file.`
       : 'No backup export recorded on this device.';
   }
   document.getElementById('downloadRecovery').addEventListener('click', () => window.downloadRecoveryData());
@@ -614,7 +560,7 @@ document.addEventListener('DOMContentLoaded', () => {
     Object.assign(settings, Storage.getSettings());
     preferences.refresh();
     historyRange.value = settings.historyRange;
-    statsRange.value = settings.historyRange;
+    stats.setRange(settings.historyRange);
     restoreToday(); renderDay(); updateHistory(); refreshDayLogs(); miniTimer.refresh(); refreshGuided(); updateStatistics();
     reminders.checkBackup(new Date());
   });
@@ -622,7 +568,7 @@ document.addEventListener('DOMContentLoaded', () => {
     Object.assign(settings, Storage.getSettings());
     preferences.refresh();
     applyPreferences('tracking');
-    statsRange.value = settings.historyRange;
+    stats.setRange(settings.historyRange);
     updateStatistics();
   });
   function connectInstall() {
@@ -711,6 +657,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const minute = Math.floor(now.getTime() / 60000);
     if (resumed || minute !== lastRenderedMinute) {
       lastRenderedMinute = minute;
+      Preferences.applyBirthday(settings, now);
       renderDay(now);
       refreshDayLogs(now);
       runReminders(now);
@@ -754,6 +701,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updateFirstPunchAction() {
     firstPunchSubmit.textContent = Shift.isHoliday(firstPunchMode.value, {}) ? 'Save day' : 'Punch in';
+    document.getElementById('firstPunchLeaveField').hidden = firstPunchMode.value !== 'leave';
   }
 
   function requestFirstPunch(date, now, enteredTime) {
@@ -763,6 +711,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!shift.firstPunch) return false;
     const workingHoliday = shift.holiday && shift.mode !== 'leave';
     firstPunchMode.value = workingHoliday || Shift.isSaturday(shift.mode) ? 'full' : shift.mode;
+    firstPunchLeaveDays.value = '1';
     setText(document.getElementById('firstPunchHeading'), workingHoliday ? 'Working this holiday?' : 'What type of day is today?');
     setText(document.getElementById('firstPunchDate'), [formatDate(date), shift.holiday].filter(Boolean).join(' · '));
     if (enteredTime) restoreToday();
@@ -840,11 +789,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const holiday = Shift.calendarHoliday(date, settings.workdays);
     const savedMode = draft?.mode ?? record?.mode;
     const scheduled = Shift.nationalHoliday(date) ? 'holiday' : Shift.saturdayMode(date) || 'holiday';
-    const mode = Shift.normalizeMode(holiday && savedMode !== 'leave' && !Shift.hasPunches(source) ? scheduled : savedMode);
+    const workingHoliday = draft?.workHoliday === true && (savedMode === 'full' || savedMode === 'half');
+    const mode = Shift.normalizeMode(holiday && savedMode !== 'leave' && !workingHoliday && !Shift.hasPunches(source) ? scheduled : savedMode);
     const punches = Shift.punchesForMode(source, mode);
     const savedTarget = record?.baseTargetMinutes ?? (record?.mode === 'half' ? record.targetMinutes * 2 : record?.targetMinutes);
     return {
       mode, punches, holiday, ...lunchPolicy(record),
+      leaveType: mode === 'leave' ? draft?.leaveType ?? record?.leaveType ?? '' : '',
+      leaveDays: mode === 'leave' ? draft?.leaveDays ?? record?.leaveDays ?? 1 : undefined,
       baseTarget: toMinutes(draft?.targetShift) || savedTarget || toMinutes(settings.targetShift),
       notes: Shift.holidayNotes(draft?.notes ?? record?.notes, date).trim()
     };
@@ -855,6 +807,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const saved = logInput(record.date, record);
     const current = logInput(record.date, record, draft);
     return saved.mode === current.mode && saved.notes === current.notes &&
+      saved.leaveType === current.leaveType && saved.leaveDays === current.leaveDays &&
       JSON.stringify(record.audit ?? null) === JSON.stringify(draft.audit ?? record.audit ?? null) &&
       (Shift.isDayOff(saved.mode) || (saved.baseTarget === current.baseTarget &&
         dayFields.every(field => saved.punches[field] === current.punches[field])));
@@ -869,7 +822,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function logEntry(date, record, draft, now) {
     const draftInput = draft && logInput(date, record, draft);
-    const hasDraft = draftInput && (draft.audit || draftInput.mode !== 'full' || draftInput.notes ||
+    const hasDraft = draftInput && (draft.audit || draft.workHoliday || draftInput.mode !== 'full' || draftInput.notes ||
       Object.values(draftInput.punches).some(Boolean));
     const isDraft = Boolean(hasDraft && (!record || !matchingDraft(record, draft)));
     if (!record && !isDraft) {
@@ -948,9 +901,13 @@ document.addEventListener('DOMContentLoaded', () => {
     return Storage.getDaily(date);
   }
 
-  function reserveLeave(date, notes) {
+  function reserveLeave(date, notes, leaveType, leaveDays) {
     const now = new Date();
     if (date <= localDateKey(now)) return false;
+    if (Shift.calendarHoliday(date, settings.workdays)) {
+      toast('There is no leave to reserve on a scheduled holiday.', 'blocked');
+      return false;
+    }
     const existing = leaveRecord(date);
     if (Storage.getDraft(date) || (existing && existing.mode !== 'leave')) {
       toast('This date already has an entry.', 'blocked');
@@ -959,9 +916,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const before = logInput(date, existing);
     const mode = 'leave';
     notes = Shift.holidayNotes(notes, date);
-    const audit = Audit.track(existing?.audit, { mode: before.mode, notes: before.notes }, { mode, notes }, now);
+    const audit = Audit.track(existing?.audit, { mode: before.mode, notes: before.notes, ...Audit.leaveFields(before) },
+      { mode, notes, ...Audit.leaveFields({ mode, leaveType, leaveDays }) }, now);
     const saved = Storage.saveRecord({
-      id: existing?.id || `daily-${date}`, kind: 'daily', date, mode, notes, audit,
+      id: existing?.id || `daily-${date}`, kind: 'daily', date, mode, notes, leaveType, leaveDays, audit,
       punches: {}, in: '', out: '', totalMinutes: 0, targetMinutes: 0, extraMinutes: 0, targetMet: false
     });
     toast(saved ? 'Leave reservation saved.' : Storage.lastError() || 'Could not save the leave reservation.', saved ? 'success' : 'error');
@@ -1029,38 +987,12 @@ document.addEventListener('DOMContentLoaded', () => {
     toRefocus?.focus({ preventScroll: true });
   }
 
-  function renderDayHeading() {
-    const date = new Date(`${selectedDay()}T12:00:00`);
-    document.getElementById('todayDate').textContent = date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-    document.getElementById('todayHeading').textContent = selectedDay() === todayKey ? "Today's shift" : 'Shift details';
-  }
-
-  function loadDayFields(draft, record) {
-    const date = selectedDay();
-    const saturday = Shift.saturdayMode(date);
-    let mode = logInput(date, record, draft).mode;
-    if (Shift.isSaturday(mode) && mode !== saturday) mode = saturday || 'full';
-    for (const option of shiftMode.options) {
-      if (Shift.isSaturday(option.value)) option.disabled = option.hidden = option.value !== saturday;
-    }
-    const recordTarget = record?.baseTargetMinutes ?? (record?.mode === 'half' ? record?.targetMinutes * 2 : record?.targetMinutes);
-    const savedTarget = draft?.targetShift || (recordTarget > 0 ? formatClock(recordTarget) : '');
-    shiftMode.value = mode;
-    hasShiftTarget = toMinutes(savedTarget) > 0;
-    shiftTarget.value = hasShiftTarget ? savedTarget : settings.targetShift;
-    dayNotes.value = Shift.holidayNotes(draft?.notes ?? record?.notes, date);
-
-    const punches = draft || record?.punches || { morningIn: record?.in, eveningOut: record?.out };
-    dayInputs.forEach(input => { input.value = punches[input.id] || ''; });
-    syncSaturdayNote();
-  }
-
   function restoreToday() {
     manualPunchSounds.clear();
     const date = selectedDay();
     const { draft, record } = Storage.punchState(date);
     loadedDay = { date, record, draft };
-    loadDayFields(draft || (!record && legacyDraftOn(date, Storage.getToday())), record);
+    hasShiftTarget = loadDayFields(draft || (!record && legacyDraftOn(date, Storage.getToday())), record);
     renderDayHeading();
   }
 
@@ -1118,7 +1050,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nextDay = result.targetOut !== null && result.targetOut >= 1440 ? ' +1d' : '';
     const elapsed = nowMinutesForDay(now, shift.date);
     const attendance = Statistics.classify(shift, settings.workdays);
-    const timing = MiniTimer.timing(result, elapsed, now, ['day-off', 'holiday', 'leave'].includes(attendance));
+    const timing = MiniTimer.timing(result, elapsed, now, ['day-off', 'holiday', 'leave', 'half-leave'].includes(attendance));
     return {
       active: result.started && !result.complete && !result.error && result.timeline?.now != null,
       shift: `${shift.date}:${shift.punches.morningIn}`,
@@ -1163,84 +1095,11 @@ document.addEventListener('DOMContentLoaded', () => {
     reminders.check(now, date, today, activeShift, audible, mobileTarget);
   }
 
-  function renderDay(now = new Date()) {
-    const mode = shiftMode.value;
-    const dayOff = Shift.isHoliday(mode, readPunches());
-    const holiday = mode !== 'leave' && Shift.calendarHoliday(selectedDay(), settings.workdays);
-    const holidayView = dayOff && holiday;
-    todayView.dataset.dayOff = String(dayOff);
-    const half = mode === 'half';
-    document.getElementById('punchDetails').hidden = dayOff;
-    document.getElementById('workHolidayBtn').hidden = !holidayView;
-    document.querySelectorAll('[data-lunch-punch]').forEach(group => { group.hidden = half; });
-    setText(document.getElementById('punchInLabel'), half ? 'Start punch' : 'Morning in');
-    setText(document.getElementById('punchOutLabel'), half ? 'End punch' : 'Evening out');
-    setText(document.getElementById('targetHelp'), half ? 'Half days use half the full day target and two punches.' : 'Lunch is excluded from worked time.');
-    setText(document.getElementById('saveDayBtn'), dayOff ? 'Save day' : 'Save shift');
-    document.getElementById('clearDayBtn').hidden = dayOff;
-
-    const result = measureDay(now);
-    todayView.dataset.hasExtra = String(result.extra > 0);
-    const validation = document.getElementById('todayValidation');
-    const problem = result.error || (!dayOff && result.target <= 0 ? 'Set a work target greater than zero.' : '');
-    validation.hidden = !problem;
-    setText(validation, problem);
-
-    document.getElementById('workSummary').hidden = dayOff;
-    setText(document.getElementById('targetOutLabel'), holidayView ? 'Holiday' : dayOff ? 'Day type' : 'Target out time');
-    const extraDays = result.targetOut === null ? 0 : Math.floor(result.targetOut / 1440);
-    const clockOut = result.targetOut === null ? '--:--' : `${displayClock(result.targetOut)}${extraDays ? ` +${extraDays}d` : ''}`;
-    setText(document.getElementById('targetOutDisplay'), holidayView ? holiday : dayOff ? Shift.label(mode) : clockOut);
-    const hint = document.getElementById('targetOutHint');
-    hint.hidden = !result.estimatedLunch;
-    setText(hint, 'Estimate until lunch is recorded');
-    const overnight = document.getElementById('overnightNote');
-    overnight.hidden = !result.endDayOffset;
-    setText(overnight, result.endDayOffset ? `Clock-out is on ${formatDate(offsetDate(selectedDay(), result.endDayOffset))} (next day).` : '');
-
-    const remaining = Math.max(0, result.target - result.total);
-    setText(document.getElementById('netTargetDisplay'), formatDuration(result.target));
-    setText(document.getElementById('totalWorkedDisplay'), formatDuration(result.total));
-    setText(document.getElementById('remainingDisplay'), formatDuration(remaining));
-    setText(document.getElementById('extraWorkedDisplay'), formatDuration(result.extra));
-    const percent = result.target > 0 ? Math.min(100, Math.round(result.total / result.target * 100)) : 0;
-    document.getElementById('shiftProgressBar').style.width = `${percent}%`;
-    document.querySelector('.progress-container').setAttribute('aria-valuenow', String(percent));
-
-    let status = 'Add your first punch to get started.';
-    if (dayOff) status = holidayView ? 'No punches scheduled.' : 'This day has no work target or punches.';
-    else if (problem) status = 'Check the shift details to continue.';
-    else if (result.started && !remaining) status = 'Work target reached.';
-    else if (result.complete) status = 'Shift complete. Below target.';
-    else if (result.started) status = `${formatDuration(remaining)} left to reach your target.`;
-    setText(document.getElementById('todayStatus'), status);
-
-    const lunch = document.getElementById('lunchStatus');
-    const savedRecord = Storage.getDaily(selectedDay());
-    const policy = lunchPolicy(savedRecord);
-    const showMinimum = policy.minimumLunch && mode !== 'half' && result.started;
-    lunch.hidden = result.lunch === null && !showMinimum;
-    if (!lunch.hidden) {
-      const overLimit = Math.max(0, (result.lunch ?? 0) - policy.lunchLimit);
-      const limitMessage = overLimit ? ` · ${overLimit} min over limit` : '';
-      lunch.classList.toggle('lunch-over-limit', overLimit > 0);
-      const actual = result.lunch === null ? 'No lunch recorded' : `Lunch${result.lunchOpen ? ' so far' : ''}: ${result.lunch} min / ${policy.lunchLimit} min${limitMessage}`;
-      const deducted = showMinimum ? ` · ${result.lunchDeduction} min ${result.lunchOpen ? 'deducted so far' : 'deducted'}` : '';
-      setText(lunch, actual + deducted);
-    }
-  }
-
   function setText(element, text) {
     if (element.textContent !== text) element.textContent = text;
   }
 
-  function syncSaturdayNote() {
-    const worked = !Shift.isDayOff(shiftMode.value) && Shift.parseTime(readPunches().morningIn) !== null;
-    const notes = Shift.saturdayNotes(dayNotes.value, selectedDay(), worked);
-    if (dayNotes.value !== notes) dayNotes.value = notes;
-  }
-
-  function saveDayDraft(punches = readPunches(), now = new Date(), editingNotes = false) {
+  function saveDayDraft(punches = readPunches(), now = new Date(), editingNotes = false, workHoliday = false) {
     const date = workDate.value;
     if (!date || date > localDateKey(new Date())) return false;
     const draftTarget = (hasShiftTarget || Object.values(punches).some(Boolean)) && toMinutes(shiftTarget.value) > 0
@@ -1258,8 +1117,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const next = {
       ...punches, targetShift: draftTarget, mode: shiftMode.value, notes: dayNotes.value
     };
+    if ((workHoliday || previous?.workHoliday === true) && ['full', 'half'].includes(next.mode)) next.workHoliday = true;
+    if (next.mode === 'leave') {
+      next.leaveType = dayLeaveType.value;
+      next.leaveDays = Number(dayLeaveDays.value);
+    }
     const snapshot = input => ({ ...Object.fromEntries(dayFields.map(field => [field, input.punches[field]])),
-      mode: input.mode, target: input.baseTarget, notes: input.notes });
+      mode: input.mode, target: input.baseTarget, notes: input.notes, ...Audit.leaveFields(input) });
     next.audit = Audit.track(previous?.audit ?? record?.audit, snapshot(before),
       snapshot(logInput(date, record, next)), now, editingNotes);
     const ok = Storage.saveDraft(date, next);
@@ -1307,6 +1171,10 @@ document.addEventListener('DOMContentLoaded', () => {
       lunchLimitMinutes: policy.lunchLimit, minimumLunch: policy.minimumLunch,
       targetMet: result.complete && result.total >= result.target, audit: Storage.getDraft(date)?.audit
     };
+    if (mode === 'leave') {
+      record.leaveType = dayLeaveType.value;
+      record.leaveDays = Number(dayLeaveDays.value);
+    }
     if (!Storage.saveRecord(record)) return toast(Storage.lastError() || 'Could not save. Browser storage may be full or unavailable.', 'error');
     loadedDay = { date, ...Storage.punchState(date) };
     renderDay(now);
@@ -1355,7 +1223,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function entryRecord(entry, type, status) {
     return {
       id: `derived-${entry.date}`, kind: 'daily', date: entry.date, derived: true, mode: type,
-      entryStatus: status, notes: entry.notes, totalMinutes: entry.total ?? 0, targetMinutes: entry.target ?? 0,
+      entryStatus: status, notes: entry.notes, leaveType: entry.leaveType, leaveDays: entry.leaveDays,
+      totalMinutes: entry.total ?? 0, targetMinutes: entry.target ?? 0,
       lunchMinutes: entry.lunch, lunchDeductionMinutes: entry.lunchDeduction, lunchLimitMinutes: entry.lunchLimit,
       minimumLunch: entry.minimumLunch, extraMinutes: entry.extra, punches: entry.punches,
       in: entry.punches?.morningIn || '', out: entry.punches?.eveningOut || '', audit: entry.audit
@@ -1391,119 +1260,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function statisticsDays(start, end, now) {
-    return readDayEntries(Statistics.datesBetween(start, end), now).map(entry => ({
-      ...entry, target: entry.analyticsTarget, state: Statistics.classify(entry, settings.workdays)
-    }));
-  }
-
-  function statisticsChart(period, days, now) {
-    const trailing = Statistics.chartGrain(period) === 'day' && period.start > '0001-01-06'
-      ? [...statisticsDays(Statistics.shiftDate(period.start, -6), Statistics.shiftDate(period.start, -1), now), ...days] : days;
-    return Statistics.buckets(period, days, trailing);
-  }
-
-  function statsList(id, rows) {
-    const items = rows.flatMap(([label, value]) => {
-      const term = document.createElement('dt');
-      const detail = document.createElement('dd');
-      term.textContent = label;
-      detail.textContent = value;
-      return [term, detail];
-    });
-    document.getElementById(id).replaceChildren(...items);
-  }
-
-  function showAttendanceBreakdown(counts) {
-    const segments = document.createDocumentFragment();
-    const legend = document.createDocumentFragment();
-    for (const [state, count] of Object.entries(counts)) {
-      if (!count) continue;
-      const segment = document.createElement('span');
-      segment.dataset.attendance = state;
-      segment.style.flexGrow = count;
-      segments.append(segment);
-      const label = document.createElement('li');
-      label.dataset.attendance = state;
-      label.textContent = `${Statistics.labels[state]} ${count}`;
-      legend.append(label);
-    }
-    document.getElementById('statsAttendanceBar').replaceChildren(segments);
-    document.getElementById('statsAttendanceLegend').replaceChildren(legend);
-  }
-
-  function showStatisticsDetails(period, current, previous) {
-    const dateRange = (start, end) => start === end ? formatDate(start) : `${formatDate(start)} – ${formatDate(end)}`;
-    setText(document.getElementById('statsPeriod'), dateRange(period.start, period.through));
-    const delta = (a, b, format) => a === b ? 'No change' : `${a > b ? '+' : '−'}${format(Math.abs(a - b))}`;
-    const points = value => `${(value * 100).toFixed(1).replace(/\.0$/, '')} pp`;
-    setText(document.getElementById('statsComparisonNote'), previous
-      ? `Compared with ${dateRange(period.previous.start, period.previous.end)}.`
-      : 'There is no previous equivalent period.');
-    statsList('statsComparison', previous ? [
-      ['Total worked', delta(current.total, previous.total, formatDuration)],
-      ['Overtime', delta(current.overtime, previous.overtime, formatDuration)],
-      ['Target achievement', current.rate == null || previous.rate == null ? 'Not enough target data' : delta(current.rate, previous.rate, points)]
-    ] : []);
-    const datedHours = row => row ? `${formatDuration(row.total)} · ${formatDate(row.date)}` : '—';
-    statsList('statsInsights', [
-      ['Completed shifts', current.completed],
-      ['Average daily working hours', current.average == null ? '—' : formatDuration(current.average)],
-      ['Longest shift', datedHours(current.longest)], ['Shortest shift', datedHours(current.shortest)],
-      ['Best week', current.bestWeek ? `${formatDuration(current.bestWeek.total)} · Week of ${formatDate(current.bestWeek.date)}` : '—'],
-      ['Worst week', current.worstWeek ? `${formatDuration(current.worstWeek.total)} · Week of ${formatDate(current.worstWeek.date)}` : '—'],
-      ['Highest overtime day', current.highestOvertime ? datedHours({ ...current.highestOvertime, total: current.highestOvertime.extra }) : '—'],
-      ['Incomplete shifts', current.counts.incomplete], ['No-punch days', current.counts['no-punch']],
-      ['Leave days', current.counts.leave], ['Holidays', current.counts.holiday]
-    ]);
-  }
-
-  function updateStatistics() {
-    if (document.getElementById('stats-view').hidden) return;
-    const now = new Date();
-    const today = localDateKey(now);
-    const range = statsRange.value;
-    statsCustomRange.hidden = range !== 'custom';
-    if (range === 'custom') {
-      statsFrom.max = statsTo.max = today;
-      if (!customStatsPeriod || customStatsPeriod.end > today) {
-        statsFrom.value = today.slice(0, 7) + '-01';
-        statsTo.value = today;
-        statsTo.setCustomValidity('');
-        customStatsPeriod = Statistics.customPeriod(statsFrom.value, statsTo.value, today);
-      }
-    }
-    const first = range === 'all' ? [
-      ...Storage.getHistory().filter(record => record.kind === 'daily').map(record => record.date), ...Object.keys(Storage.getDrafts())
-    ].filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today && Number.isFinite(Date.parse(date))).sort()[0] || today : today;
-    const period = range === 'custom' ? customStatsPeriod : Statistics.period(range, today, first);
-    const days = statisticsDays(period.start, period.through, now);
-    const current = Statistics.summarize(days);
-    const previous = period.previous ? Statistics.summarize(statisticsDays(period.previous.start, period.previous.end, now)) : null;
-    setText(document.getElementById('summaryHours'), formatDuration(current.total));
-    setText(document.getElementById('summaryAverage'), current.average == null ? '—' : formatDuration(current.average));
-    setText(document.getElementById('summaryOvertime'), formatDuration(current.overtime));
-    setText(document.getElementById('summaryTargets'), current.rate === null ? '—' : `${Math.round(current.rate * 100)}%`);
-    setText(document.getElementById('statsTargetCount'), current.eligible ? `${current.met} of ${current.eligible} shifts` : 'No eligible shifts');
-    showAttendanceBreakdown(current.counts);
-    showStatisticsDetails(period, current, previous);
-
-    const log = statsView.value === 'log';
-    document.getElementById('statsLog').hidden = !log;
-    document.getElementById('chartExportArea').hidden = log;
-    if (log) {
-      const fragment = document.createDocumentFragment();
-      for (const day of [...days].reverse()) {
-        const row = document.createElement('tr');
-        for (const value of [formatDate(day.date), Statistics.labels[day.state], Statistics.isWorkedDay(day.state) ? formatDuration(day.total) : '—']) {
-          row.insertCell().textContent = value;
-        }
-        fragment.append(row);
-      }
-      document.getElementById('statsLogRows').replaceChildren(fragment);
-    } else {
-      Charts.update(statisticsChart(period, days, now), statsView.value, formatDuration);
-    }
+  function showLeaveBalances(view, year) {
+    const rows = LeaveBalances.summarize(year, Storage.getHistory(), settings.leaveQuotas[year] ?? {},
+      date => Shift.calendarHoliday(date, settings.workdays),
+      { today: localDateKey(new Date()), expiryDays: settings.compOffExpiryDays });
+    LeaveBalances.render(view, year, rows);
   }
 
   function exportRecords(visibleHistory) {
@@ -1542,40 +1303,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return [...saved, ...Array.from(byDate.values(), entry => entryRecord(entry, entry.mode, entry.status))];
   }
 
-  function changeLog(audit) {
-    const details = document.createElement('details');
-    const summary = document.createElement('summary');
-    details.className = 'audit-log';
-    summary.textContent = 'Change log';
-    details.append(summary);
-    Audit.show(details, audit);
-    summary.textContent = 'Change log';
-    return details;
-  }
-
-  function weeklyArchive(record) {
-    const details = document.createElement('details');
-    details.className = 'audit-log';
-    const summary = document.createElement('summary');
-    summary.textContent = 'View saved report';
-    details.append(summary);
-    if (record.notes) {
-      const notes = document.createElement('p');
-      notes.textContent = record.notes;
-      details.append(notes);
-    }
-    const schedule = document.createElement('ul');
-    (record.schedule || []).forEach((row, index) => {
-      if (!row.from && !row.to) return;
-      const line = document.createElement('li');
-      const pause = row.break || row.breakDeduction;
-      line.textContent = `${row.day || Preferences.days[index] || 'Shift'} · ${row.from || '—'}–${row.to || '—'}${pause ? ` · Break ${pause}` : ''}`;
-      schedule.append(line);
-    });
-    if (schedule.childElementCount) details.append(schedule);
-    return details;
-  }
-
   function updateExport(visibleHistory) {
     const custom = exportRange.value === 'custom';
     exportCustomRange.hidden = !custom;
@@ -1594,90 +1321,16 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('#export-view .export-actions button').forEach(button => { button.disabled = !count; });
   }
 
-  function filteredHistory(now) {
-    const query = historySearch.value.trim().toLocaleLowerCase();
-    return historyRecords(Storage.getHistory(), now, historyRange.value, historyFilter.value).filter(record => {
-      if (!query) return true;
-      const [year, month, day] = record.date.split('-');
-      const numericDate = new Date(`${record.date}T12:00:00`).toLocaleDateString();
-      return [record.date, formatDate(record.date), numericDate, `${day}/${month}/${year}`, record.notes, record.title]
-        .some(value => String(value ?? '').toLocaleLowerCase().includes(query));
-    }).sort((a, b) => b.date.localeCompare(a.date));
+  function refreshAfterHistoryDelete(record) {
+    if (record.kind === 'daily') {
+      const draft = Storage.getDraft(record.date);
+      if (record.hasDraft || matchingDraft(record, draft)) Storage.deleteDraft(record.date);
+      if (matchingDraft(record, legacyDraftOn(record.date, Storage.getToday()))) Storage.saveToday(null);
+      if (selectedDay() === record.date) { restoreToday(); renderDay(); }
+    }
+    refreshDayLogs();
   }
 
-  function updateHistory() {
-    if (document.getElementById('history-view').hidden && document.getElementById('export-view').hidden) {
-      window.getVisibleHistory = () => filteredHistory(new Date());
-      return;
-    }
-    const now = new Date();
-    const today = localDateKey(now);
-    const visible = filteredHistory(now);
-    window.getVisibleHistory = () => visible;
-    if (document.getElementById('history-view').hidden) { updateExport(visible); return; }
-    const renderKey = JSON.stringify([visible, today, settings.clockFormat, historySearch.value, historyFilter.value]);
-    if (renderKey === lastHistoryRender) { updateExport(visible); return; }
-    lastHistoryRender = renderKey;
-    const body = document.getElementById('historyTableBody'); body.replaceChildren();
-    const empty = document.getElementById('emptyHistory');
-    empty.hidden = visible.length > 0;
-    empty.textContent = historySearch.value.trim() || historyFilter.value !== 'all' ? 'No records match these filters.' : 'No records in this date range yet.';
-    visible.forEach(record => {
-      const tr = document.createElement('tr');
-      tr.setAttribute('role', 'row');
-      const date = document.createElement('td'); date.textContent = formatDate(record.date); tr.append(date);
-      const label = document.createElement('td');
-      label.textContent = record.kind === 'weekly' ? `Weekly: ${record.title || 'Time report'}` : Shift.label(record.mode);
-      if (record.kind === 'daily' && record.notes) {
-        const notes = document.createElement('p');
-        notes.className = 'history-notes';
-        notes.textContent = record.notes;
-        label.append(notes);
-      }
-      if (record.kind === 'daily' && record.minimumLunch && record.lunchDeductionMinutes != null) {
-        const lunch = document.createElement('p');
-        lunch.className = 'history-notes';
-        lunch.textContent = `${record.lunchMinutes == null ? 'No lunch recorded' : `Lunch ${record.lunchMinutes} min`} · ${record.lunchDeductionMinutes} min deducted`;
-        label.append(lunch);
-      }
-      if (record.kind === 'weekly' && (record.notes || record.schedule?.length)) label.append(weeklyArchive(record));
-      if (record.audit) label.append(changeLog(record.audit));
-      tr.append(label);
-      const amount = document.createElement('td');
-      amount.textContent = Shift.isHoliday(record.mode, record.punches) || record.entryStatus === 'No punch' ? '—' : formatDuration(record.totalMinutes || 0);
-      tr.append(amount);
-      const status = document.createElement('td'); status.textContent = Shift.recordStatus(record, settings.workdays); tr.append(status);
-      const actions = document.createElement('td'); actions.className = 'action-cell';
-      const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'btn-text icon-button';
-      edit.append(Icons.make('edit'), 'Edit');
-      edit.addEventListener('click', () => {
-        if (record.derived) openDailyLog(record.date);
-        else loadDailyRecord(record);
-      });
-      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn-text icon-button danger';
-      remove.append(Icons.make('delete'), 'Delete');
-      remove.addEventListener('click', () => {
-        const question = record.hasDraft ? 'Delete this daily record and its draft?' : `Delete this ${record.kind} record?`;
-        if (!confirm(question)) return;
-        if (!Storage.deleteRecord(record.id)) return toast(Storage.lastError() || 'Could not delete the record.', 'error');
-        if (record.kind === 'daily') {
-          const draft = Storage.getDraft(record.date);
-          if (record.hasDraft || matchingDraft(record, draft)) Storage.deleteDraft(record.date);
-          if (matchingDraft(record, legacyDraftOn(record.date, Storage.getToday()))) Storage.saveToday(null);
-          if (selectedDay() === record.date) { restoreToday(); renderDay(); }
-        }
-        updateHistory();
-        refreshDayLogs();
-        toast('Record deleted.', 'delete');
-      });
-      if (record.kind === 'daily' && record.date <= today) actions.append(edit);
-      if (!record.derived) actions.append(remove);
-      tr.append(actions);
-      Array.from(tr.cells).forEach(cell => cell.setAttribute('role', 'cell'));
-      body.append(tr);
-    });
-    updateExport(visible);
-  }
   function loadDailyRecord(record) {
     if (record.date > localDateKey(new Date())) return toast('This shift start date is still in the future.');
     workDate.value = record.date;

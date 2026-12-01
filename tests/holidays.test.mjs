@@ -66,11 +66,63 @@ test('opening the local HTML uses the bundled holiday calendar', () => {
 
 test('holiday artwork resolves aliases and uses only the requested day period', () => {
   const { Holidays } = browser()
-  const scenes = { deepavali: { evening: 'diwali.webp' }, saturday: { morning: 'sat.webp' } }
+  const scenes = { deepavali: { evening: 'diwali.webp' }, saturday: { morning: 'sat.webp' }, birthday: { evening: 'birthday.webp' } }
   assert.equal(Holidays.sceneFor(scenes, 'Diwali', 'evening'), 'diwali.webp')
   assert.equal(Holidays.sceneFor(scenes, '3rd Saturday holiday', 'morning'), 'sat.webp')
   assert.equal(Holidays.sceneFor(scenes, 'Diwali', 'night'), undefined)
   assert.equal(Holidays.sceneFor(scenes, 'Christmas', 'morning'), undefined)
+  assert.equal(Holidays.sceneFor(scenes, 'Birthday', 'evening'), undefined)
+})
+
+test('Punch uses the matching birthday artwork and falls back to the holiday scene', () => {
+  const nodes = new Map()
+  const scene = name => `./assets/day_theme_assets/${name}.webp`
+  const catalog = {
+    birthday: { morning: scene('birthday/morning'), evening: scene('birthday/evening') },
+    christmas: { afternoon: scene('christmas/afternoon'), evening: scene('christmas/evening') },
+  }
+  const context = {
+    URL,
+    window: { matchMedia: () => ({}) },
+    document: {
+      baseURI: 'https://example.test/Punchly/',
+      getElementById(id) {
+        if (id === 'bundledHolidayScenes') return { textContent: JSON.stringify(catalog) }
+        if (!nodes.has(id)) {
+          const styles = new Map()
+          nodes.set(id, {
+            attributes: new Map(), styles, dataset: {},
+            style: { setProperty: (name, value) => styles.set(name, value), removeProperty: name => styles.delete(name) },
+            addEventListener() {}, replaceChildren() {},
+            toggleAttribute(name, value) { this.attributes.set(name, value) },
+          })
+        }
+        return nodes.get(id)
+      },
+    },
+  }
+  for (const name of ['shift', 'holidays', 'settings', 'guided-punch']) {
+    runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), context)
+  }
+  const { GuidedPunch, Preferences } = runInNewContext('({ GuidedPunch, Preferences })', context)
+  const settings = { birthday: '12-25' }
+  const punch = GuidedPunch.connect({
+    isBirthday: now => Preferences.isBirthday(settings, now),
+    getShift: () => ({ date: '2026-12-25', mode: 'holiday', holiday: 'Christmas', punches: {}, result: {} }),
+    formatDate: date => date,
+  })
+  const scenery = nodes.get('guidedScenery')
+  function check(now, path, birthday) {
+    punch.refresh(now)
+    assert.ok(scenery.styles.get('--special-scene').includes(scene(path).slice(1)))
+    assert.equal(scenery.attributes.get('data-birthday-art'), birthday)
+  }
+  check(new Date(2026, 11, 25, 9), 'birthday/morning', true)
+  check(new Date(2026, 11, 25, 13), 'christmas/afternoon', false)
+  check(new Date(2026, 11, 25, 18), 'birthday/evening', true)
+  check(new Date(2026, 11, 26, 18), 'christmas/evening', false)
+  settings.birthday = ''
+  check(new Date(2026, 11, 25, 18), 'christmas/evening', false)
 })
 
 test('the holiday feed overrides only its listed years', async () => {

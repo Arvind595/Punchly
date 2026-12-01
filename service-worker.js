@@ -1,6 +1,6 @@
 // BEGIN GENERATED ASSETS
-const RELEASE = 38;
-const CACHE_NAME = 'punchly-static-v38-8135eac9b0b6';
+const RELEASE = 39;
+const CACHE_NAME = 'punchly-static-v39-5e80a1719fcf';
 const APP_ASSETS = [
   "./LICENSE",
   "./analytics-frame.html",
@@ -28,24 +28,32 @@ const APP_ASSETS = [
   "./assets/logo.svg",
   "./assets/punch-countryside.jpg",
   "./assets/punch-holiday.jpg",
-  "./css/style.css?v=3e8234a10518",
-  "./js/app-tools.js?v=20d79c1128d7",
-  "./js/app.js?v=ca16ef0d5ffa",
-  "./js/attendance.js?v=f4c889468432",
-  "./js/audit.js?v=752164cdd977",
-  "./js/charts.js?v=2bfe4ffaf06f",
-  "./js/export.js?v=59160d9420ef",
-  "./js/guided-punch.js?v=4367b9c3f307",
-  "./js/holidays.js?v=d3130cd55919",
+  "./css/style.css?v=deaa34a48dcb",
+  "./js/app-tools.js?v=703a5cb2c316",
+  "./js/app.js?v=2e5f7ffb9002",
+  "./js/attendance.js?v=50d93c52636f",
+  "./js/audit.js?v=e05731d35e15",
+  "./js/backup-crypto.js?v=00305fc4a79f",
+  "./js/calendar-file.js?v=0df3c1bd0e50",
+  "./js/charts.js?v=8c8da8e5878f",
+  "./js/export.js?v=cc603d6f709d",
+  "./js/folder-backups.js?v=bf4f896186e1",
+  "./js/guided-punch.js?v=3cce303c63bd",
+  "./js/history-view.js?v=3c7327e2695a",
+  "./js/holidays.js?v=c2601db4692c",
   "./js/icons.js?v=74e70b32813f",
+  "./js/leave-balances.js?v=98f4a8426002",
   "./js/mini-timer.js?v=51aa43dc2528",
   "./js/mobile-timer.js?v=ef5138fb4094",
   "./js/reminders.js?v=4f0d9bdc02a0",
-  "./js/settings.js?v=8162426ddf7f",
+  "./js/settings-layout.js?v=7e52d795a7a4",
+  "./js/settings.js?v=a4d3ec8afaca",
   "./js/setup.js?v=8a09ae3dfd49",
-  "./js/shift.js?v=d5fc9448130c",
-  "./js/statistics.js?v=6127110c395c",
-  "./js/storage.js?v=7da9b680fb69",
+  "./js/shift.js?v=e02d9442da3a",
+  "./js/statistics.js?v=6164a658786f",
+  "./js/stats-view.js?v=303dc10067b9",
+  "./js/storage.js?v=6f184847cc8d",
+  "./js/today-form.js?v=6a77fa0d330e",
   "./js/web-traffic.js?v=1edd3bea8e4f",
   "./manifest.webmanifest?v=59ca960c7c16",
   "./vendor/punchly-sounds.js?v=6428b26e6b88",
@@ -53,6 +61,10 @@ const APP_ASSETS = [
 ]
   .map(path => new URL(path, self.registration.scope).href);
 const HOLIDAY_SCENES = [
+  "./assets/day_theme_assets/birthday/afternoon.webp?v=be6fe36c3c44",
+  "./assets/day_theme_assets/birthday/evening.webp?v=aa7815f63e29",
+  "./assets/day_theme_assets/birthday/morning.webp?v=a829690456c5",
+  "./assets/day_theme_assets/birthday/night.webp?v=1c044e60eaf1",
   "./assets/day_theme_assets/christmas/afternoon.webp?v=9c4907b2b3ab",
   "./assets/day_theme_assets/christmas/evening.webp?v=ddf0005da562",
   "./assets/day_theme_assets/christmas/morning.webp?v=e49e6bda5b3a",
@@ -168,6 +180,10 @@ async function loadAppPage(request) {
     clearTimeout(timeout);
   }
 }
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'punchly-release') event.ports[0]?.postMessage(RELEASE);
+});
 
 self.addEventListener('notificationclick', event => {
   const miniTimer = event.notification.tag === 'punchly-mini-timer' && event.notification.data?.openMiniTimer === true;

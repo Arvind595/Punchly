@@ -2,8 +2,12 @@ const Audit = (() => {
   const labels = {
     morningIn: 'Morning in', lunchOut: 'Lunch out', lunchReturn: 'Lunch return', eveningOut: 'Evening out',
     mode: 'Day type', target: 'Work target (minutes)', notes: 'Notes', title: 'Report title',
-    schedule: 'Weekly schedule', rounding: 'Rounding'
+    schedule: 'Weekly schedule', rounding: 'Rounding', leaveType: 'Leave type', leaveDays: 'Leave duration'
   };
+
+  function leaveFields({ mode, leaveType, leaveDays }) {
+    return mode === 'leave' ? { leaveType: leaveType || 'uncategorized', leaveDays: leaveDays ?? 1 } : { leaveType: '', leaveDays: '' };
+  }
 
   function track(audit, before, after, now = new Date(), editingNotes = false) {
     const changes = Object.keys(after).flatMap(field => {
@@ -48,7 +52,13 @@ const Audit = (() => {
   function describe(change) {
     const label = labels[change.field] || change.field;
     if (change.field === 'schedule' || change.field === 'notes') return `${label} updated`;
-    const value = item => (change.field === 'mode' && item ? Shift.label(item) : item) || '—';
+    const value = item => {
+      if (!item) return '—';
+      if (change.field === 'mode') return Shift.label(item);
+      if (change.field === 'leaveType') return LeaveBalances.categoryLabel(item);
+      if (change.field === 'leaveDays') return LeaveBalances.durationLabel(Number(item));
+      return item;
+    };
     return `${label} ${value(change.from)} → ${value(change.to)}`;
   }
 
@@ -78,5 +88,5 @@ const Audit = (() => {
           typeof change.from === 'string' && typeof change.to === 'string')));
   }
 
-  return { track, format, punchedAt, describe, show, valid, labels };
+  return { track, leaveFields, format, punchedAt, describe, show, valid, labels };
 })();

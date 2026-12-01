@@ -22,6 +22,7 @@ test('the traffic Worker caches and exposes only fixed-window totals', async t =
     assert.match(query, /requestPath_like: "\/Punchly\/%"/)
     const row = (dimension, value, visits) => ({ dimensions: { [dimension]: value }, sum: { visits }, count: visits })
     const account = query.includes('summary:') ? { summary: [{ count: 72, ip: 'test value', sum: { visits: 35 } }] } : {
+      daily: [], hourly: [], systems: [], browsers: [],
       devices: [row('deviceType', 'desktop', 20), row('deviceType', 'mobile', 12), row('deviceType', 'tablet', 2)],
       countries: [row('countryName', 'IN', 10), row('countryName', 'GB', 1)],
       referrers: [row('refererHost', 'private.example', 8), row('refererHost', 'github.com', 7)],
@@ -59,6 +60,28 @@ test('the traffic Worker caches and exposes only fixed-window totals', async t =
   assert.match(await unavailable.text(), /temporarily unavailable/)
   assert.equal(unavailable.headers.get('cache-control'), 'no-store')
   assert.equal(upstream.mock.callCount(), 2)
+})
+
+test('a totals-only response uses the short cache lifetime for stats and the badge', async t => {
+  const memory = new Map()
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { query } = JSON.parse(options.body)
+    if (!query.includes('summary:')) return Response.json({ errors: [{ message: 'details failed' }] })
+    return Response.json({ data: { viewer: { accounts: [{ summary: [{ count: 12, sum: { visits: 8 } }] }] } } })
+  })
+  t.mock.method(console, 'warn', () => {})
+  globalThis.caches = { default: {
+    match: async request => memory.get(request.url)?.clone(),
+    put: async (request, response) => { memory.set(request.url, response.clone()) },
+  } }
+  t.after(() => { delete globalThis.caches })
+  const env = { CF_ACCOUNT_ID: 'a'.repeat(32), CF_WEB_ANALYTICS_SITE_TAG: 'b'.repeat(32), CF_ANALYTICS_API_TOKEN: 'secret-for-test' }
+  const context = { waitUntil() {} }
+  const stats = await worker.fetch(new Request('https://traffic.example/stats'), env, context)
+  assert.equal(stats.headers.get('cache-control'), 'public, max-age=120')
+  assert.equal((await stats.json()).visits, 8)
+  const badge = await worker.fetch(new Request('https://traffic.example/badge.svg'), env, context)
+  assert.match(badge.headers.get('cache-control'), /max-age=120/)
 })
 
 test('hosted traffic UI isolates the page-view beacon and renders aggregate counts without credentials', async () => {

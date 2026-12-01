@@ -202,7 +202,7 @@ const Shift = (() => {
   function recordStatus(record, workdays) {
     if (record.entryStatus) return record.entryStatus;
     if (record.kind === 'weekly') return 'Saved report';
-    if (isDayOff(record.mode)) return label(record.mode);
+    if (isDayOff(record.mode)) return record.mode === 'leave' && record.leaveDays === 0.5 ? 'Half-day leave' : label(record.mode);
     if (isSaturday(record.mode) && !hasPunches(record.punches) && !record.in && !record.out) return label(record.mode) + ' holiday';
     const status = record.targetMet ? 'Target met' : record.out ? 'Below target' : 'In progress';
     return record.out && record.date && calendarHoliday(record.date, workdays) && (record.in || hasPunches(record.punches))

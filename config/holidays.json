@@ -35,13 +35,14 @@
         { "date": "10-03-2027", "name": "Ramzan" },
         { "date": "07-04-2027", "name": "Ugadi" },
         { "date": "14-04-2027", "name": "Ambedkar Jayanti" },
+		{ "date": "15-08-2027", "name": "Independence Day" },
         { "date": "09-10-2027", "name": "Dussehra" },
         { "date": "29-10-2027", "name": "Diwali" },
         { "date": "01-11-2027", "name": "Kannada Rajyotsava" },
         { "date": "25-12-2027", "name": "Christmas" }
       ],
       "optionalLeaves": [
-        { "date": "15-03-2027", "name": "Good Friday" },
+        { "date": "26-03-2027", "name": "Good Friday" },
         { "date": "26-05-2027", "name": "Bakrid" },
         { "date": "10-08-2027", "name": "Krishna Jayanti" }
       ]

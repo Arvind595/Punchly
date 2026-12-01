@@ -1,6 +1,6 @@
 (() => {
   const punchFields = Shift.fields;
-  const header = ['Date', 'Type', 'Title', 'Total minutes', 'Status', 'Morning in', 'Lunch out', 'Lunch return', 'Evening out', 'Notes', 'Schedule', 'Day type', 'Work target (minutes)', 'Lunch (minutes)', 'Lunch deducted (minutes)', 'Extra worked (minutes)'];
+  const header = ['Date', 'Type', 'Title', 'Total minutes', 'Status', 'Morning in', 'Lunch out', 'Lunch return', 'Evening out', 'Notes', 'Schedule', 'Day type', 'Work target (minutes)', 'Lunch (minutes)', 'Lunch deducted (minutes)', 'Extra worked (minutes)', 'Leave type', 'Leave duration'];
   const auditHeader = [...punchFields.map(field => Audit.labels[field] + ' recorded (UTC)'), 'First logged (UTC)', 'Last changed (UTC)'];
   const includeChangeLogs = () => document.getElementById('exportChangeLogs').checked;
   const employeeFields = [
@@ -21,6 +21,21 @@
     const link = document.createElement('a'); link.href = url; link.download = filename; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
+  window.exportCalendarFile = (year, today, workdays, includeWeekends = false) => {
+    try {
+      const { holidays } = Shift.holidaysForYear(year);
+      const named = [...holidays].map(([date, name]) => ({ date, name, kind: 'holiday' }));
+      const weekends = includeWeekends ? CalendarFile.weekends(year, !workdays.includes(0), holidays.keys()) : [];
+      const leave = Storage.getHistory().filter(record => record.kind === 'daily' && record.mode === 'leave' &&
+        record.date > today && record.date.startsWith(`${year}-`) && !Shift.calendarHoliday(record.date, workdays))
+        .map(({ date, leaveDays }) => ({
+          date, name: leaveDays === 0.5 ? 'Reserved half-day leave' : 'Reserved leave', kind: 'leave', halfDay: leaveDays === 0.5
+        }));
+      download(CalendarFile.build([...named, ...weekends, ...leave]), filename(`calendar-${year}`, 'ics'), 'text/calendar;charset=utf-8');
+    } catch {
+      window.showPunchlyToast?.('The calendar could not be exported.', 'error');
+    }
+  };
   window.exportHolidayCalendar = year => {
     const { approval, holidays, optionalLeaves } = Shift.holidaysForYear(year);
     const rows = [
@@ -149,6 +164,8 @@
       record.kind === 'daily' ? Shift.label(record.mode) : '',
       record.kind === 'daily' ? record.targetMinutes : '',
       record.lunchMinutes ?? '', record.lunchDeductionMinutes ?? record.lunchMinutes ?? '', record.extraMinutes ?? '',
+      record.kind === 'daily' && record.mode === 'leave' ? LeaveBalances.categoryLabel(record.leaveType) : '',
+      record.kind === 'daily' && record.mode === 'leave' ? LeaveBalances.durationLabel(record.leaveDays) : '',
       ...(includeLogs ? [...punchFields.map(field => Audit.punchedAt(record.audit, field, record.punches?.[field])),
         record.audit?.createdAt || '', record.audit?.updatedAt || ''] : [])
     ]);
@@ -416,23 +433,79 @@
     catch (error) { exportOutcome(respond, 'The PDF could not be created.'); return; }
     exportOutcome(respond);
   };
-  window.downloadBackup = async () => {
+  function backupPassword(encrypting, folder = false) {
+    const dialog = document.getElementById('backupPasswordDialog');
+    const form = document.getElementById('backupPasswordForm');
+    const input = document.getElementById('backupPassword');
+    const repeat = document.getElementById('backupPasswordRepeat');
+    form.reset();
+    repeat.setCustomValidity('');
+    document.getElementById('backupPasswordHeading').textContent = folder ? 'Protect your folder backups' :
+      encrypting ? 'Protect your backup' : 'Unlock backup';
+    document.getElementById('backupPasswordHelp').textContent = encrypting
+      ? 'Use a strong password of at least eight characters. Keep it somewhere safe; you need it to restore this file.'
+      : 'Enter the password used to export this backup.';
+    document.getElementById('backupPasswordRepeatField').hidden = !encrypting;
+    document.getElementById('backupPasswordContinue').textContent = folder ? 'Set password' :
+      encrypting ? 'Export backup' : 'Unlock backup';
+    input.minLength = encrypting ? 8 : 1;
+    input.autocomplete = encrypting ? 'new-password' : 'current-password';
+    repeat.required = encrypting;
+    return new Promise(resolve => {
+      let password;
+      const controller = new AbortController();
+      const { signal } = controller;
+      form.addEventListener('input', () => repeat.setCustomValidity(''), { signal });
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (encrypting && input.value !== repeat.value) {
+          repeat.setCustomValidity('Enter the same password again.');
+          repeat.reportValidity();
+          return;
+        }
+        password = input.value;
+        dialog.close();
+      }, { signal });
+      dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close(), { signal });
+      dialog.addEventListener('close', () => {
+        form.reset();
+        controller.abort();
+        resolve(password);
+      }, { once: true });
+      dialog.showModal();
+    });
+  }
+  window.requestFolderBackupPassword = () => backupPassword(true, true);
+  function backupContent(profile = {}) {
+    const backup = Storage.exportBackup();
+    const data = { ...backup, settings: { ...backup.settings, ...profile }, ...metadata(profile) };
+    Storage.validateBackup(data);
+    return JSON.stringify(data, null, 2);
+  }
+  window.downloadBackup = async (encrypted = false) => {
     const profile = await chooseProfile();
     if (!profile) return false;
     const respond = UiSounds.feedback();
     let recorded = true;
     try {
-      const backup = Storage.exportBackup();
-      const settings = { ...backup.settings, ...profile };
-      const content = JSON.stringify({ ...backup, settings, ...metadata(profile) }, null, 2);
-      Storage.validateBackup(JSON.parse(content));
-      download(content, filename('backup', 'json'), 'application/json');
+      let content = backupContent(profile);
+      if (encrypted) {
+        const password = await backupPassword(true);
+        if (!password) return false;
+        content = await BackupCrypto.encrypt(content, password);
+      }
+      download(content, filename(encrypted ? 'encrypted-backup' : 'backup', 'json'), 'application/json');
       recorded = Storage.markBackup();
       window.dispatchEvent(new Event('punchly:backup-exported'));
     } catch (error) { exportOutcome(respond, error.message || 'The backup could not be downloaded.'); throw error; }
     exportOutcome(respond);
     if (!recorded) window.showPunchlyToast?.('Backup download started, but its timestamp could not be saved.');
     return true;
+  };
+  window.createFolderBackup = () => {
+    const content = backupContent(Storage.profileDetails(Storage.getSettings()));
+    if (new Blob([content]).size > 10 * 1024 * 1024) throw new Error('This backup exceeds the 10 MB restore limit.');
+    return { content, name: filename('automatic-backup', 'json') };
   };
   window.downloadRecoveryData = () => {
     try {
@@ -478,7 +551,7 @@
     });
   }
   function readBackupFile(file) {
-    if (file.size > 10 * 1024 * 1024) throw new Error('Choose a Punchly JSON file of up to 10 MB.');
+    if (file.size > BackupCrypto.maxFileBytes) throw new Error('This file is too large to be a supported Punchly backup.');
     if (typeof file.text === 'function') return file.text();
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -491,7 +564,14 @@
     const file = input.files?.[0]; if (!file) return false;
     const respond = UiSounds.feedback();
     try {
-      const backup = JSON.parse(await readBackupFile(file));
+      let backup = JSON.parse(await readBackupFile(file));
+      if (backup?.format === BackupCrypto.format) {
+        if (!BackupCrypto.available()) throw new Error('Open Punchly on HTTPS or localhost to unlock encrypted backups.');
+        const password = await backupPassword(false);
+        if (!password) return false;
+        backup = JSON.parse(await BackupCrypto.decrypt(backup, password));
+        Storage.validateBackup(backup);
+      } else if (file.size > BackupCrypto.maxBytes) throw new Error('Choose a Punchly JSON file of up to 10 MB.');
       if (backup?.format === 'punchly-settings') {
         if (!confirm('Apply these Punchly preferences? Your punches and time reports will be kept.')) return false;
         Storage.importSettings(backup);

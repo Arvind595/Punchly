@@ -2,6 +2,19 @@
 
 See the [developer changelog](docs/developer-changelog/README.md) for implementation history, commit diffs, and code references from v0 onward.
 
+## v39
+
+- Ask before reloading into an update, check a small version file every 15 minutes while open, and show only the new version’s highlights.
+- Animate desktop Settings panels and add six themes inspired by Sanzō Wada’s color studies. Add birthday greetings and time-of-day birthday artwork support for the Punch screen.
+- Request persistent storage from Data & backups. Add password-encrypted backups and weekly backups to a folder in supported desktop browsers.
+- Keep the Work this holiday choice when reopening a past shift without any punches.
+- Add full-day and half-day leave, quota overage labels, and comp-off credits that use work targets and carry forward with optional expiry.
+- Export named holidays and reserved leave by default, with recurring weekend holidays as an optional addition.
+- Encrypt scheduled folder backups on request and retain the eight newest managed files. Recognize leap-day birthdays on February 28 in non-leap years.
+- Reuse scenery in empty History and Statistics views, and show the upcoming features list in Help.
+- Check drafts and attendance records before saving. Include leave type and duration in CSV and Excel and track edits to both in the change log. Give half-day leave its own attendance category.
+- Warn when the approved calendar for the upcoming year is missing or a movable festival date needs review. Retry incomplete public analytics sooner.
+
 ## v38
 
 - Show the previous and new release highlights after updating, with options to read the full notes on GitHub or continue to Punchly.

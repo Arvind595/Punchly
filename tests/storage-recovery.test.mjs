@@ -24,13 +24,53 @@ function browser(initial = {}) {
     dispatchEvent: event => events.push(event),
     addEventListener: (type, listener) => { if (type === 'storage') storageEvent = listener },
   }, CustomEvent, console: { warn() {}, error() {} } }
-  for (const name of ['shift', 'audit', 'storage']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), ctx)
+  for (const name of ['shift', 'audit', 'leave-balances', 'storage']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), ctx)
   runInNewContext('this.Storage = Storage; this.Audit = Audit', ctx)
   return { Storage: ctx.Storage, Audit: ctx.Audit, data, events,
     setFailure: callback => { fail = callback }, discardWrite: callback => { discard = callback },
     externalChange(key, value) { data.set(key, value); storageEvent({ key }) },
   }
 }
+
+test('an invalid draft or saved record cannot damage other attendance data', () => {
+  const { Storage, data } = browser()
+  const date = '2026-11-24'
+  const leave = { kind: 'daily', date, mode: 'leave', leaveType: 'sick', leaveDays: 0.5 }
+  assert.equal(Storage.saveRecord(leave), true)
+  assert.equal(Storage.saveDraft(date, { notes: 'Keep this' }), true)
+  const original = [...data]
+  assert.equal(Storage.saveDraft(date, { mode: 'leave', leaveDays: 0.25 }), false)
+  assert.match(Storage.lastError(), /invalid fields/)
+  assert.equal(Storage.saveDraft(date, { mode: 'full', leaveDays: 0.5 }), false)
+  assert.equal(Storage.saveDraft('2026-02-30', { mode: 'full' }), false)
+  assert.equal(Storage.saveRecord({ ...leave, leaveType: 'bad' }), false)
+  assert.equal(Storage.saveRecord({ ...leave, mode: 'half' }), false)
+  assert.equal(Storage.saveRecord({ ...leave, leaveDays: 2 }), false)
+  assert.equal(Storage.saveRecord({ ...leave, totalMinutes: NaN }), false)
+  assert.deepEqual([...data], original)
+  assert.equal(Storage.getDaily(date).leaveDays, 0.5)
+  assert.equal(Storage.getDraft(date).notes, 'Keep this')
+  assert.equal(Storage.diagnostics().issues.length, 0)
+  assert.equal(Storage.saveDraft(date, { mode: 'leave', leaveDays: 1 }), true)
+  assert.equal(Storage.lastError(), '')
+})
+
+test('leave type and duration changes survive a backup round trip with descriptive audit entries', () => {
+  const first = browser()
+  const { Storage, Audit } = first
+  const date = '2026-11-24'
+  const before = { kind: 'daily', date, mode: 'leave', leaveType: 'casual' }
+  const after = { ...before, leaveType: 'sick', leaveDays: 0.5 }
+  const audit = Audit.track(undefined, Audit.leaveFields(before), Audit.leaveFields(after), new Date('2026-11-24T11:00:00Z'))
+  assert.equal(Storage.saveRecord({ ...after, audit }), true)
+  const second = browser()
+  second.Storage.importBackup(JSON.parse(JSON.stringify(Storage.exportBackup())), false)
+  const record = second.Storage.getDaily(date)
+  assert.equal(record.leaveDays, 0.5)
+  assert.deepEqual(Array.from(record.audit.events[0].changes, second.Audit.describe), [
+    'Leave type Casual leave → Sick leave', 'Leave duration Full day → Half day',
+  ])
+})
 
 test('undoing checkout restores the previous draft and record without touching other dates', () => {
   const { Storage } = browser()

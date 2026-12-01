@@ -18,10 +18,19 @@ const Preferences = (() => {
     { id: 'amoled', name: 'AMOLED Black', dark: true, colors: ['#000000', '#cabaff', '#352090', '#581f78'] },
     { id: 'forest', name: 'Forest', dark: true, colors: ['#101e15', '#a9dda5', '#235437', '#39714b'] }
   ];
-  const themeGroups = [
-    ['Device appearance', [deviceTheme]], ['Light themes', lightThemes], ['Dark themes', darkThemes]
+  const wadaThemes = [
+    { id: 'wada-tea', name: 'Tea & ochre', colors: ['#f5eddb', '#495923', '#3d4d24', '#78511d'] },
+    { id: 'wada-ink', name: 'Ink & vermilion', colors: ['#f5ebe4', '#9a3828', '#8a3022', '#243e54'] },
+    { id: 'wada-plum', name: 'Plum & celadon', colors: ['#edf2e6', '#6b3869', '#5a3159', '#355f4d'] },
+    { id: 'wada-indigo', name: 'Indigo & persimmon', dark: true, colors: ['#171e2e', '#ffbe87', '#7d422b', '#405283'] },
+    { id: 'wada-pine', name: 'Pine & rose', dark: true, colors: ['#192922', '#f1aab3', '#793a57', '#325d47'] },
+    { id: 'wada-violet', name: 'Violet & citron', dark: true, colors: ['#251f34', '#e1dfa2', '#585428', '#60497d'] }
   ];
-  const themes = [deviceTheme, ...lightThemes, ...darkThemes];
+  const themeGroups = [
+    ['Device appearance', [deviceTheme]], ['Light themes', lightThemes], ['Dark themes', darkThemes],
+    ['Sanzo Wada collection', wadaThemes]
+  ];
+  const themes = [deviceTheme, ...lightThemes, ...darkThemes, ...wadaThemes];
   const fonts = [
     ['system', 'System', 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif'],
     ['manrope', 'Manrope', 'Manrope, "Segoe UI", Arial, sans-serif'],
@@ -55,6 +64,22 @@ const Preferences = (() => {
     root.style.setProperty('--primary-color', primary);
     root.style.setProperty('--secondary-color', secondary);
     document.querySelector('meta[name="theme-color"]').content = background;
+    applyBirthday(settings);
+  }
+
+  function isBirthday(settings, now) {
+    const key = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return settings.birthday === key ||
+      (settings.birthday === '02-29' && key === '02-28' && new Date(now.getFullYear(), 1, 29).getMonth() === 2);
+  }
+
+  function applyBirthday(settings, now = new Date()) {
+    const enabled = isBirthday(settings, now);
+    document.documentElement.toggleAttribute('data-birthday', enabled);
+    const greeting = byId('birthdayGreeting');
+    const name = settings.profileNameSource === 'user' ? settings.displayName : '';
+    greeting.textContent = enabled ? (name ? `Happy birthday, ${name}!` : 'Happy birthday!') : '';
+    greeting.hidden = !enabled;
   }
 
   function drawAvatar(node, avatar, initials, photo) {
@@ -112,6 +137,25 @@ const Preferences = (() => {
     const timerOnTop = byId('miniTimerOnTop');
     const timerOpacity = byId('miniTimerOpacity');
     const timerOpacityValue = byId('miniTimerOpacityValue');
+    const quotaYear = byId('leaveQuotaYear');
+    const compOffExpiry = byId('compOffExpiryDays');
+    quotaYear.value = new Date().getFullYear();
+    const quotaInputs = LeaveBalances.quotaTypes.map(type => [type, byId(`leaveQuota${type[0].toUpperCase()}${type.slice(1)}`)]);
+    function refreshQuotas() {
+      const quotas = settings.leaveQuotas[quotaYear.value];
+      for (const [type, input] of quotaInputs) input.value = quotas?.[type] ?? '';
+    }
+    quotaYear.addEventListener('change', refreshQuotas);
+    byId('leaveQuotasForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const year = quotaYear.value;
+      if (!/^[1-9]\d{3}$/.test(year)) return;
+      const entries = quotaInputs.filter(([, input]) => input.value !== '').map(([type, input]) => [type, input.valueAsNumber]);
+      const leaveQuotas = { ...settings.leaveQuotas };
+      if (entries.length) leaveQuotas[year] = Object.fromEntries(entries);
+      else delete leaveQuotas[year];
+      save({ leaveQuotas, compOffExpiryDays: compOffExpiry.valueAsNumber || 0 }, 'leave', 'Leave quotas saved.');
+    });
     for (const [id, name, stack] of fonts) {
       const option = document.createElement('option');
       option.value = id;
@@ -184,6 +228,11 @@ const Preferences = (() => {
         }).catch(() => {});
       }
       for (const [name, value] of Object.entries(Storage.profileDetails(settings))) profileForm.elements[name].value = value;
+      const [month = '', day = ''] = settings.birthday.split('-');
+      byId('birthdayMonth').value = month ? Number(month) : '';
+      byId('birthdayDay').value = day ? Number(day) : '';
+      refreshQuotas();
+      compOffExpiry.value = settings.compOffExpiryDays;
       byId('fontSelect').value = settings.font;
       byId('compactMode').checked = settings.compactMode;
       byId('mobileHaptics').checked = settings.mobileHaptics;
@@ -271,14 +320,26 @@ const Preferences = (() => {
     function saveProfile(photo, message) {
       if (!profileForm.reportValidity()) return;
       const profile = Storage.profileDetails(Object.fromEntries(new FormData(profileForm)));
+      const month = byId('birthdayMonth').value;
+      const day = byId('birthdayDay');
+      const birthday = month || day.value ? `${month.padStart(2, '0')}-${day.value.padStart(2, '0')}` : '';
+      if (birthday && !Storage.validBirthday(birthday)) {
+        day.setCustomValidity('Enter a valid birthday month and day, or leave both blank.');
+        day.reportValidity();
+        return;
+      }
       save({
-        ...profile,
+        ...profile, birthday,
         profileNameSource: profile.displayName !== settings.displayName ? (profile.displayName ? 'user' : '') : settings.profileNameSource,
         avatar: avatarInputs.find(input => input.checked).value,
         profilePhoto: photo
       }, 'profile', message, photo === '' && settings.profilePhoto ? 'delete' : 'success');
       applyProfile(settings.displayName, settings.avatar, settings.profilePhoto);
+      applyBirthday(settings);
       byId('profilePhotoRemove').hidden = !settings.profilePhoto;
+    }
+    for (const id of ['birthdayMonth', 'birthdayDay']) {
+      byId(id).addEventListener('input', () => byId('birthdayDay').setCustomValidity(''));
     }
     profileForm.addEventListener('submit', event => {
       event.preventDefault();
@@ -311,5 +372,5 @@ const Preferences = (() => {
     return { refresh };
   }
 
-  return { days, themeGroups, connect };
+  return { days, themeGroups, connect, applyBirthday, isBirthday };
 })();

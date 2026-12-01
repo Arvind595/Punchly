@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { runInNewContext } from 'node:vm'
+import { holidayWarnings } from './holiday-check.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const check = process.argv.includes('--check')
@@ -63,7 +65,9 @@ for (const [i, file] of sceneFiles.entries()) {
 }
 let html = (await readFile(join(root, 'index.html'), 'utf8')).replace(/\r\n/g, '\n')
 const holidayCalendar = JSON.parse(await readFile(join(root, 'config/holidays.json'), 'utf8'))
-const highlights = {}
+const validateHolidays = runInNewContext(`${await readFile(join(root, 'js/holidays.js'), 'utf8')}\nHolidays.validate`)
+for (const warning of holidayWarnings(validateHolidays(holidayCalendar))) console.warn(`Holiday calendar: ${warning}`)
+const highlights = { roadmap: config.roadmap ?? [] }
 let release
 for (const line of (await readFile(join(root, 'CHANGELOG.md'), 'utf8')).split(/\r?\n/)) {
   if (/^#{1,3} /.test(line)) release = /^#{2,3} v(\d+)$/.exec(line.trim())?.[1]
@@ -99,9 +103,12 @@ const block = `// BEGIN GENERATED ASSETS\nconst RELEASE = ${config.version};\nco
 const worker = oldWorker.replace(/\/\/ BEGIN GENERATED ASSETS[\s\S]*?\/\/ END GENERATED ASSETS/, block)
 entries['index.html'] = { sha256: hash(Buffer.from(html)), bytes: Buffer.byteLength(html) }
 entries['service-worker.js'] = { sha256: hash(Buffer.from(worker)), bytes: Buffer.byteLength(worker) }
+const versionFile = JSON.stringify({ version: config.version }) + '\n'
+entries['version.json'] = { sha256: hash(Buffer.from(versionFile)), bytes: Buffer.byteLength(versionFile) }
 const manifest = JSON.stringify({ version: config.version, cache: `punchly-static-v${config.version}-${cacheDigest}`,
   assets: entries, mutableAssets: ['config/holidays.json', 'config/traffic.json'] }, null, 2) + '\n'
-const outputs = [['index.html', html], ['analytics-frame.html', frame], ['service-worker.js', worker], ['deployment-manifest.json', manifest]]
+const outputs = [['index.html', html], ['analytics-frame.html', frame], ['service-worker.js', worker],
+  ['version.json', versionFile], ['deployment-manifest.json', manifest]]
 let different = false
 for (const [file, output] of outputs) {
   const existing = await readFile(join(root, file), 'utf8').catch(() => '')

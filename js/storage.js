@@ -23,6 +23,9 @@ const Storage = (() => {
     avatar: avatarOptions[0][0],
     profilePhoto: '',
     profileNameSource: '',
+    birthday: '',
+    leaveQuotas: {},
+    compOffExpiryDays: 0,
     compactMode: true,
     mobileHaptics: true,
     punchAudio: true,
@@ -84,19 +87,35 @@ const Storage = (() => {
     const day = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
     return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
   }
+  const dateKey = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+  const object = value => value && typeof value === 'object' && !Array.isArray(value);
+  const time = value => value == null || value === '' || Shift.parseTime(value) !== null;
+  const punches = value => object(value) && Shift.fields.every(field => time(value[field]));
+  const validMode = mode => mode == null || ['full', 'half', 'leave', 'holiday', 'sat1', 'sat3'].includes(mode);
+  const validLeave = value => (value.leaveDays == null || (value.mode === 'leave' && [0.5, 1].includes(value.leaveDays))) &&
+    (value.leaveType == null || ['', 'casual', 'sick', 'earned', 'comp'].includes(value.leaveType));
+  const validDay = value => object(value) && validMode(value.mode) && validLeave(value) &&
+    (value.workHoliday == null || typeof value.workHoliday === 'boolean') &&
+    (value.notes == null || typeof value.notes === 'string') && Audit.valid(value.audit);
+  const validDraft = value => validDay(value) && punches(value) && time(value.targetShift);
+  const validMinutes = value => ['totalMinutes', 'targetMinutes', 'extraMinutes', 'lunchMinutes',
+    'lunchLimitMinutes', 'lunchDeductionMinutes', 'baseTargetMinutes'].every(key =>
+    value[key] == null || (Number.isFinite(value[key]) && value[key] >= 0));
+  const validHistoryRecord = record => validDay(record) && typeof record.date === 'string' &&
+    Number.isFinite(Date.parse(record.date)) && (!/^\d{4}-\d{2}-\d{2}$/.test(record.date) || dateKey(record.date)) &&
+    (record.punches == null || punches(record.punches)) && validMinutes(record);
+
+  function rejectSave(message) {
+    lastWriteFailure = message;
+    return false;
+  }
+
   function normalizeHistory(persist = true, fresh = false) {
     if (persist && !fresh && historyCache) return historyCache.records;
     historyCache = null;
     const current = read(keys.HISTORY, []);
-    if (!Array.isArray(current) || current.some(record => !record || typeof record !== 'object' || Array.isArray(record) ||
-      (typeof record.date !== 'string' || !Number.isFinite(Date.parse(record.date)) ||
-        (/^\d{4}-\d{2}-\d{2}$/.test(record.date) && new Date(record.date).toISOString().slice(0, 10) !== record.date)) ||
-      (record.punches != null && (typeof record.punches !== 'object' || Array.isArray(record.punches))) ||
-      (record.punches && Shift.fields.some(field => record.punches[field] != null && record.punches[field] !== '' && Shift.parseTime(record.punches[field]) === null)) ||
-      (record.mode != null && !['full', 'half', 'leave', 'holiday', 'sat1', 'sat3'].includes(record.mode)) ||
-      ['totalMinutes', 'targetMinutes', 'extraMinutes', 'lunchMinutes', 'lunchLimitMinutes', 'lunchDeductionMinutes', 'baseTargetMinutes'].some(key =>
-        record[key] != null && (!Number.isFinite(record[key]) || record[key] < 0)) ||
-      (record.notes != null && typeof record.notes !== 'string') || (record.audit != null && !Audit.valid(record.audit)))) {
+    if (!Array.isArray(current) || !current.every(validHistoryRecord)) {
       issues.set(keys.HISTORY, 'Saved history contains malformed records.');
       return [];
     }
@@ -165,6 +184,10 @@ const Storage = (() => {
   }
   function normalizeSettings(value) {
     const settings = Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, value?.[key] ?? fallback]));
+    if (!validBirthday(settings.birthday)) settings.birthday = defaults.birthday;
+    if (!validCompOffExpiry(settings.compOffExpiryDays)) settings.compOffExpiryDays = defaults.compOffExpiryDays;
+    if (settings.leaveQuotas && Object.keys(settings.leaveQuotas).length) settings.leaveQuotas = LeaveBalances.normalizeQuotas(settings.leaveQuotas);
+    else settings.leaveQuotas = defaults.leaveQuotas;
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(settings.targetShift) || settings.targetShift === '00:00') settings.targetShift = defaults.targetShift;
     if (!Number.isInteger(settings.lunchLimit) || settings.lunchLimit < 0 || settings.lunchLimit > 720) settings.lunchLimit = defaults.lunchLimit;
     settings.minimumLunch = settings.minimumLunch === true;
@@ -204,9 +227,21 @@ const Storage = (() => {
       field, typeof data[field] === 'string' ? data[field].replace(/\s+/g, ' ').trim().slice(0, max) : ''
     ]));
   }
+
+  function validBirthday(value) {
+    if (typeof value !== 'string' || !/^\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`2000-${value}T00:00:00Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(5, 10) === value;
+  }
   function saveRecord(record) {
+    if (!validHistoryRecord(record) || !time(record.in) || !(record.out === '--:--' || time(record.out)) ||
+        (record.kind != null && !['daily', 'weekly'].includes(record.kind)) || (record.id != null && typeof record.id !== 'string')) {
+      return rejectSave('This record has invalid fields and could not be saved.');
+    }
     const history = normalizeHistory(true, true).slice();
-    const next = { ...record, id: record.id || `${record.kind || 'daily'}-${record.date}-${Date.now()}` };
+    const kind = record.kind ?? 'daily';
+    const date = isoDate(record.date);
+    const next = { ...record, kind, date, id: record.id || `${kind}-${date}-${Date.now()}` };
     const index = history.findIndex(item => next.kind === 'daily'
       ? item.kind === 'daily' && item.date === next.date
       : item.kind === next.kind && item.id === next.id);
@@ -218,14 +253,20 @@ const Storage = (() => {
 
   function getDrafts() {
     const drafts = read(keys.DRAFTS, {});
-    if (!drafts || typeof drafts !== 'object' || Array.isArray(drafts) ||
-        Object.values(drafts).some(draft => !draft || typeof draft !== 'object' || Array.isArray(draft) ||
-          (draft.notes != null && typeof draft.notes !== 'string') || (draft.audit != null && !Audit.valid(draft.audit)) ||
-          Shift.fields.some(field => draft[field] != null && draft[field] !== '' && Shift.parseTime(draft[field]) === null))) {
+    if (!object(drafts) || !Object.entries(drafts).every(([date, draft]) => dateKey(date) && validDraft(draft))) {
       issues.set(keys.DRAFTS, 'Saved drafts are malformed.');
       return {};
     }
     return drafts;
+  }
+
+  const validCompOffExpiry = value => Number.isInteger(value) && value >= 0 && value <= 3650;
+
+  function saveDraft(date, draft) {
+    if (!dateKey(date) || !validDraft(draft)) return rejectSave('This draft has invalid fields and could not be saved.');
+    const drafts = getDrafts();
+    drafts[date] = draft;
+    return write(keys.DRAFTS, drafts);
   }
 
   function validSettings(value) {
@@ -235,6 +276,7 @@ const Storage = (() => {
       if (key === 'workdays') return Array.isArray(item) && item.every(day => Number.isInteger(day) && day >= 0 && day <= 6);
       if (typeof item !== typeof defaults[key] || (typeof item === 'number' && !Number.isFinite(item))) return false;
       if (key === 'lunchLimit') return Number.isInteger(item) && item >= 0 && item <= 720;
+      if (key === 'compOffExpiryDays') return validCompOffExpiry(item);
       if (key === 'soundVolume') return Number.isInteger(item) && item >= 0 && item <= 100;
       if (key === 'miniTimerOpacity') return Number.isInteger(item) && item >= 50 && item <= 100;
       if (key === 'targetShift') return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item) && item !== '00:00';
@@ -243,27 +285,19 @@ const Storage = (() => {
   }
 
   function validateBackup(data) {
-    const object = value => value && typeof value === 'object' && !Array.isArray(value);
-    const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-      Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
     const schedule = value => Array.isArray(value) && value.every(row => object(row) &&
       ['from', 'to', 'break', 'breakDeduction'].every(key => row[key] == null || typeof row[key] === 'string'));
-    const time = value => value == null || value === '' || (typeof value === 'string' && Shift.parseTime(value) !== null);
-    const punches = value => object(value) && Shift.fields.every(key => time(value[key]));
-    const validDay = value => object(value) && (value.mode == null || ['full', 'half', 'leave', 'holiday', 'sat1', 'sat3'].includes(value.mode)) &&
-      (value.notes == null || typeof value.notes === 'string') && (value.punches == null || punches(value.punches)) &&
-      Shift.fields.every(key => time(value[key])) && time(value.in) && (value.out === '--:--' || time(value.out)) &&
-      (value.targetShift == null || time(value.targetShift)) && (value.audit == null || Audit.valid(value.audit));
+    const backupDay = value => validDraft(value) && (value.punches == null || punches(value.punches)) &&
+      time(value.in) && (value.out === '--:--' || time(value.out));
     if (!object(data) || data.format !== 'punchly-backup' || data.version !== 1 || !Array.isArray(data.history) ||
-        !data.history.every(record => validDay(record) && typeof record.id === 'string' && record.id && date(record.date) &&
-          ['totalMinutes', 'targetMinutes', 'extraMinutes', 'lunchMinutes', 'lunchLimitMinutes', 'lunchDeductionMinutes', 'baseTargetMinutes']
-            .every(key => record[key] == null || (Number.isFinite(record[key]) && record[key] >= 0)) &&
+        !data.history.every(record => backupDay(record) && typeof record.id === 'string' && record.id && dateKey(record.date) &&
+          validMinutes(record) &&
           (record.minimumLunch == null || typeof record.minimumLunch === 'boolean') &&
           (record.kind === 'daily' || (record.kind === 'weekly' && schedule(record.schedule)))) ||
-        (data.settings != null && !validSettings(data.settings)) || (data.today != null && !validDay(data.today)) ||
+        (data.settings != null && !validSettings(data.settings)) || (data.today != null && !backupDay(data.today)) ||
         (data.week != null && (!object(data.week) || !schedule(data.week.rows))) ||
         (data.drafts != null && (!object(data.drafts) || !Object.entries(data.drafts).every(([key, draft]) =>
-          date(key) && validDay(draft))))) {
+          dateKey(key) && backupDay(draft))))) {
       throw new Error('This file is not a supported Punchly backup.');
     }
     const dates = new Set();
@@ -419,13 +453,13 @@ const Storage = (() => {
 
   function hasBackupRecords() {
     const hasDayData = draft => Shift.hasPunches(draft?.punches ?? draft) ||
-      Shift.isDayOff(draft?.mode) || (typeof draft?.notes === 'string' && Boolean(draft.notes.trim()));
+      Shift.isDayOff(draft?.mode) || draft?.workHoliday === true || (typeof draft?.notes === 'string' && Boolean(draft.notes.trim()));
     return normalizeHistory().length > 0 || Object.values(getDrafts()).some(hasDayData) ||
       hasDayData(read(keys.TODAY, null)) || Boolean(read(keys.WEEK, null)?.rows?.length);
   }
 
   function deleteProfile() {
-    const { avatar, profilePhoto, profileNameSource, ...settings } = getSettings();
+    const { avatar, profilePhoto, profileNameSource, birthday, ...settings } = getSettings();
     Object.keys(profileLengths).forEach(field => delete settings[field]);
     return write(keys.SETTINGS, settings);
   }
@@ -586,11 +620,11 @@ const Storage = (() => {
       latestPunch, overlappingDates, preserved, added: data.history.length - preserved, mergeBlocked };
   }
   return {
-    keys, resetKey, avatarOptions, profileDetails,
+    keys, resetKey, avatarOptions, profileDetails, validBirthday,
     getToday: () => read(keys.TODAY, null), saveToday: data => write(keys.TODAY, data),
     getDraft(date) { return getDrafts()[date] || null; },
     getDrafts,
-    saveDraft(date, draft) { const drafts = getDrafts(); drafts[date] = draft; return write(keys.DRAFTS, drafts); },
+    saveDraft,
     deleteDraft(date) { const drafts = getDrafts(); delete drafts[date]; return write(keys.DRAFTS, drafts); },
     getWeek: () => read(keys.WEEK, null), saveWeek: data => write(keys.WEEK, data),
     getHistory: () => normalizeHistory().slice(),

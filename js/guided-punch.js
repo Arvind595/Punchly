@@ -96,7 +96,7 @@ const GuidedPunch = (() => {
     group.replaceChildren(fragment);
   }
 
-  function connect({ getShift, recordPunch, save, edit, formatDate, displayTime, formatDuration }) {
+  function connect({ getShift, isBirthday, recordPunch, save, edit, formatDate, displayTime, formatDuration }) {
     const byId = id => document.getElementById(id);
     const list = byId('guidedSteps');
     const primary = byId('guidedNext');
@@ -138,7 +138,9 @@ const GuidedPunch = (() => {
       const period = Shift.dayPeriod(now);
       dial.dataset.period = period;
       scenery.dataset.scene = shift.mode === 'holiday' || holiday ? 'holiday' : period;
-      const asset = Holidays.sceneFor(scenes, holiday || Shift.optionalLeave(shift.date), period);
+      const birthdayArt = isBirthday(now) ? scenes.birthday?.[period] : undefined;
+      const asset = birthdayArt || Holidays.sceneFor(scenes, holiday || Shift.optionalLeave(shift.date), period);
+      scenery.toggleAttribute('data-birthday-art', Boolean(birthdayArt));
       if (asset !== lastScene) {
         lastScene = asset;
         scenery.toggleAttribute('data-special-scene', Boolean(asset));

@@ -360,6 +360,7 @@ test('backup import sounds follow the committed restore, cancellation, invalid f
     Shift: { fields: [] },
     Audit: {},
     Storage: storage,
+    BackupCrypto: { format: 'punchly-encrypted-backup', maxBytes: 10 * 1024 * 1024, maxFileBytes: 14 * 1024 * 1024 },
     CustomEvent: Event,
     UiSounds: { feedback: () => (cue) => log.push(cue) },
     document: {
@@ -405,8 +406,8 @@ test('backup import sounds follow the committed restore, cancellation, invalid f
   assert.equal(await begin(async () => 'invalid json'), false)
   assert.deepEqual(log.splice(0), ['status', 'error'])
   assert.equal(await window.importBackupFile(
-    { files: [{ size: 10 * 1024 * 1024 + 1, text: () => { throw new Error('must not read') } }] },
-    message => { assert.match(message, /up to 10 MB/); log.push('status') },
+    { files: [{ size: 14 * 1024 * 1024 + 1, text: () => { throw new Error('must not read') } }] },
+    message => { assert.match(message, /too large/); log.push('status') },
   ), false)
   assert.deepEqual(log.splice(0), ['status', 'error'])
   storage.importBackup = () => {

@@ -32,6 +32,7 @@ const Holidays = (() => {
   function sceneFor(scenes, name, period) {
     const label = String(name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const folder = sceneAliases.get(label) || label;
+    if (folder === 'birthday') return undefined;
     return Object.hasOwn(scenes, folder) ? scenes[folder]?.[period] : undefined;
   }
 

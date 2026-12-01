@@ -1,6 +1,6 @@
 const Charts = (() => {
   const attendanceColors = {
-    completed: '#29975d', 'no-punch': '#c53f52', leave: '#b88c13', holiday: '#397aca',
+    completed: '#29975d', 'no-punch': '#c53f52', leave: '#b88c13', 'half-leave': '#e5b957', holiday: '#397aca',
     half: '#aa672a', incomplete: '#b34e83', 'day-off': '#747891'
   };
   let interactive;

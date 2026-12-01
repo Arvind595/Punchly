@@ -68,6 +68,16 @@ test('half days have their own breakdown category and count once toward hours, a
   assert.equal(chart.rows[1].average, 365)
 })
 
+test('the attendance breakdown distinguishes half-day leave from full-day leave', () => {
+  const days = [{ date: '2026-11-23', mode: 'leave', leaveDays: 0.5 }, { date: '2026-11-24', mode: 'leave' }]
+    .map(day => ({ ...day, state: Stats.classify(day, workdays) }))
+  const summary = Stats.summarize(days)
+  assert.equal(summary.counts['half-leave'], 1)
+  assert.equal(summary.counts.leave, 1)
+  assert.equal(summary.completed, 0)
+  assert.deepEqual(Array.from(Stats.buckets(Stats.period('weekly', days[1].date), days).states), ['half-leave', 'leave'])
+})
+
 test('worked metrics use completed shifts and only valid positive targets for achievement and overtime', () => {
   const result = Stats.summarize([
     worked('2026-11-02', 510, 480), worked('2026-11-03', 420, 480), worked('2026-11-09', 480, 0),

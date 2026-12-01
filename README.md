@@ -44,7 +44,8 @@ Punchly stores records and settings in this browser. They stay on this device un
 The GitHub Pages site uses an isolated Cloudflare Web Analytics frame to measure public site traffic. [Website traffic and deployment](docs/WEB-ANALYTICS.md)
 
 - **Settings → Data & backups → Export backup** saves records, drafts, change logs, and preferences in a `.json` file. Punchly shows a weekly reminder in the open app when there are records to back up.
-- The last backup timestamp records when the browser started the download; check your downloads to confirm the file was saved. If damaged data or an interrupted import is detected, **Data & backups** offers recovery diagnostics and a download of the original stored data.
+- **Export encrypted backup** adds password protection. In supported desktop browsers, **Weekly folder backup** can also encrypt files and keeps the eight most recent backups it manages in the chosen folder while Punchly is open. Verify a downloaded copy in your browser’s downloads.
+- If damaged data or an interrupted import is detected, **Data & backups** offers recovery diagnostics and a download of the original stored data.
 - **Export settings** saves your preferences and profile without shift records. **Import backup** reads either kind of Punchly file. For a full backup, **Merge** adds entries and **Replace** restores the backup’s data and preferences.
 - Imports validate the backup and flag duplicate attendance dates. Merge keeps existing dates; Replace creates a temporary recovery copy before changing data. An import cannot proceed if the browser cannot store that recovery copy.
 - **Delete profile** removes saved profile details and its picture. **Reset Punchly** clears the app’s local data after you type `CONFIRM` and choose **Yes, reset**. Both actions offer a backup before confirmation.

@@ -67,12 +67,9 @@ const AppTools = (() => {
       const deadline = window.setTimeout(revealApp, 1200);
       initialUpdate.then(result => {
         if (screen.hidden) return;
-        if (result === 'updating') {
-          update.textContent = 'Opening the updated version…';
-          return;
-        }
         update.textContent = {
           current: 'Latest version checked',
+          ready: 'An update is available',
           offline: 'Opening offline',
           local: 'Opening local copy'
         }[result] || 'Opening Punchly';
@@ -86,27 +83,46 @@ const AppTools = (() => {
     return { profileReady, finish };
   }
 
-  function connectUpdates(version, dateKey, notify) {
+  function connectUpdates(version, notify) {
     const status = byId('connectionStatus');
     const button = byId('refreshPage');
+    const notice = byId('updateReady');
+    const message = byId('updateReadyMessage');
+    const reload = byId('applyUpdate');
+    const interval = 15 * 60000;
     const localFile = location.protocol === 'file:';
     const registration = 'serviceWorker' in navigator && window.isSecureContext && !localFile ?
       navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).catch(() => null) :
       Promise.resolve(null);
-    let checkedDay;
-    let pending;
+    let checkedAt = -Infinity;
     let request;
-    let triedRelease;
+    let available;
 
     function display(state) {
       status.dataset.state = state;
       status.textContent = { checking: 'Checking connection…', online: 'Connected', offline: 'Offline' }[state];
     }
 
-    async function loadWorker(worker, controller) {
+    function workerRelease(controller) {
+      return new Promise(resolve => {
+        const channel = new MessageChannel();
+        function finish(release) {
+          clearTimeout(timeout);
+          channel.port1.close();
+          resolve(release);
+        }
+        const timeout = setTimeout(() => finish(null), 2000);
+        channel.port1.onmessage = event => finish(event.data);
+        controller.postMessage({ type: 'punchly-release' }, [channel.port2]);
+      });
+    }
+
+    async function loadWorker(worker, next) {
       const manager = navigator.serviceWorker;
-      if (!controller || manager.controller !== controller) return true;
+      if (!manager?.controller) return true;
       if (!worker) return false;
+      const controller = manager.controller;
+      if (await workerRelease(controller) >= next) return true;
       let changed;
       let timeout;
       const ready = new Promise(resolve => {
@@ -116,8 +132,10 @@ const AppTools = (() => {
       });
       try {
         await worker.update();
-        if (manager.controller !== controller) return true;
-        if (worker.installing || worker.waiting || worker.active !== controller) return await ready;
+        if (manager.controller !== controller ||
+            ((worker.installing || worker.waiting || worker.active !== controller) && await ready)) {
+          return await workerRelease(manager.controller) >= next;
+        }
         return false;
       } catch {
         return false;
@@ -128,7 +146,7 @@ const AppTools = (() => {
     }
 
     async function check(manual = false) {
-      if (pending) return;
+      if (request) return;
       if (!navigator.onLine) {
         display('offline');
         if (manual) notify('Offline. Your saved punches are available.');
@@ -136,43 +154,24 @@ const AppTools = (() => {
       }
       if (localFile) {
         display('online');
-        if (manual) location.reload();
+        if (manual) notify('This is a local copy. Open the hosted app to check for updates.');
         return 'local';
       }
-      pending = true;
+      checkedAt = Date.now();
       button.setAttribute('aria-busy', 'true');
-      const day = dateKey(new Date());
-      const controller = navigator.serviceWorker?.controller;
       request = new AbortController();
       const timeout = setTimeout(() => request.abort(), 5000);
       try {
-        const response = await fetch('index.html', { cache: 'no-store', signal: request.signal });
+        const response = await fetch('version.json', { cache: 'no-cache', signal: request.signal });
         if (!response.ok) throw new Error('Punchly could not reach the app.');
-        const html = await response.text();
-        const next = /<meta name="punchly-release" content="(\d+)">/.exec(html)?.[1];
-        if (!next) throw new Error('The response was not Punchly.');
+        const { version: next } = await response.json();
+        if (!Number.isSafeInteger(next) || next < 1) throw new Error('The response was not Punchly.');
         display('online');
-        const daily = day !== checkedDay;
-        const newer = Number(next) > Number(version) && triedRelease !== next;
-        const editing = Boolean(document.querySelector('dialog[open]'));
-        if (!newer || !editing) checkedDay = day;
-        if (!newer && (manual || daily)) {
-          registration.then(worker => worker?.update()).catch(() => {});
-        }
-        if (newer && !editing && !hasReloaded(next)) {
-          if (!await loadWorker(await registration, controller) || document.querySelector('dialog[open]')) {
-            if (manual) notify('The new version is preparing. Punchly will check again shortly.');
-            return 'current';
-          }
-          triedRelease = next;
-          try { sessionStorage.setItem(`punchly-update-${version}`, next); } catch { /* optional */ }
-          location.reload();
-          return 'updating';
-        }
-        if (manual && !newer) {
-          location.reload();
-          return 'updating';
-        }
+        available = next > Number(version) ? next : null;
+        if (available) message.textContent = `Punchly v${available} is ready.`;
+        notice.hidden = !available;
+        if (available) return 'ready';
+        if (manual) notify('Punchly is up to date.');
         return 'current';
       } catch (error) {
         display('offline');
@@ -181,25 +180,40 @@ const AppTools = (() => {
       } finally {
         clearTimeout(timeout);
         request = null;
-        pending = false;
         button.removeAttribute('aria-busy');
       }
     }
 
-    function hasReloaded(next) {
-      try { return sessionStorage.getItem(`punchly-update-${version}`) === next; }
-      catch (error) { return false; }
-    }
-
     function onReturn() {
-      if (!document.hidden && (checkedDay !== dateKey(new Date()) || status.dataset.state !== 'online')) check();
+      if (!document.hidden && Date.now() - checkedAt >= interval) check();
     }
+    reload.addEventListener('click', async () => {
+      if (!available || reload.disabled) return;
+      const next = available;
+      reload.disabled = true;
+      try {
+        if (!await loadWorker(await registration, next)) {
+          notify('The update is still preparing. Try Reload again in a moment.');
+          return;
+        }
+        if (document.querySelector('dialog[open]')) {
+          notify('Finish the open dialog before reloading.');
+          return;
+        }
+        try { sessionStorage.setItem(`punchly-update-${version}`, String(next)); } catch { /* optional */ }
+        location.reload();
+      } catch {
+        notify('Could not prepare the update. Try Reload again.');
+      } finally {
+        reload.disabled = false;
+      }
+    });
     button.addEventListener('click', () => check(true));
     window.addEventListener('online', async () => {
       const wasOffline = status.dataset.state === 'offline';
       const respond = UiSounds.feedback();
       const result = await check();
-      if (wasOffline && (result === 'current' || result === 'local')) respond('connect', { cooldownMs: 1200 });
+      if (wasOffline && (result === 'current' || result === 'local' || result === 'ready')) respond('connect', { cooldownMs: 1200 });
     });
     window.addEventListener('offline', () => {
       request?.abort();
@@ -210,9 +224,14 @@ const AppTools = (() => {
     document.addEventListener('visibilitychange', onReturn);
     window.addEventListener('pageshow', onReturn);
     window.addEventListener('focus', onReturn);
-    setInterval(() => { if (!document.hidden) check(); }, 60000);
+    setInterval(onReturn, interval);
     display('checking');
     return check();
+  }
+
+  function releaseHighlights() {
+    try { return JSON.parse(byId('bundledReleaseHighlights').textContent); }
+    catch { return {}; }
   }
 
   async function showReleaseNotice(version, returning) {
@@ -245,26 +264,23 @@ const AppTools = (() => {
     }
     if (!returning || previous >= Number(version)) { acknowledge(); return; }
 
-    let highlights = {};
-    try { highlights = JSON.parse(byId('bundledReleaseHighlights').textContent); } catch { /* use the history link */ }
+    const highlights = releaseHighlights();
     byId('releaseTransition').textContent = `${previous ? `V${previous}` : 'Previous version'} → V${version}`;
     const notes = byId('releaseNoticeNotes');
     notes.replaceChildren();
-    for (const [release, label] of [[version, `What’s new in v${version}`], [previous, previous ? `Previously in v${previous}` : 'Previous release']]) {
-      const heading = document.createElement('h3');
-      heading.textContent = label;
-      notes.append(heading);
-      const entries = highlights[release];
-      const list = document.createElement(entries?.length ? 'ul' : 'p');
-      if (entries?.length) {
-        for (const value of entries) {
-          const item = document.createElement('li');
-          item.textContent = value;
-          list.append(item);
-        }
-      } else list.textContent = 'See the full release history on GitHub.';
-      notes.append(list);
-    }
+    const heading = document.createElement('h3');
+    heading.textContent = `What’s new in v${version}`;
+    notes.append(heading);
+    const entries = highlights[version];
+    const list = document.createElement(entries?.length ? 'ul' : 'p');
+    if (entries?.length) {
+      for (const value of entries) {
+        const item = document.createElement('li');
+        item.textContent = value;
+        list.append(item);
+      }
+    } else list.textContent = 'See the full release history on GitHub.';
+    notes.append(list);
     byId('releaseReadMore').href = `https://github.com/Arvind595/Punchly/blob/main/CHANGELOG.md#v${version}`;
     modal('releaseNoticeDialog', acknowledge, false).open(false);
   }
@@ -302,11 +318,6 @@ const AppTools = (() => {
         display();
       }).catch(() => {});
     }
-    document.addEventListener('click', function onFirstClick(event) {
-      if (!event.isTrusted) return;
-      document.removeEventListener('click', onFirstClick);
-      if (!tried && event.target !== button) request();
-    });
     button.addEventListener('click', request);
     display();
   }
@@ -340,6 +351,16 @@ const AppTools = (() => {
 
   function connectHelp(version) {
     const help = modal('helpDialog');
+    const roadmap = releaseHighlights().roadmap;
+    if (Array.isArray(roadmap) && roadmap.length) {
+      const items = roadmap.filter(value => typeof value === 'string' && value.trim()).map(value => {
+        const item = document.createElement('li');
+        item.textContent = value;
+        return item;
+      });
+      byId('helpRoadmapList').replaceChildren(...items);
+      byId('helpRoadmap').hidden = !items.length;
+    }
     byId('openHelp').addEventListener('click', help.open);
     byId('settingsHelp').addEventListener('click', help.open);
     const support = modal('supportDialog');

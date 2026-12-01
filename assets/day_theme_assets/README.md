@@ -1,4 +1,4 @@
-# Punchly holiday artwork
+# Punchly holiday and birthday artwork
 
 Each folder accepts four landscape WebP files. Use the exact names `morning.webp`, `afternoon.webp`, `evening.webp`, and `night.webp`. Aim for about **1600 × 1067 pixels**, a **3:2** composition, and no more than **200 KB per image**. Keep subjects readable in the center of the art, since the Punch card crops on narrow screens and fades the image behind text. Leave room for the dial and keep any lettering out of the artwork.
 
@@ -9,7 +9,7 @@ Each folder accepts four landscape WebP files. Use the exact names `morning.webp
 | `evening.webp` | 17:00–19:59 | Warm dusk or blue hour with visible evening lamps |
 | `night.webp` | 20:00–04:59 | Cool sky and warm accents near lamps or decorations |
 
-| Holiday | Folder | Names used by the app |
+| Occasion | Folder | When it appears |
 |---|---|---|
 | Makara Sankranti | [makara-sankranti](makara-sankranti/README.md) | Makara Sankranti, Makar Sankranti, Pongal, Makara Sankranti / Pongal |
 | Republic Day | [republic-day](republic-day/README.md) | Republic Day |
@@ -31,6 +31,7 @@ Each folder accepts four landscape WebP files. Use the exact names `morning.webp
 | Krishna Jayanti | [krishna-jayanti](krishna-jayanti/README.md) | Krishna Jayanti, Janmashtami, Sri Krishna Janmashtami |
 | Scheduled Saturday | [saturday](saturday/README.md) | First and third Saturday holidays |
 | Sunday | [sunday](sunday/README.md) | Sunday when it is outside Default workdays |
+| Birthday | [birthday](birthday/README.md) | The month and day saved in Settings → Profile |
 
 The supplied Christmas, Saturday, and Sunday PNG examples are preserved locally. Their optimized WebP copies are used by Punch. The asset inventory ignores the original flat PNGs. A named holiday or scheduled weekend without a matching file uses the generic holiday art. Optional leave artwork can appear on its date without changing whether that date is a working day.
 

@@ -1,6 +1,6 @@
 # Punchly Settings
 
-This guide covers Punchly v38. Check the version number next to the app name if a control or behavior differs.
+This guide covers Punchly v39. Check the version number next to the app name if a control or behavior differs.
 
 Open **Settings** in the desktop navigation or under **More** on mobile. On desktop, choose a section from the sidebar. On mobile, expand a section in the list. Settings are saved to the current browser profile. Use **Export settings** to copy them to another device, or **Export backup** to include attendance records.
 
@@ -69,9 +69,11 @@ Open **Mini timer** in the desktop toolbar. It follows your app theme and shows 
 | Action | What it does |
 |---|---|
 | Export backup | Downloads JSON with attendance, drafts, change logs, and preferences. The timestamp records when the browser started the download. Keep backups somewhere safe. |
+| Export encrypted backup | Protects the full backup with a password on this device. Enter the password when importing. Keep a copy of it in a safe place. |
+| Weekly folder backup | In supported desktop Chrome and Edge sessions, choose a folder. Encryption is selected by default for new folders. Enter a password once to encrypt new files and keep it for restore. Punchly writes while open and keeps the eight newest files it manages in the active folder. Choose or reconnect the folder to apply encryption changes or renew access. **Stop folder backups** disconnects the folder. |
 | Export settings | Downloads preferences and profile details without the attendance history. |
 | Import backup | Reads a Punchly JSON file and previews saved shifts, drafts, the latest punch, and overlapping dates. **Merge** preserves existing daily dates and adds missing records. **Replace** restores the records and preferences from the file. A settings-only import applies preferences while keeping records. |
-| Request persistent storage | Asks the browser to protect this origin against automatic storage eviction. Punchly also requests protection after the first real interaction in supported browsers. The Data & backups section shows whether it was granted. Keep regular backups for manual browser data clearing or device changes. |
+| Request persistent storage | Asks the browser to protect this origin against automatic storage eviction. Click the button in Data & backups to request it. Keep regular backups for manual browser data clearing or device changes. |
 | Download recovery data | Available when Punchly detects storage problems or a pending restore. It downloads the original saved data for recovery. |
 | Restore recovery copy | Restores the temporary pre-import copy when available. Use it to recover from an interrupted restore. |
 | Reset Punchly | Clears local records, drafts, profile, and preferences. Punchly offers a backup and requires typing `CONFIRM` followed by a final confirmation. |
@@ -84,9 +86,21 @@ Punchly reminds you about backups after a week with no recent backup or reminder
 |---|---|
 | Install Punchly | Opens the browser's install prompt when available, or explains where to find the install command. The hosted app supports offline caching after a successful online visit. |
 | Desktop shortcuts | Alt+1 records morning in, Alt+2 lunch out, Alt+3 lunch return, and Alt+4 evening out. Punchly offers Undo immediately after a punch. |
-| What’s New | Shows recent releases. After a version change, the release dialog shows the new and previous release notes and offers **Continue to app** or **Read more on GitHub**. |
+| What’s New | Shows the five newest releases. When **Reload** opens an available update, the release dialog shows the version transition and the new release’s highlights. |
 | About and help | Explains Punchly’s features, privacy, open-source license, and the app’s basic workflows. Hosted traffic totals describe the website and are separate from your attendance data. |
 | Report an issue or Request a feature | Opens an email draft for you to review and send. The optional device and browser details help diagnose the issue. |
 | Invite a friend | Shares or copies the public install link. |
 
 Visit the [Punchly repository](https://github.com/Arvind595/Punchly) for the full user guide and change history.
+
+## Birthday theme, leave quotas, and calendar export
+
+Add an optional month and day in **Profile** for a birthday scene on Punch. February 29 birthdays appear on February 28 in non-leap years. When [birthday artwork](../assets/day_theme_assets/birthday/README.md) is available for the current time of day, Punch uses it even if the date is also a holiday. Punchly saves the month and day with your preferences. Profile exports for timesheets exclude it.
+
+The **Sanzo Wada collection** under Appearance contains three light and three dark themes inspired by the color combinations in Wada’s 1933–34 `Haishoku Sōkan`. The colors are adapted for screen contrast. [Original color study](https://hdl.huntington.org/digital/collection/p16003coll14/id/21678/)
+
+Set yearly casual, sick, and earned leave quotas under **Tracking defaults**. Today and Dates support full-day and half-day leave. Half-day leave deducts 0.5 days and uses the daily record for that date. Older leave without a category appears as Uncategorized. Calendar holidays are unavailable for new reservations and are excluded from quota use. Older reservations on holidays can still be canceled.
+
+A completed holiday shift earns 0.5 comp-off days at half the saved full-day work target and 1 day at the full target. Credits carry forward and are used oldest first. Set **Comp-off expiry (days)** to expire each credit that many calendar days after the holiday shift. The default of 0 keeps credits available until they are used. Dates uses the displayed year and Statistics uses the selected period’s end year.
+
+Open **Dates → Holidays** to export an `.ics` file for the year on screen. It includes named holidays and future leave reservations. **Include recurring weekend holidays** adds a weekly Sunday rule when Sunday is a holiday and a monthly rule for first and third Saturdays. Named holidays take priority on overlapping dates. Half-day reservations appear as all-day labels without blocking a full calendar day. Optional holidays appear when reserved.

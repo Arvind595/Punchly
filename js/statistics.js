@@ -19,13 +19,16 @@ const Statistics = (() => {
   const dayLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const fullDay = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
   const fullMonth = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' });
-  const labels = { completed: 'Worked', half: 'Half day', leave: 'Leave', holiday: 'Holiday',
+  const labels = { completed: 'Worked', half: 'Half day', leave: 'Full-day leave', 'half-leave': 'Half-day leave', holiday: 'Holiday',
     incomplete: 'Incomplete', 'no-punch': 'No punch', 'day-off': 'Day off' };
   const isWorkedDay = state => state === 'completed' || state === 'half';
 
   function datesBetween(start, end) {
     const days = [];
-    for (let day = start; day <= end; day = shiftDate(day, 1)) days.push(day);
+    for (let day = start; day <= end; day = shiftDate(day, 1)) {
+      days.push(day);
+      if (day === end) break;
+    }
     return days;
   }
 
@@ -68,7 +71,7 @@ const Statistics = (() => {
 
   function classify(entry, workdays) {
     const punched = Shift.hasPunches(entry.punches);
-    if (entry.mode === 'leave') return 'leave';
+    if (entry.mode === 'leave') return entry.leaveDays === 0.5 ? 'half-leave' : 'leave';
     if (entry.mode === 'holiday' || (!punched && (Shift.isSaturday(entry.mode) ||
         Shift.calendarHoliday(entry.date, workdays)))) return 'holiday';
     if (punched) {

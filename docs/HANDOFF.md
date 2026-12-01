@@ -1,6 +1,6 @@
 # Punchly maintainer handoff
 
-This guide describes the app through v38. Use the [README](../README.md#how-to-use) for the user workflow, the [Settings guide](SETTINGS.md) for preferences, and the [changelog](../CHANGELOG.md) for release details.
+This guide describes the app through v39. Use the [README](../README.md#how-to-use) for the user workflow, the [Settings guide](SETTINGS.md) for preferences, and the [changelog](../CHANGELOG.md) for release details.
 
 ## Runtime and entry points
 
@@ -11,6 +11,7 @@ Punchly is a static time tracker and attendance PWA hosted on [GitHub Pages](htt
 | Area | Files and entry points |
 | --- | --- |
 | Navigation and layout | [`index.html`](../index.html), [`js/app.js`](../js/app.js), [`css/style.css`](../css/style.css). Hashes select tabs. The desktop header and tabs stay visible on scroll. The mobile layout has bottom navigation and a More menu. Compact mode keeps the Punch artwork and reduces secondary details. |
+| View controllers | [`js/today-form.js`](../js/today-form.js) loads and paints the Today form. [`js/history-view.js`](../js/history-view.js) filters and renders History. [`js/stats-view.js`](../js/stats-view.js) owns period controls and charts. [`js/settings-layout.js`](../js/settings-layout.js) handles the Settings sidebar and mobile disclosures. |
 | Punch, Today, and Week | [`js/guided-punch.js`](../js/guided-punch.js) chooses and renders the next punch and draws the dial. [`js/app.js`](../js/app.js) handles the first-punch dialog, manual entry, shortcuts, drafts, and saving. [`js/shift.js`](../js/shift.js) calculates work, breaks, overtime, and checkout. Week reads the same daily entries as Today. |
 | Dates, History, and Stats | [`js/attendance.js`](../js/attendance.js) owns the Dates tab. [`js/app.js`](../js/app.js) connects History and Statistics to the daily entries. [`js/statistics.js`](../js/statistics.js) classifies dates, calculates metrics, and groups data for [`js/charts.js`](../js/charts.js), including PNG export. |
 | Data and audit | [`js/storage.js`](../js/storage.js) normalizes stored data, migrates legacy weekly reports, and owns writes, validation, backups, and recovery. [`js/audit.js`](../js/audit.js) records changes and formats their timestamps. |
@@ -41,9 +42,9 @@ Export has its own inclusive custom range. It scopes saved entries, dated drafts
 
 Dates, History, Punch, Stats and exports use the effective year calendar through `Shift`. A Sunday counts as a normal workday when selected in Default workdays, unless a named holiday or explicit day-off record takes precedence. `Holidays.connect` validates the public feed before replacing its locally cached copy. The service worker caches the bundled holiday file, and a newer validated calendar in local storage takes priority offline. The release generator catalogs provided day-period artwork. The worker caches each scene after its first successful request. Use `npm run preview:date -- DD-MM-YYYY HH:MM` to test named holidays or weekends in an isolated localhost session. [Holiday calendar format](HOLIDAYS.md) · [Artwork folders](../assets/day_theme_assets/README.md) · [Traffic Worker deployment](WEB-ANALYTICS.md)
 
-`AppTools.connectUpdates` waits for a new worker to control the page before reloading to an updated app. Once the new page opens, the startup notice compares the current version with the acknowledged version stored locally. It can recover the previous version from the update session or retained caches. `release:sync` embeds release notes from the changelog and the list of available holiday scenes.
+`AppTools.connectUpdates` checks the network-only `version.json` on open, after reconnecting, and up to every 15 minutes in the foreground. A new version makes **Reload** available. That action waits for a service worker serving at least the advertised version. Once the new page opens, the dialog displays the version transition and current release’s highlights. `release:sync` generates the version file and embeds release notes and holiday scenes. The holiday release check uses the same schema validation as the app, then warns about missing upcoming coverage or unusual movable dates.
 
-Desktop Settings uses a section sidebar. Mobile retains an accordion. The resume handlers in `js/app.js` refresh attendance, reminders, and both timers from the current clock when the page becomes visible, focused, or active again.
+Desktop Settings uses a section sidebar. Mobile retains an accordion. The resume handlers in `js/app.js` refresh attendance, reminders, and both timers from the current clock when the page becomes visible, focused, or active again. Punch picks [birthday artwork](../assets/day_theme_assets/birthday/README.md) from the same bundled scene catalog using the saved profile month and day and the device's current time. This selection changes the scenery only.
 
 ## Preferences and browser features
 
@@ -56,7 +57,13 @@ Desktop Settings uses a section sidebar. Mobile retains an accordion. The resume
 
 ## Data, backups, and recovery
 
-`AppTools.connectStorageProtection` checks existing persistent storage and requests it on the first trusted click on a supported origin. Data & backups provides status and a retry button. `Storage.previewBackup` validates the file and reads a comparison against current records before presenting Merge or Replace. The import performs its own validation and keeps the existing rollback path.
+`AppTools.connectStorageProtection` checks existing persistent storage. The browser permission request comes from **Request persistent storage** in Data & backups. `Storage.previewBackup` validates the file and reads a comparison against current records before presenting Merge or Replace. The import performs its own validation and keeps the existing rollback path.
+
+The encrypted export wraps the existing full backup JSON in a `punchly-encrypted-backup` v1 envelope. Web Crypto derives an AES-256-GCM key from the password using PBKDF2-SHA-256 and 600,000 rounds. Manual encrypted exports use a fresh salt. Folder encryption reuses an encrypt-only, non-extractable key and its salt from IndexedDB. Both modes use a fresh IV for every file and the same password-based import flow. IndexedDB also holds the directory handle, last successful write, and the metadata of managed files. Web Locks coordinate writes across tabs. Rotation starts after a successful write and trims managed files beyond eight after checking that their metadata still matches.
+
+Older leave records may lack `leaveType` and are reported as Uncategorized. Missing `leaveDays` means one day. A half-day leave record stores `leaveDays: 0.5` and appears separately in Statistics. CSV and Excel include both fields. Draft and record saves check their incoming fields before touching storage. Changes to leave type and duration create audit events in v39. Restoring a backup containing those events requires v39 or later.
+
+`LeaveBalances` reconstructs comp-off credits from saved holiday work and consumes them chronologically as of each leave date. The expiry preference applies to all credits. A `workHoliday` flag on an empty draft preserves the choice to work a past holiday. Yearly quotas, expiry, and birthday month and day travel in the existing settings object.
 
 | Item | Current contract |
 | --- | --- |
@@ -83,7 +90,7 @@ The backup reminder appears in the open app when there is data to back up and ne
 
 ## Development and release checks
 
-Install dependencies with Node.js 24 or later and `npm ci`. Run `npm test` for the Node regression suite and `npm run typecheck` for the TypeScript sound source. `npm run build` regenerates the checked-in sound bundle. The browser app is otherwise served directly from the repository root. Local serving instructions are in the [README](../README.md#run-and-build).
+Install dependencies with Node.js 24 or later and `npm ci`. Run `npm test` for the Node regression suite and `npm run typecheck` for the TypeScript sound source and the browser modules listed in `typecheck:js`. `npm run build` regenerates the checked-in sound bundle. The browser app is otherwise served directly from the repository root. Local serving instructions are in the [README](../README.md#run-and-build).
 
 | Change | Where to verify |
 | --- | --- |
@@ -93,7 +100,7 @@ Install dependencies with Node.js 24 or later and `npm ci`. Run `npm test` for t
 | Setup, sharing, reminders, or sound | [Setup and invite tests](../tests/setup-invite.test.mjs), [reminder tests](../tests/reminders.test.mjs), [UISFX tests](../tests/ui-sounds.test.mjs). Check gesture unlock, mute, and returning to an existing draft. |
 | Layout or PWA | Use desktop and a narrow mobile viewport. Check the Punch artwork, Today disclosure, bottom dock, date picker, and a fresh setup. Serve over localhost or HTTPS, load once online, then reload offline and verify that assets and punches are available. |
 
-For an app release, set the version in [`release.json`](../release.json) and run `npm run release:sync`. This updates the HTML release marker and hash-based asset URLs, the service worker cache and offline asset list, and [`deployment-manifest.json`](../deployment-manifest.json). Run `npm run release:check` and `npm run links:check` before publishing. The worker checks the HTML release before caching and retains the preceding cache after activation. Startup and manual refresh checks read the release marker from the server. Update **What’s New** and the changelog for user-facing notes. GitHub Actions also generates notes from Git history and archives the checked site for each push to `main`. See the [README](../README.md#run-and-build) for rollback.
+For an app release, set the version in [`release.json`](../release.json) and run `npm run release:sync`. This updates the HTML release marker and hash-based asset URLs, the service worker cache and offline asset list, [`version.json`](../version.json), and [`deployment-manifest.json`](../deployment-manifest.json). Run `npm run release:check` and `npm run links:check` before publishing. The worker checks the HTML release before caching and retains the preceding cache after activation. Update **What’s New** and the changelog for user-facing notes. GitHub Actions also generates notes from Git history and archives the checked site for each push to `main`. See the [README](../README.md#run-and-build) for rollback.
 
 ## Where to trace changes
 
