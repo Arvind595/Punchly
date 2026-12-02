@@ -978,17 +978,26 @@ dialog.app-dialog[open] { position: fixed; inset: 0; margin: auto; max-height: 9
   .btn-now:active:not(:disabled), .calendar-day:active, .tab-btn:active { scale: .97; }
 }
 .update-ready {
+  --update-accent: #b7ff62;
   position: fixed;
   z-index: 7;
   inset-inline-end: 1rem;
   bottom: max(1rem, env(safe-area-inset-bottom));
   max-width: calc(100% - 2rem);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--update-accent);
   border-radius: .75rem;
-  color: var(--text-primary);
-  background: var(--surface-color);
-  box-shadow: var(--shadow);
+  color: #f4ffe7;
+  background: #172512;
+  box-shadow: 0 0 1rem #9ff74266, 0 .5rem 1.5rem #0006;
 }
+.update-ready > .ui-icon { color: var(--update-accent); }
+.update-ready .btn-secondary {
+  border-color: var(--update-accent);
+  color: #14220d;
+  background: var(--update-accent);
+}
+.update-ready .btn-secondary:hover { background: #d3ffa5; }
+.update-ready .btn-secondary:focus-visible { outline: 2px solid #f4ffe7; outline-offset: 2px; }
 [data-layout="mobile"] .update-ready {
   bottom: calc(var(--navigation-height) + env(safe-area-inset-bottom) + .75rem);
 }

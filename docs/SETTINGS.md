@@ -12,7 +12,7 @@ Open **Settings** in the desktop navigation or under **More** on mobile. On desk
 | Font | Choose System, Manrope, Inter, Arial, Verdana, Tahoma, Trebuchet MS, Georgia, Courier New, Playpen Sans, Nunito, or Comic Neue. Punchly defaults to Manrope. Bundled fonts work offline, and system font choices use the fonts available on your device. |
 | Compact mode | On by default. Reduces secondary detail around Punch and Today, and shows only the attendance legend colors used in the selected month. Turn it off to see the full legend and expanded detail. Use **Show shift details** in Today to expand the editor while keeping Compact mode on. |
 | Mobile haptics | On by default. Uses short vibrations for presses on supported touch devices. Browser and device settings control vibration availability. |
-| In-app audio | On by default. Plays cues for actions such as punching, saving, and errors. Browsers generally require a tap or key press before allowing audio. Device alerts use separate permission. |
+| In-app audio | On by default. Plays cues for actions such as punching, saving, and errors. Christmas Day and New Year’s Day use different sound packs based on local time. Browsers generally require a tap or key press before allowing audio. Device alerts use separate permission. |
 | Sound volume | Adjusts app audio from 0% to 100%. The default is 70%. |
 | Typing sounds | Off by default. Adds a typing cue when in-app audio is enabled. |
 | Motion | Follows your device’s reduced-motion setting automatically. |
@@ -35,6 +35,7 @@ Open **Settings** in the desktop navigation or under **More** on mobile. On desk
 |---|---|
 | Daily work target | The full-day net working time. The default is 8h 20m and excludes lunch. A half day uses half the target, rounded up to the next minute when needed. |
 | Lunch limit | The expected lunch length in minutes. The default is 45. It helps estimate checkout and flag long breaks. |
+| Late entry cutoff | Defaults to 9:30 AM. History’s **Late entry** filter includes full-day shifts with a first punch strictly after the current cutoff. It uses the punch time even if the time was entered or edited later. |
 | Always deduct at least the lunch limit on full days | On by default. With a 45-minute limit, a 30-minute break deducts 45 minutes and a 60-minute break deducts 60. Turn it off to deduct actual break time on full days. Half days have no lunch deduction. New and unfinished shifts use the current setting, while saved completed shifts keep their recorded policy. |
 | Time format | Choose 12 hour or 24 hour for clock labels. The default is 12 hour. |
 | Starting history range | The initial range for History and Statistics. Choose This week, This month, This year, or All time. The default is This week. Change the range on either page for a specific review. |
@@ -86,7 +87,7 @@ Punchly reminds you about backups after a week with no recent backup or reminder
 |---|---|
 | Install Punchly | Opens the browser's install prompt when available, or explains where to find the install command. The hosted app supports offline caching after a successful online visit. |
 | Desktop shortcuts | Alt+1 records morning in, Alt+2 lunch out, Alt+3 lunch return, and Alt+4 evening out. Punchly offers Undo immediately after a punch. |
-| What’s New | Shows the five newest releases. When **Reload** opens an available update, the release dialog shows the version transition and the new release’s highlights. |
+| What’s New | Shows the five newest releases. A neon notice highlights available updates. When **Reload** opens the update, the release dialog shows the version transition and the new release’s highlights. |
 | About and help | Explains Punchly’s features, privacy, open-source license, and the app’s basic workflows. Hosted traffic totals describe the website and are separate from your attendance data. |
 | Report an issue or Request a feature | Opens an email draft for you to review and send. The optional device and browser details help diagnose the issue. |
 | Invite a friend | Shares or copies the public install link. |
@@ -99,7 +100,7 @@ Add an optional month and day in **Profile** for a birthday scene on Punch. Febr
 
 The **Sanzo Wada collection** under Appearance contains three light and three dark themes inspired by the color combinations in Wada’s 1933–34 `Haishoku Sōkan`. The colors are adapted for screen contrast. [Original color study](https://hdl.huntington.org/digital/collection/p16003coll14/id/21678/)
 
-Set yearly casual, sick, and earned leave quotas under **Tracking defaults**. The earned-leave quota accepts quarter-day amounts such as 1.25. Today and Dates support full-day and half-day leave. Half-day leave deducts 0.5 days and uses the daily record for that date. Older leave without a category appears as Uncategorized. Calendar holidays are unavailable for new reservations and are excluded from quota use. Older reservations on holidays can still be canceled.
+Set casual, sick, and earned leave quotas for the current year during setup, or use **Tracking defaults** to enter or change them for any year. Leave a field blank to leave that quota unset. The earned-leave quota accepts quarter-day amounts such as 1.25. Today and Dates support full-day and half-day leave. Half-day leave deducts 0.5 days and uses the daily record for that date. Older leave without a category appears as Uncategorized. Calendar holidays are unavailable for new reservations and are excluded from quota use. Older reservations on holidays can still be canceled.
 
 A completed holiday shift earns 0.5 comp-off days at half the saved full-day work target and 1 day at the full target. Credits carry forward and are used oldest first. Set **Comp-off expiry (days)** to expire each credit that many calendar days after the holiday shift. The default of 0 keeps credits available until they are used. Dates uses the displayed year and Statistics uses the selected period’s end year.
 

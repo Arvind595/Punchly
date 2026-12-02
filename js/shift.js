@@ -111,6 +111,13 @@ const Shift = (() => {
     return hours * 60 + minutes;
   }
 
+  function isLateEntry(record, cutoff) {
+    if (record.kind !== 'daily' || (record.mode != null && record.mode !== 'full')) return false;
+    const start = parseTime(record.punches?.morningIn || record.in);
+    const threshold = parseTime(cutoff);
+    return start !== null && threshold !== null && start > threshold;
+  }
+
   function punchesForMode(punches, mode) {
     if (isDayOff(mode)) return {};
     const included = mode === 'half' ? ['morningIn', 'eveningOut'] : fields;
@@ -211,5 +218,5 @@ const Shift = (() => {
 
   return { fields, label, normalizeMode, dayPeriod, isDayOff, isSaturday, saturdayMode, saturdayNotes, isSundayHoliday, nationalHoliday, calendarHoliday,
     nationalHolidayDates, holidaysForYear, optionalLeave, setHolidayCalendar: years => { holidayCalendar = years; },
-    holidayNotes, hasPunches, isHoliday, parseTime, punchesForMode, measure, recordStatus };
+    holidayNotes, hasPunches, isHoliday, parseTime, isLateEntry, punchesForMode, measure, recordStatus };
 })();

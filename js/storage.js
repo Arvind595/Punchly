@@ -19,6 +19,7 @@ const Storage = (() => {
   const profileLengths = { displayName: 48, employeeId: 40, employeeEmail: 254, role: 60, department: 60 };
   const defaults = {
     targetShift: '08:20',
+    lateEntryTime: '09:30',
     font: 'manrope',
     avatar: avatarOptions[0][0],
     profilePhoto: '',
@@ -184,6 +185,7 @@ const Storage = (() => {
   }
   function normalizeSettings(value) {
     const settings = Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, value?.[key] ?? fallback]));
+    if (Shift.parseTime(settings.lateEntryTime) === null) settings.lateEntryTime = defaults.lateEntryTime;
     if (!validBirthday(settings.birthday)) settings.birthday = defaults.birthday;
     if (!validCompOffExpiry(settings.compOffExpiryDays)) settings.compOffExpiryDays = defaults.compOffExpiryDays;
     if (settings.leaveQuotas && Object.keys(settings.leaveQuotas).length) settings.leaveQuotas = LeaveBalances.normalizeQuotas(settings.leaveQuotas);
@@ -280,6 +282,7 @@ const Storage = (() => {
       if (key === 'soundVolume') return Number.isInteger(item) && item >= 0 && item <= 100;
       if (key === 'miniTimerOpacity') return Number.isInteger(item) && item >= 50 && item <= 100;
       if (key === 'targetShift') return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item) && item !== '00:00';
+      if (key === 'lateEntryTime') return Shift.parseTime(item) !== null;
       return true;
     });
   }

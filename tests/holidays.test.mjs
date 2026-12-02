@@ -74,12 +74,13 @@ test('holiday artwork resolves aliases and uses only the requested day period', 
   assert.equal(Holidays.sceneFor(scenes, 'Birthday', 'evening'), undefined)
 })
 
-test('Punch uses the matching birthday artwork and falls back to the holiday scene', () => {
+test('Punch uses matching birthday, New Year, and holiday artwork', () => {
   const nodes = new Map()
   const scene = name => `./assets/day_theme_assets/${name}.webp`
   const catalog = {
     birthday: { morning: scene('birthday/morning'), evening: scene('birthday/evening') },
     christmas: { afternoon: scene('christmas/afternoon'), evening: scene('christmas/evening') },
+    'new-year': { evening: scene('new-year/evening') },
   }
   const context = {
     URL,
@@ -123,6 +124,9 @@ test('Punch uses the matching birthday artwork and falls back to the holiday sce
   check(new Date(2026, 11, 26, 18), 'christmas/evening', false)
   settings.birthday = ''
   check(new Date(2026, 11, 25, 18), 'christmas/evening', false)
+  check(new Date(2027, 0, 1, 18), 'new-year/evening', false)
+  check(new Date(2027, 0, 1, 13), 'christmas/afternoon', false)
+  check(new Date(2027, 0, 2, 18), 'christmas/evening', false)
 })
 
 test('the holiday feed overrides only its listed years', async () => {

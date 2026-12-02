@@ -81,7 +81,7 @@ const Attendance = (() => {
           const changed = id !== currentMonth();
           selectMonth(id);
           picker.close();
-          if (changed) UiSounds.play('select');
+          if (changed) UiSounds.play('calendar.month');
         });
         button.setAttribute('aria-label', monthTitle.format(asDate(`${id}-01`)));
         return button;

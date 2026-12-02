@@ -1,28 +1,19 @@
+import { createUISFX, type PlayingSFX, type UISFXPlayer } from 'uisfx'
 import {
-  createUISFX,
-  getCue,
-  type CueName,
-  type PlayingSFX,
-  type PlayOptions,
-  type UISFXPlayer,
-} from 'uisfx'
+  soundConfig,
+  type DayPeriod,
+  type SoundEvent,
+} from '../config/ui-sounds'
+import { localSeason, resolveSound } from './sound-choices'
 
 type Preferences = {
   punchAudio: boolean
   soundVolume: number
   typingSounds: boolean
 }
-type DayPeriod = 'morning' | 'afternoon' | 'evening' | 'night'
-type Feedback = (cue: CueName, options?: PlayOptions) => PlayingSFX | null
+type PunchField = 'morningIn' | 'lunchOut' | 'lunchReturn' | 'eveningOut'
+type Feedback = (event: SoundEvent, period?: DayPeriod) => PlayingSFX | null
 
-const pack = 'zen'
-const cueGain = 1.5
-const punchRates: Record<DayPeriod, number> = {
-  morning: 1.08,
-  afternoon: 1,
-  evening: 0.94,
-  night: 0.86,
-}
 const quiet: Feedback = () => null
 let settings: Preferences | undefined
 let player: UISFXPlayer | undefined
@@ -93,7 +84,7 @@ function unlock(event: Event) {
     context ??= new Audio()
     if (!player) {
       player = createUISFX({
-        pack,
+        pack: localSeason()?.pack ?? soundConfig.pack,
         volume: 0.7,
         enabled: settings.punchAudio,
         context,
@@ -122,21 +113,20 @@ function ready() {
   )
 }
 
-export const play: Feedback = (cue, options) => {
-  if (!ready()) return null
+export const play: Feedback = (event, period) => {
+  if (!player || !ready()) return null
   try {
-    const volume = Math.min(
-      1,
-      (options?.volume ?? getCue(cue).defaultVolume) * cueGain,
-    )
-    return player?.play(cue, { ...options, volume }) ?? null
+    const sound = resolveSound(event, localSeason(), period)
+    if (!sound) return null
+    if (player.getPack() !== sound.pack) player.setPack(sound.pack)
+    return player.play(sound.cue, sound.options)
   } catch {
     return null
   }
 }
 
-export function punch(period: DayPeriod) {
-  play('checkpoint', { playbackRate: punchRates[period] })
+export function punch(field: PunchField, period: DayPeriod) {
+  play(`punch.${field}`, period)
 }
 
 function type(event: Event) {
@@ -152,7 +142,7 @@ function type(event: Event) {
       'textarea, input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="tel"], input[type="url"], input[type="password"]',
     )
   ) {
-    play('typing', { volume: 0.035, cooldownMs: 0, retrigger: 'overlap' })
+    play('typing')
   }
 }
 
@@ -160,7 +150,7 @@ function type(event: Event) {
 export function feedback(): Feedback {
   if (!ready()) return quiet
   const startedIn = view
-  return (cue, options) => (startedIn === view ? play(cue, options) : null)
+  return (event, period) => (startedIn === view ? play(event, period) : null)
 }
 
 export function startLoading(scope: HTMLElement) {
@@ -179,7 +169,7 @@ export function startLoading(scope: HTMLElement) {
       stop()
       return
     }
-    handle = play('loading')
+    handle = play('export.excel.loading')
     if (!handle) stop()
   }, 300)
   const limit = setTimeout(stop, 8000)
@@ -201,7 +191,6 @@ export function sync(next: Preferences) {
   settings = next
   if (!player) return
   if (!next.punchAudio || next.soundVolume === 0) silence()
-  player.setPack(pack)
   player.setEnabled(next.punchAudio)
   if (player.getVolume() !== next.soundVolume / 100)
     player.setVolume(next.soundVolume / 100)

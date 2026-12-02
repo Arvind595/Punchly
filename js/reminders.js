@@ -58,11 +58,11 @@ const Reminders = (() => {
         const permission = await Notification.requestPermission();
         showPermission();
         window.dispatchEvent(new Event('punchly:notification-permission'));
-        if (permission === 'granted') respond('success');
-        else if (permission === 'denied') respond('blocked');
+        if (permission === 'granted') respond('notification.allowed');
+        else if (permission === 'denied') respond('notification.denied');
       } catch (error) {
         showPermission();
-        respond('error');
+        respond('notification.error');
       }
     }));
     document.getElementById('dismissReminder').addEventListener('click', () => { banner.hidden = true; });
@@ -109,7 +109,7 @@ const Reminders = (() => {
       if (!messages.length) return;
       message.textContent = messages.join(' ');
       banner.hidden = false;
-      if (audible) UiSounds.play('notification', { cooldownMs: 2000 });
+      if (audible) UiSounds.play('reminder.alert');
       if (deviceMessages.length) sendDeviceAlert(deviceMessages.join(' '));
     }
     function checkBackup(now) {

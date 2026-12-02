@@ -154,7 +154,7 @@ const Preferences = (() => {
       const leaveQuotas = { ...settings.leaveQuotas };
       if (entries.length) leaveQuotas[year] = Object.fromEntries(entries);
       else delete leaveQuotas[year];
-      save({ leaveQuotas, compOffExpiryDays: compOffExpiry.valueAsNumber || 0 }, 'leave', 'Leave quotas saved.');
+      save({ leaveQuotas, compOffExpiryDays: compOffExpiry.valueAsNumber || 0 }, 'leave', 'Leave quotas saved.', 'settings.leave.save');
     });
     for (const [id, name, stack] of fonts) {
       const option = document.createElement('option');
@@ -250,6 +250,7 @@ const Preferences = (() => {
       timerOpacity.value = settings.miniTimerOpacity;
       timerOpacityValue.value = `${settings.miniTimerOpacity}%`;
       byId('defaultTarget').value = settings.targetShift;
+      byId('lateEntryTime').value = settings.lateEntryTime;
       byId('lunchLimit').value = settings.lunchLimit;
       byId('minimumLunch').checked = settings.minimumLunch;
 
@@ -269,12 +270,12 @@ const Preferences = (() => {
       UiSounds.sync(settings);
     }
 
-    function save(changes, section, message, cue = message ? 'success' : null) {
+    function save(changes, section, message, sound) {
       const next = { ...settings, ...changes };
       if (!Storage.saveSettings(next)) {
         refresh();
         notify(Storage.lastError() || 'Browser storage is unavailable. Settings could not be saved.');
-        UiSounds.play('error');
+        UiSounds.play('settings.error');
         return;
       }
       Object.assign(settings, next);
@@ -282,11 +283,11 @@ const Preferences = (() => {
       if (section === 'appearance') applyAppearance(settings);
       onChange(section);
       if (message) notify(message);
-      if (cue) UiSounds.play(cue);
+      UiSounds.play(sound);
     }
 
     themeOptions.addEventListener('change', event => {
-      save({ theme: event.target.value }, 'appearance', null, 'select');
+      save({ theme: event.target.value }, 'appearance', null, 'settings.theme');
     });
     const onSystemTheme = () => {
       if (settings.theme === 'system') {
@@ -296,14 +297,14 @@ const Preferences = (() => {
     };
     if (systemDark.addEventListener) systemDark.addEventListener('change', onSystemTheme);
     else if (systemDark.addListener) systemDark.addListener(onSystemTheme);
-    byId('fontSelect').addEventListener('change', event => save({ font: event.target.value }, 'appearance', null, 'select'));
-    const toggleCue = checked => checked ? 'toggle-on' : 'toggle-off';
+    byId('fontSelect').addEventListener('change', event => save({ font: event.target.value }, 'appearance', null, 'settings.font'));
+    const toggleCue = checked => checked ? 'settings.toggle.on' : 'settings.toggle.off';
     byId('compactMode').addEventListener('change', event => save({ compactMode: event.target.checked }, 'appearance', null, toggleCue(event.target.checked)));
     byId('mobileHaptics').addEventListener('change', event => save({ mobileHaptics: event.target.checked }, 'interaction', null, toggleCue(event.target.checked)));
     byId('punchAudio').addEventListener('change', event => save({ punchAudio: event.target.checked }, 'sound', null, toggleCue(event.target.checked)));
     typingSounds.addEventListener('change', event => save({ typingSounds: event.target.checked }, 'sound', null, toggleCue(event.target.checked)));
     soundVolume.addEventListener('input', () => { soundVolumeLabel.value = `${soundVolume.value}%`; });
-    soundVolume.addEventListener('change', () => save({ soundVolume: soundVolume.valueAsNumber }, 'sound', null, 'volume-change'));
+    soundVolume.addEventListener('change', () => save({ soundVolume: soundVolume.valueAsNumber }, 'sound', null, 'settings.volume'));
     byId('remindersForm').addEventListener('submit', event => {
       event.preventDefault();
       save({
@@ -315,7 +316,7 @@ const Preferences = (() => {
         mobileTimerEnabled: byId('mobileTimerEnabled').checked,
         mobileTimerTarget: byId('mobileTimerTarget').checked,
         mobileTimerOvertime: byId('mobileTimerOvertime').checked
-      }, 'reminders', 'Reminders saved.');
+      }, 'reminders', 'Reminders saved.', 'settings.reminders.save');
     });
     function saveProfile(photo, message) {
       if (!profileForm.reportValidity()) return;
@@ -333,7 +334,8 @@ const Preferences = (() => {
         profileNameSource: profile.displayName !== settings.displayName ? (profile.displayName ? 'user' : '') : settings.profileNameSource,
         avatar: avatarInputs.find(input => input.checked).value,
         profilePhoto: photo
-      }, 'profile', message, photo === '' && settings.profilePhoto ? 'delete' : 'success');
+      }, 'profile', message, photo === '' && settings.profilePhoto ? 'photo.remove' :
+        photo && photo !== settings.profilePhoto ? 'photo.save' : 'profile.save');
       applyProfile(settings.displayName, settings.avatar, settings.profilePhoto);
       applyBirthday(settings);
       byId('profilePhotoRemove').hidden = !settings.profilePhoto;
@@ -354,19 +356,20 @@ const Preferences = (() => {
     timerOpacity.addEventListener('input', () => { timerOpacityValue.value = `${timerOpacity.value}%`; });
     byId('miniTimerForm').addEventListener('submit', event => {
       event.preventDefault();
-      save({ miniTimerOpacity: timerOpacity.valueAsNumber }, 'miniTimer', 'Mini timer opacity saved.');
+      save({ miniTimerOpacity: timerOpacity.valueAsNumber }, 'miniTimer', 'Mini timer opacity saved.', 'settings.miniTimer.save');
     });
     byId('trackingForm').addEventListener('submit', event => {
       event.preventDefault();
       save({
         targetShift: byId('defaultTarget').value,
+        lateEntryTime: byId('lateEntryTime').value,
         lunchLimit: byId('lunchLimit').valueAsNumber,
         minimumLunch: byId('minimumLunch').checked,
 
         clockFormat: byId('clockFormat').value,
         historyRange: byId('defaultRange').value,
         workdays: workdayInputs.filter(input => input.checked).map(input => Number(input.value))
-      }, 'tracking', 'Tracking preferences saved.');
+      }, 'tracking', 'Tracking preferences saved.', 'settings.tracking.save');
     });
     refresh();
     return { refresh };

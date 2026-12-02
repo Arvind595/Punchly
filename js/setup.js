@@ -68,10 +68,15 @@ const Setup = (() => {
     }
 
     const fields = ['clockFormat', 'theme', 'targetShift', 'lunchLimit', ...Object.keys(Storage.profileDetails(settings))];
+    const quotaYear = new Date().getFullYear();
+    document.getElementById('setupLeaveYear').textContent = quotaYear;
+    const quotaFields = LeaveBalances.quotaTypes.map(type => [type, form.elements[type]]);
 
     function fill() {
       for (const field of fields) form.elements[field].value = settings[field];
       form.elements.minimumLunch.checked = settings.minimumLunch;
+      const quotas = settings.leaveQuotas[quotaYear];
+      for (const [type, field] of quotaFields) field.value = quotas?.[type] ?? '';
       if (!form.elements.theme.value) form.elements.theme.value = 'light';
     }
 
@@ -126,14 +131,14 @@ const Setup = (() => {
       setupDialog.setAttribute('aria-describedby', 'setupSkipDescription');
       skipConfirmation.hidden = false;
       keepSetup.focus();
-      UiSounds.play('open');
+      UiSounds.play('setup.skip.open');
     }
 
     function resumeSetup() {
       if (finished) return;
       showStep();
       skip.focus();
-      UiSounds.play('close');
+      UiSounds.play('setup.skip.close');
     }
 
     function dismissSetup() {
@@ -190,13 +195,16 @@ const Setup = (() => {
         return;
       }
       const values = Object.fromEntries(fields.map(field => [field, form.elements[field].value]));
+      const quotas = quotaFields.filter(([, field]) => field.value !== '').map(([type, field]) => [type, Number(field.value)]);
+      const leaveQuotas = LeaveBalances.normalizeQuotas({ ...settings.leaveQuotas, [quotaYear]: Object.fromEntries(quotas) });
       finish({
         ...Storage.profileDetails(values),
         clockFormat: values.clockFormat,
         theme: values.theme,
         targetShift: values.targetShift,
         lunchLimit: Number(values.lunchLimit),
-        minimumLunch: form.elements.minimumLunch.checked
+        minimumLunch: form.elements.minimumLunch.checked,
+        leaveQuotas
       });
     });
 

@@ -50,6 +50,17 @@ test('earned leave preserves quarter-day quotas through backup and balance calcu
   assert.equal(Object.fromEntries(rows)['Earned leave'], '0.75 remaining · 0.5 of 1.25 used or reserved')
 })
 
+test('old backups get the default Late entry cutoff and settings imports keep a valid custom cutoff', () => {
+  const { Storage } = browser()
+  Storage.importBackup(example, false)
+  assert.equal(Storage.getSettings().lateEntryTime, '09:30')
+  const exported = { format: 'punchly-settings', version: 1, settings: { lateEntryTime: '10:00' } }
+  Storage.importSettings(exported)
+  assert.equal(Storage.getSettings().lateEntryTime, '10:00')
+  assert.throws(() => Storage.importSettings({ ...exported, settings: { lateEntryTime: '25:00' } }))
+  assert.equal(Storage.getSettings().lateEntryTime, '10:00')
+})
+
 test('an invalid draft or saved record cannot damage other attendance data', () => {
   const { Storage, data } = browser()
   const date = '2026-11-24'

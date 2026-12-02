@@ -17,14 +17,14 @@ const AppTools = (() => {
     }
     function dismiss() {
       close();
-      if (sound) UiSounds.play('close');
+      if (sound) UiSounds.play('dialog.close');
     }
     dialog.querySelector('[data-close]')?.addEventListener('click', dismiss);
     dialog.addEventListener('close', finish);
     dialog.addEventListener('keydown', event => {
       if (!dialog.showModal && event.key === 'Escape') dismiss();
     });
-    dialog.addEventListener('cancel', () => { if (sound) UiSounds.play('close'); });
+    dialog.addEventListener('cancel', () => { if (sound) UiSounds.play('dialog.close'); });
     return {
       close,
       open(withSound = sound) {
@@ -35,7 +35,7 @@ const AppTools = (() => {
           dialog.setAttribute('open', '');
           dialog.querySelector('button, input, a')?.focus();
         }
-        if (withSound) UiSounds.play('open');
+        if (withSound) UiSounds.play('dialog.open');
       }
     };
   }
@@ -213,13 +213,13 @@ const AppTools = (() => {
       const wasOffline = status.dataset.state === 'offline';
       const respond = UiSounds.feedback();
       const result = await check();
-      if (wasOffline && (result === 'current' || result === 'local' || result === 'ready')) respond('connect', { cooldownMs: 1200 });
+      if (wasOffline && (result === 'current' || result === 'local' || result === 'ready')) respond('connection.online');
     });
     window.addEventListener('offline', () => {
       request?.abort();
       const wasOnline = status.dataset.state === 'online';
       display('offline');
-      if (wasOnline) UiSounds.play('disconnect', { cooldownMs: 1200 });
+      if (wasOnline) UiSounds.play('connection.offline');
     });
     document.addEventListener('visibilitychange', onReturn);
     window.addEventListener('pageshow', onReturn);
@@ -497,7 +497,7 @@ const AppTools = (() => {
       const current = ++selection;
       const respond = UiSounds.feedback();
       try { await validatePhotoFile(file); }
-      catch (error) { if (current === selection) { notify(error.message || 'Could not read this image.'); respond('error'); } return; }
+      catch (error) { if (current === selection) { notify(error.message || 'Could not read this image.'); respond('photo.error'); } return; }
       if (current !== selection) return;
       const url = URL.createObjectURL(file);
       const next = new Image();
@@ -506,7 +506,7 @@ const AppTools = (() => {
         if (current !== selection) return;
         if (!next.naturalWidth || !next.naturalHeight || next.naturalWidth > 8192 || next.naturalHeight > 8192 || next.naturalWidth * next.naturalHeight > 16000000) {
           notify('Image dimensions are too large. Choose an image up to 16 megapixels.');
-          respond('error');
+          respond('photo.error');
           return;
         }
         image = next;
@@ -514,13 +514,13 @@ const AppTools = (() => {
         x.value = y.value = '50';
         render();
         crop.open(false);
-        respond('open');
+        respond('photo.crop.open');
       };
       next.onerror = () => {
         URL.revokeObjectURL(url);
         if (current !== selection) return;
         notify('Choose a JPEG, PNG, or WebP image that this browser can open.');
-        respond('error');
+        respond('photo.error');
       };
       next.src = url;
     });
@@ -531,7 +531,7 @@ const AppTools = (() => {
         crop.close();
       } catch (error) {
         notify(error.message);
-        UiSounds.play('error');
+        UiSounds.play('photo.error');
       }
     });
   }
@@ -570,7 +570,7 @@ const AppTools = (() => {
       status.textContent = 'Browser storage is unavailable. The changes could not be saved.';
       status.hidden = false;
       button.disabled = false;
-      UiSounds.play('error');
+      UiSounds.play('reset.error');
     }
 
     byId('deleteProfile').addEventListener('click', () => open(false));
@@ -601,11 +601,11 @@ const AppTools = (() => {
       if (!Storage.deleteProfile()) { showWriteError(confirm); return; }
       confirmDialog.close();
       onProfileDeleted();
-      UiSounds.play('delete');
+      UiSounds.play('profile.delete');
     });
     cancel.addEventListener('click', () => {
       confirmDialog.close();
-      UiSounds.play('close');
+      UiSounds.play('reset.cancel');
     });
     apply.addEventListener('click', () => {
       if (!dialog.hasAttribute('open') || !resetAll || finalActions.hidden || phrase.value !== 'CONFIRM') return;

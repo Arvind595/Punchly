@@ -2,6 +2,14 @@
 
 See the [developer changelog](docs/developer-changelog/README.md) for implementation history, commit diffs, and code references from v0 onward.
 
+## v41
+
+- Highlight the update-ready notice in neon green above the mobile navigation and on desktop.
+- Enter optional casual, sick, and earned leave quotas for the current year during setup. Dates and Stats point to the Settings controls for future edits.
+- Filter full-day records in History by a configurable Late entry cutoff. The default is 9:30 AM.
+- Use seasonal UI sounds on Christmas Day and New Year’s Day. Add a folder for New Year artwork.
+- Centralize UI sound choices in a maintainer-editable config with per-event and seasonal overrides.
+
 ## v40
 
 - Allow quarter-day earned-leave quotas, including 1.25 days.

@@ -1,0 +1,56 @@
+:root {
+  color-scheme: light dark;
+  --page: #f4f4fb;
+  --surface: #fff;
+  --field: #f6f5fc;
+  --ink: #20203b;
+  --muted: #57566f;
+  --border: #dcdbea;
+  --accent: #4c36bc;
+  --on-accent: #fff;
+  font: 100%/1.5 system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #151423;
+    --surface: #201e32;
+    --field: #292641;
+    --ink: #f5f2ff;
+    --muted: #c4bed7;
+    --border: #494360;
+    --accent: #c3b1ff;
+    --on-accent: #201744;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--page); }
+main { width: min(100% - 2rem, 64rem); margin: clamp(1.5rem, 7vw, 5rem) auto; }
+h1, h2 { margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(1.75rem, 5vw, 2.75rem); letter-spacing: -.04em; }
+h2 { font-size: 1.2rem; margin-bottom: 1.1rem; }
+header { margin-bottom: 1.5rem; }
+header p { margin: .55rem 0 0; color: var(--muted); }
+code { overflow-wrap: anywhere; }
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+section, .playback { padding: clamp(1rem, 3vw, 1.5rem); background: var(--surface); border: 1px solid var(--border); border-radius: .9rem; }
+section { display: flex; flex-direction: column; }
+section > button { align-self: flex-start; margin-top: auto; }
+.fields { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: .75rem; margin-top: 1rem; }
+label { display: grid; gap: .3rem; font-weight: 650; min-width: 0; }
+select, button { min-height: 2.75rem; padding: .48rem .8rem; border-radius: .5rem; font: inherit; }
+select { width: 100%; color: var(--ink); background: var(--field); border: 1px solid var(--border); }
+button { color: var(--on-accent); background: var(--accent); border: 1px solid var(--accent); font-weight: 700; cursor: pointer; }
+button.secondary { color: var(--ink); background: var(--field); border-color: var(--border); }
+button:disabled, select:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.detail { margin: .45rem 0 1rem; color: var(--muted); font-size: .9rem; }
+.playback { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; margin-top: 1rem; }
+.playback label { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+.playback input { flex: 1; min-width: 6rem; accent-color: var(--accent); }
+.status { margin-top: .65rem; white-space: pre-line; overflow-wrap: anywhere; }
+
+@media (max-width: 42rem) {
+  .panels { grid-template-columns: minmax(0, 1fr); }
+}

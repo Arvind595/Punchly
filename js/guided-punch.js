@@ -139,7 +139,8 @@ const GuidedPunch = (() => {
       dial.dataset.period = period;
       scenery.dataset.scene = shift.mode === 'holiday' || holiday ? 'holiday' : period;
       const birthdayArt = isBirthday(now) ? scenes.birthday?.[period] : undefined;
-      const asset = birthdayArt || Holidays.sceneFor(scenes, holiday || Shift.optionalLeave(shift.date), period);
+      const newYearArt = now.getMonth() === 0 && now.getDate() === 1 ? scenes['new-year']?.[period] : undefined;
+      const asset = birthdayArt || newYearArt || Holidays.sceneFor(scenes, holiday || Shift.optionalLeave(shift.date), period);
       scenery.toggleAttribute('data-birthday-art', Boolean(birthdayArt));
       if (asset !== lastScene) {
         lastScene = asset;

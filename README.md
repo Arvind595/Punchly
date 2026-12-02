@@ -10,7 +10,7 @@ Punchly is a private time tracker for daily punches, weekly hours, and monthly a
 
 ### Set up Punchly
 
-- Choose **Get started** on the welcome screen. The eight steps cover offline installation, importing a `.json` backup, clock format, theme, profile, daily work target, lunch limit, and notification permissions.
+- Choose **Get started** on the welcome screen. The nine steps cover offline installation, importing a `.json` backup, clock format, theme, profile, daily work target, lunch limit, yearly leave quotas, and notification permissions. You can leave the quotas blank and set them later in **Settings → Tracking defaults**.
 - Choose **Install Punchly** to open your browser’s install prompt or see the browser menu instructions. From a local HTML file, the button opens the hosted app in a new tab. You can continue setup in the browser and install later from **Settings → Install & shortcuts**.
 - Confirm **Skip setup** to keep the defaults or your imported preferences. You can configure the app manually in **Settings**. If you leave the display name blank, Punchly uses the available device model or a general device label.
 
@@ -25,13 +25,13 @@ Punchly is a private time tracker for daily punches, weekly hours, and monthly a
 
 - **Week** shows shifts and drafts from Monday. Use **Edit** on an entry or **Log** on an empty date.
 - **Dates** shows a monthly attendance calendar. Tap the month heading to choose a year and month. Expand **Holidays** below the calendar for the displayed year’s dates, weekdays, and optional leave. Compact mode shows the legend colors used in the displayed month. You can also reserve, update, or cancel future leave.
-- **History** can search dates and notes and filter leave, holidays, incomplete shifts, overtime, long lunches, and unpunched dates. Expand a record’s **Change log** to see when punches or other details were entered or edited. **Stats** shows worked-hour charts, an attendance breakdown, previous-period comparisons, and work insights. Choose **Custom dates**, enter **From** and **To**, and select **Apply dates** to review an exact period.
+- **History** can search dates and notes and filter leave, holidays, incomplete shifts, late entries, overtime, long lunches, and unpunched dates. **Late entry** shows full days with a first punch after the current cutoff, which defaults to 9:30 AM. To change it, open **Settings → Tracking defaults**. Expand a record’s **Change log** to see when punches or other details were entered or edited. **Stats** shows worked-hour charts, an attendance breakdown, previous-period comparisons, and work insights. Choose **Custom dates**, enter **From** and **To**, and select **Apply dates** to review an exact period.
 - **Export** offers PDF timesheets, PNG charts, Excel, and CSV. Reports include the export time, app version, and saved profile details. If the profile has no name or uses an automatic device name, Punchly asks for a name and saves it for later exports. Filenames include the app version, export type, and local date. The **Include change logs** checkbox controls change history and recorded timestamps in reports; PNG stores them in image metadata. Excel uses native date cells and, when enabled, a separate **Change log** sheet. Full backups always include change logs.
 - **Custom dates** in Export include both endpoints. In **Dates**, download a PNG of the displayed year’s holiday calendar with its approval details and optional leave. [Holiday calendar format](docs/HOLIDAYS.md)
 
 ### Customize Punchly
 
-- **Appearance** includes light and dark themes with vector color previews, thirteen fonts, Compact mode, mobile haptics, and in-app sound. New setups start in Compact mode with the Punch artwork visible. Use **Show shift details** in Today to expand the form. Audio defaults to 70%, and typing sounds are optional.
+- **Appearance** includes light and dark themes with vector color previews, thirteen fonts, Compact mode, mobile haptics, and in-app sound. New setups start in Compact mode with the Punch artwork visible. Use **Show shift details** in Today to expand the form. Audio defaults to 70%, and typing sounds are optional. The app uses seasonal sound cues on December 25 and January 1 in your local timezone.
 - **Profile** stores your display name, employee ID, employee email, role, department, and avatar or cropped local photo.
 - **Android mini timer** shows active shifts in the Android notification panel. Choose **Show timer in notifications** on Punch and allow notifications when prompted. Tap the notification to return to Punch. The timer refreshes while Android lets the browser run.
 - **Tracking defaults** controls the daily target, lunch limit, workdays, clock format, and default date range. By default, full days require a minimum lunch deduction: a shorter or skipped lunch deducts the configured limit, while a longer lunch deducts its full duration. You can turn this option off in setup or settings. Half days are unaffected. Existing completed shifts retain their saved calculation; the setting applies to current unfinished and new shifts. While a shift is in progress, the unused portion of the minimum is reserved from worked time. **Reminders** can prompt you to punch or tell you when you meet the target while Punchly is open. Device alerts require browser permission.
@@ -70,7 +70,7 @@ Use a separate browser profile or preview port for fixture imports, reset, and r
 
 If an older Punchly preview still opens on a port you reused, open that local address in Chrome DevTools. In **Application → Service workers**, choose **Unregister** for Punchly on that origin, then reload. Unregistering the worker preserves records stored at that address. [Chrome DevTools service worker controls](https://developer.chrome.com/docs/devtools/progressive-web-apps#service-workers)
 
-The browser bundle is checked in so GitHub Pages can serve the repository root directly. To change or verify the sound bundle, use Node.js 24 or later.
+Run `npm run preview:sounds` to compare every sound pack and listen to your configuration locally. Use the [sound customization guide](docs/UI-SOUNDS.md) to edit the [sound configuration](config/ui-sounds.ts), test your changes, and prepare the bundle for release. Use Node.js 24 or later. The sound bundle is checked in so GitHub Pages can serve the repository root directly.
 
 ```sh
 npm ci

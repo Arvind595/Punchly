@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Punchly Sound Preview</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/preview.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Punchly sound preview</h1>
+      <p>Compare packs and listen to your configured sounds. Refresh after editing <code>config/ui-sounds.ts</code>.</p>
+    </header>
+    <div class="panels">
+      <section aria-labelledby="catalogHeading">
+        <h2 id="catalogHeading">Sound catalog</h2>
+        <label>Pack<select id="pack"></select></label>
+        <p class="detail" id="packDescription"></p>
+        <label>Cue<select id="cue"></select></label>
+        <p class="detail" id="cueDescription"></p>
+        <button id="playCue" type="button" disabled>Play cue</button>
+      </section>
+      <section aria-labelledby="eventsHeading">
+        <h2 id="eventsHeading">Configured sounds</h2>
+        <label>Event<select id="event"></select></label>
+        <div class="fields">
+          <label>Season<select id="season"><option value="">Regular</option></select></label>
+          <label>Time of day<select id="period">
+            <option value="morning">Morning</option><option value="afternoon">Afternoon</option>
+            <option value="evening">Evening</option><option value="night">Night</option>
+          </select></label>
+        </div>
+        <p class="detail" id="eventDescription" aria-live="polite"></p>
+        <button id="playEvent" type="button" disabled>Play event</button>
+      </section>
+    </div>
+    <div class="playback">
+      <label for="volume">Preview volume <output for="volume" id="volumeValue">70%</output></label>
+      <input id="volume" type="range" min="0" max="100" value="70">
+      <button id="stop" class="secondary" type="button" disabled>Stop sound</button>
+    </div>
+    <p class="detail status" id="status" role="status">Loading sounds…</p>
+  </main>
+</body>
+</html>

@@ -110,7 +110,7 @@ const HistoryView = (() => {
           if (!Storage.deleteRecord(record.id)) return toast(Storage.lastError() || 'Could not delete the record.', 'error');
           afterDelete(record);
           updateHistory();
-          toast('Record deleted.', 'delete');
+          toast('Record deleted.', 'history.delete');
         });
         if (record.kind === 'daily' && record.date <= today) actions.append(edit);
         if (!record.derived) actions.append(remove);

@@ -28,6 +28,7 @@ Each folder accepts four landscape WebP files. Use the exact names `morning.webp
 | Deepavali | [deepavali](deepavali/README.md) | Deepavali, Diwali |
 | Kannada Rajyotsava | [kannada-rajyotsava](kannada-rajyotsava/README.md) | Kannada Rajyotsava |
 | Christmas | [christmas](christmas/README.md) | Christmas |
+| New Year’s Day | [new-year](new-year/README.md) | January 1 in browser local time |
 | Krishna Jayanti | [krishna-jayanti](krishna-jayanti/README.md) | Krishna Jayanti, Janmashtami, Sri Krishna Janmashtami |
 | Scheduled Saturday | [saturday](saturday/README.md) | First and third Saturday holidays |
 | Sunday | [sunday](sunday/README.md) | Sunday when it is outside Default workdays |

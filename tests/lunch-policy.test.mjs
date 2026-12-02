@@ -14,6 +14,19 @@ const measure = (values = {}) => Shift.measure({
   minimumLunch: true, now: null, ...values,
 })
 
+test('Late entry compares the first full-day punch strictly against the current cutoff', () => {
+  const full = { kind: 'daily', mode: 'full', punches: punches('09:31') }
+  assert.equal(Shift.isLateEntry(full, '09:30'), true)
+  assert.equal(Shift.isLateEntry(full, '09:31'), false)
+  assert.equal(Shift.isLateEntry(full, '10:00'), false)
+  assert.equal(Shift.isLateEntry({ kind: 'daily', in: '10:01' }, '10:00'), true)
+  assert.equal(Shift.isLateEntry({ ...full, punches: punches('') }, '09:30'), false)
+  assert.equal(Shift.isLateEntry({ ...full, kind: 'weekly' }, '09:30'), false)
+  for (const mode of ['half', 'leave', 'holiday', 'sat1', 'sat3']) {
+    assert.equal(Shift.isLateEntry({ ...full, mode }, '09:30'), false)
+  }
+})
+
 test('minimum lunch uses the configured limit for a short break and the actual duration for a long break', () => {
   for (const [back, out, actual, total, checkout] of [
     ['13:30', '17:45', 30, 480, 1065],

@@ -177,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
     preferences.refresh();
     applyPreferences('tracking');
     if (!saved) toast('Setup choices are available for this session. Browser storage is unavailable.');
-    respond(saved ? 'complete' : 'error');
+    respond(saved ? 'setup.complete' : 'setup.error');
   });
 
   function reopenAfterReset() {
@@ -225,7 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
   moreTabs.addEventListener('click', () => {
     const open = moreTabs.getAttribute('aria-expanded') !== 'true';
     setTabMenu(open);
-    UiSounds.play(open ? 'open' : 'close');
+    UiSounds.play(open ? 'navigation.more.open' : 'navigation.more.close');
     if (open) (extraTabs.querySelector('[aria-selected="true"]') || extraTabs.querySelector('button')).focus();
   });
   document.addEventListener('click', event => {
@@ -235,7 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (event.key !== 'Escape' || moreTabs.getAttribute('aria-expanded') !== 'true') return;
     setTabMenu(false);
     moreTabs.focus();
-    UiSounds.play('close');
+    UiSounds.play('navigation.more.close');
   });
   function activateTab(tab, updateLocation = true, keepMenu = false, withSound = updateLocation) {
     const changed = tab.getAttribute('aria-selected') !== 'true';
@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tab.dataset.target === 'stats-view') updateStatistics();
     if (tab.dataset.target === 'export-view') updateExport();
     if (tab.dataset.target === 'settings-view') window.dispatchEvent(new Event('punchly:settings-opened'));
-    if (changed && withSound) UiSounds.play('select', { volume: .12, cooldownMs: 110 });
+    if (changed && withSound) UiSounds.play('navigation.tab');
   }
 
   function openLinkedTab() {
@@ -267,19 +267,19 @@ document.addEventListener('DOMContentLoaded', () => {
   async function enableAndroidTimer() {
     if (!mobileTimerNotifications.supported) {
       toast(location.protocol === 'file:' ? 'Open the hosted Punchly app on Android to use notification timers.' :
-        'This Android browser does not support the notification timer.', 'blocked');
+        'This Android browser does not support the notification timer.', 'androidTimer.blocked');
       return;
     }
     androidTimerButton.disabled = true;
     try {
       const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
       if (permission !== 'granted') {
-        toast('Allow Punchly notifications in your browser to use the timer.', 'blocked');
+        toast('Allow Punchly notifications in your browser to use the timer.', 'androidTimer.blocked');
         return;
       }
       if (!settings.mobileTimerEnabled) {
         if (!Storage.saveSettings({ ...Storage.getSettings(), mobileTimerEnabled: true })) {
-          toast(Storage.lastError() || 'Could not save the timer setting.', 'error');
+          toast(Storage.lastError() || 'Could not save the timer setting.', 'androidTimer.error');
           return;
         }
         settings.mobileTimerEnabled = true;
@@ -292,9 +292,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const visible = await mobileTimerNotifications.update(snapshot, true);
       toast(visible ? 'Timer posted to Android notifications.' : 'Could not post the timer. Check Android and browser notification settings.',
-        visible ? 'success' : 'blocked');
+        visible ? 'androidTimer.posted' : 'androidTimer.blocked');
     } catch {
-      toast('Could not enable the Android notification timer.', 'error');
+      toast('Could not enable the Android notification timer.', 'androidTimer.error');
     } finally {
       androidTimerButton.disabled = false;
     }
@@ -363,10 +363,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const before = Storage.punchState(date, true);
     input.value = formatClock(now.getHours() * 60 + now.getMinutes());
     manualPunchSounds.delete(input);
-    if (!updateDayDraft(now)) { restoreToday(); renderDay(now); UiSounds.play('error'); return; }
+    if (!updateDayDraft(now)) { restoreToday(); renderDay(now); UiSounds.play('punch.error'); return; }
     if (previous === input.value) return;
-    if (measureDay(now).error) UiSounds.play('error');
-    else UiSounds.punch(Shift.dayPeriod(now));
+    if (measureDay(now).error) UiSounds.play('punch.error');
+    else UiSounds.punch(field, Shift.dayPeriod(now));
     guidedPunch.guard();
     offerPunchUndo(date, field, input.value, before, input);
   }
@@ -418,8 +418,8 @@ document.addEventListener('DOMContentLoaded', () => {
           requestFirstPunch(selectedDay(), new Date(), input.value)) return;
       const pending = manualPunchSounds.get(input);
       if (pending?.value === input.value) {
-        if (pending.valid) UiSounds.punch(Shift.dayPeriod(new Date()));
-        else UiSounds.play('error');
+        if (pending.valid) UiSounds.punch(input.id, Shift.dayPeriod(new Date()));
+        else UiSounds.play('punch.error');
       }
       manualPunchSounds.delete(input);
     });
@@ -482,7 +482,7 @@ document.addEventListener('DOMContentLoaded', () => {
     manualPunchSounds.clear();
     dayInputs.forEach(input => { input.value = ''; });
     if (Shift.calendarHoliday(selectedDay(), settings.workdays)) shiftMode.value = logInput(selectedDay()).mode;
-    if (updateDayDraft()) toast('Punches cleared.', hadPunches ? 'delete' : null);
+    if (updateDayDraft()) toast('Punches cleared.', hadPunches ? 'shift.clear' : null);
     else UiSounds.play('error');
   });
   exportRange.addEventListener('change', updateExport);
@@ -737,7 +737,7 @@ document.addEventListener('DOMContentLoaded', () => {
       last = last !== null && absolute < last ? absolute + 1440 : absolute;
     }
     if (elapsed === null || (last !== null && elapsed < last)) {
-      toast('The current time is earlier than your previous punch. Check the times in Today.', 'error');
+      toast('The current time is earlier than your previous punch. Check the times in Today.', 'punch.error');
       return;
     }
     input.value = enteredTime || formatClock(now.getHours() * 60 + now.getMinutes());
@@ -745,18 +745,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (result.error) {
       input.value = '';
       renderDay(now);
-      toast(result.error, 'error');
+      toast(result.error, 'punch.error');
       return;
     }
     if (!updateDayDraft(now)) {
       restoreToday();
       renderDay(now);
-      UiSounds.play('error');
+      UiSounds.play('punch.error');
       return;
     }
     guidedPunch.guard();
     const saved = field !== 'eveningOut' || saveDay(now, true);
-    if (field !== 'eveningOut') UiSounds.punch(Shift.dayPeriod(now));
+    if (field !== 'eveningOut') UiSounds.punch(field, Shift.dayPeriod(now));
     offerPunchUndo(date, field, input.value, before, document.getElementById('guidedNext'),
       saved ? '' : 'Checkout kept as a draft. History could not be saved.');
   }
@@ -922,7 +922,7 @@ document.addEventListener('DOMContentLoaded', () => {
       id: existing?.id || `daily-${date}`, kind: 'daily', date, mode, notes, leaveType, leaveDays, audit,
       punches: {}, in: '', out: '', totalMinutes: 0, targetMinutes: 0, extraMinutes: 0, targetMet: false
     });
-    toast(saved ? 'Leave reservation saved.' : Storage.lastError() || 'Could not save the leave reservation.', saved ? 'success' : 'error');
+    toast(saved ? 'Leave reservation saved.' : Storage.lastError() || 'Could not save the leave reservation.', saved ? 'leave.reserve' : 'error');
     return saved;
   }
 
@@ -931,7 +931,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const existing = leaveRecord(date);
     if (existing?.mode !== 'leave' || Storage.getDraft(date)) return false;
     const removed = Storage.deleteRecord(existing.id);
-    toast(removed ? 'Leave reservation canceled.' : 'Could not cancel the leave reservation.', removed ? 'delete' : 'error');
+    toast(removed ? 'Leave reservation canceled.' : 'Could not cancel the leave reservation.', removed ? 'leave.cancel' : 'error');
     return removed;
   }
 
@@ -1181,12 +1181,12 @@ document.addEventListener('DOMContentLoaded', () => {
     updateHistory();
     refreshDayLogs(now);
     refreshGuided(now);
-    if (punch) UiSounds.punch(Shift.dayPeriod(now));
+    if (punch) UiSounds.punch('eveningOut', Shift.dayPeriod(now));
     else {
       if (Shift.isDayOff(mode)) toast(`${Shift.label(mode)} saved.`);
       else if (Shift.isSaturday(mode) && !Shift.hasPunches(punches)) toast(`${Shift.label(mode)} holiday saved.`);
       else toast('Shift saved.');
-      UiSounds.play('success');
+      UiSounds.play('shift.save');
     }
     return true;
   }
@@ -1235,6 +1235,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const records = withDailyEntries(inRange(all, range, now), range, now);
     if (filter === 'all') return records;
     if (filter === 'leave') return records.filter(record => record.kind === 'daily' && record.mode === 'leave');
+    if (filter === 'late') return records.filter(record => Shift.isLateEntry(record, settings.lateEntryTime));
     if (filter === 'overtime') return records.filter(record => record.kind === 'daily' && record.extraMinutes > 0);
     if (filter === 'over-lunch') return records.filter(record => {
       if (record.kind !== 'daily' || !record.punches?.lunchOut || !record.punches?.lunchReturn) return false;

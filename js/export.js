@@ -33,7 +33,7 @@
         }));
       download(CalendarFile.build([...named, ...weekends, ...leave]), filename(`calendar-${year}`, 'ics'), 'text/calendar;charset=utf-8');
     } catch {
-      window.showPunchlyToast?.('The calendar could not be exported.', 'error');
+      window.showPunchlyToast?.('The calendar could not be exported.', 'export.calendar.error');
     }
   };
   window.exportHolidayCalendar = year => {
@@ -53,7 +53,7 @@
     canvas.width = 64 + columns * columnWidth;
     canvas.height = 156 + 32 * Math.min(rows.length, maxRows);
     const ctx = canvas.getContext('2d');
-    if (!ctx) { window.showPunchlyToast?.('This browser could not draw the holiday calendar.', 'error'); return; }
+    if (!ctx) { window.showPunchlyToast?.('This browser could not draw the holiday calendar.', 'export.holidayImage.error'); return; }
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#213858';
@@ -78,7 +78,7 @@
     });
     canvas.toBlob(blob => {
       if (blob) download(blob, filename(`holidays_${year}`, 'png'), 'image/png');
-      else window.showPunchlyToast?.('The holiday calendar PNG could not be created.', 'error');
+      else window.showPunchlyToast?.('The holiday calendar PNG could not be created.', 'export.holidayImage.error');
     }, 'image/png');
   };
   function csvCell(value) {
@@ -88,7 +88,7 @@
   }
   function visibleRecords() {
     const records = window.getExportRecords?.() ?? window.getVisibleHistory?.() ?? [];
-    if (!records.length) window.showPunchlyToast?.('There are no records in this date range to export.', 'blocked');
+    if (!records.length) window.showPunchlyToast?.('There are no records in this date range to export.', 'export.empty');
     return records;
   }
   function createProfilePrompt() {
@@ -130,9 +130,9 @@
     if (!requestProfile) requestProfile = createProfilePrompt();
     return requestProfile();
   }
-  function exportOutcome(respond, failed = '') {
+  function exportOutcome(respond, format, failed = '') {
     window.showPunchlyToast?.(failed || 'Download started.');
-    respond(failed ? 'error' : 'success');
+    respond(`export.${format}.${failed ? 'error' : 'success'}`);
   }
   function metadata(profile = Storage.profileDetails(Storage.getSettings())) {
     const { displayName, ...employee } = profile;
@@ -183,8 +183,8 @@
         ...(includeLogs ? [records[index].audit ? JSON.stringify(records[index].audit.events) : ''] : []), ...meta]);
       download([[...header, ...(includeLogs ? [...auditHeader, 'Change log (JSON)'] : []), ...metaLabels], ...rows]
         .map(row => row.map(csvCell).join(',')).join('\r\n'), filename('history', 'csv'), 'text/csv;charset=utf-8');
-    } catch (error) { exportOutcome(respond, 'The CSV file could not be created.'); return; }
-    exportOutcome(respond);
+    } catch (error) { exportOutcome(respond, 'csv', 'The CSV file could not be created.'); return; }
+    exportOutcome(respond, 'csv');
   };
   function loadSheetJs() {
     if (window.XLSX) return Promise.resolve(window.XLSX);
@@ -276,7 +276,7 @@
       button.removeAttribute('aria-busy');
       status.hidden = true;
     }
-    exportOutcome(respond, failure);
+    exportOutcome(respond, 'excel', failure);
   };
   function pngWithMetadata(canvas, data) {
     const png = Uint8Array.from(atob(canvas.toDataURL('image/png').split(',')[1]), char => char.charCodeAt(0));
@@ -311,8 +311,8 @@
       const canvas = Charts.exportChart(window.getExportChartData?.(records) ?? records, window.getExportChartKind?.() || 'bar', [stamp(meta), ...employeeLines(meta)]);
       const changeLog = includeLogs ? records.filter(record => record.audit).map(({ date, kind, title, audit }) => ({ date, kind, title, audit })) : undefined;
       download(pngWithMetadata(canvas, { ...meta, ...(includeLogs ? { changeLog } : {}) }), filename('chart', 'png'), 'image/png');
-    } catch (error) { exportOutcome(respond, 'The chart image could not be created.'); return; }
-    exportOutcome(respond);
+    } catch (error) { exportOutcome(respond, 'png', 'The chart image could not be created.'); return; }
+    exportOutcome(respond, 'png');
   };
 
   function pdfBlob(images, width, height) {
@@ -430,8 +430,8 @@
     if (!profile) return;
     const respond = UiSounds.feedback();
     try { download(pdfTimesheet(records, metadata(profile), includeLogs), filename('timesheet', 'pdf'), 'application/pdf'); }
-    catch (error) { exportOutcome(respond, 'The PDF could not be created.'); return; }
-    exportOutcome(respond);
+    catch (error) { exportOutcome(respond, 'pdf', 'The PDF could not be created.'); return; }
+    exportOutcome(respond, 'pdf');
   };
   function backupPassword(encrypting, folder = false) {
     const dialog = document.getElementById('backupPasswordDialog');
@@ -486,6 +486,7 @@
     const profile = await chooseProfile();
     if (!profile) return false;
     const respond = UiSounds.feedback();
+    const format = encrypted ? 'encryptedBackup' : 'backup';
     let recorded = true;
     try {
       let content = backupContent(profile);
@@ -497,8 +498,8 @@
       download(content, filename(encrypted ? 'encrypted-backup' : 'backup', 'json'), 'application/json');
       recorded = Storage.markBackup();
       window.dispatchEvent(new Event('punchly:backup-exported'));
-    } catch (error) { exportOutcome(respond, error.message || 'The backup could not be downloaded.'); throw error; }
-    exportOutcome(respond);
+    } catch (error) { exportOutcome(respond, format, error.message || 'The backup could not be downloaded.'); throw error; }
+    exportOutcome(respond, format);
     if (!recorded) window.showPunchlyToast?.('Backup download started, but its timestamp could not be saved.');
     return true;
   };
@@ -511,7 +512,7 @@
     try {
       download(JSON.stringify(Storage.recoveryData(), null, 2), filename('recovery', 'json'), 'application/json');
       window.showPunchlyToast?.('Recovery data download started. Keep this file private.');
-    } catch (error) { window.showPunchlyToast?.('Could not download recovery data.', 'error'); }
+    } catch (error) { window.showPunchlyToast?.('Could not download recovery data.', 'export.recovery.error'); }
   };
   window.downloadPunchlySettings = async () => {
     const profile = await chooseProfile();
@@ -519,8 +520,8 @@
     try {
       download(JSON.stringify({ format: 'punchly-settings', version: 1, ...metadata(profile), settings: Storage.getSettings() },
         null, 2), filename('settings', 'json'), 'application/json');
-    } catch (error) { exportOutcome(UiSounds.play, 'The settings file could not be created.'); return; }
-    exportOutcome(UiSounds.play);
+    } catch (error) { exportOutcome(UiSounds.play, 'settings', 'The settings file could not be created.'); return; }
+    exportOutcome(UiSounds.play, 'settings');
   };
   function chooseRestoreMode(preview, respond) {
     const dialog = document.getElementById('restoreDialog');
@@ -546,7 +547,7 @@
     return new Promise(resolve => {
       dialog.returnValue = 'cancel';
       dialog.showModal();
-      respond('open');
+      respond('import.preview.open');
       dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true });
     });
   }
@@ -577,19 +578,19 @@
         Storage.importSettings(backup);
         window.dispatchEvent(new CustomEvent('punchly:settings-imported'));
         notify('Settings imported.');
-        respond('success');
+        respond('import.settings.success');
         return true;
       }
       const mode = await chooseRestoreMode(Storage.previewBackup(backup), respond);
-      if (mode !== 'merge' && mode !== 'replace') { respond('cancel'); return false; }
+      if (mode !== 'merge' && mode !== 'replace') { respond('import.cancel'); return false; }
       const count = Storage.importBackup(backup, mode === 'merge');
       window.dispatchEvent(new CustomEvent('punchly:backup-imported'));
       notify(`${mode === 'replace' ? 'Backup restored.' : 'Backup merged.'} ${count} ${count === 1 ? 'record' : 'records'} added.`);
-      respond('success');
+      respond('import.backup.success');
       return true;
     } catch (error) {
       notify(error instanceof SyntaxError ? 'This file is not valid JSON.' : error.message || 'Could not import that backup file.');
-      respond('error');
+      respond('import.error');
       return false;
     }
     finally {

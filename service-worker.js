@@ -1,6 +1,6 @@
 // BEGIN GENERATED ASSETS
-const RELEASE = 40;
-const CACHE_NAME = 'punchly-static-v40-1bd6aeadf88b';
+const RELEASE = 41;
+const CACHE_NAME = 'punchly-static-v41-3a5fdf609972';
 const APP_ASSETS = [
   "./LICENSE",
   "./analytics-frame.html",
@@ -28,35 +28,35 @@ const APP_ASSETS = [
   "./assets/logo.svg",
   "./assets/punch-countryside.jpg",
   "./assets/punch-holiday.jpg",
-  "./css/style.css?v=deaa34a48dcb",
-  "./js/app-tools.js?v=703a5cb2c316",
-  "./js/app.js?v=2e5f7ffb9002",
-  "./js/attendance.js?v=50d93c52636f",
+  "./css/style.css?v=da1f722eb7f5",
+  "./js/app-tools.js?v=f1e98bcda0f2",
+  "./js/app.js?v=f94d611ac748",
+  "./js/attendance.js?v=4ff039b58877",
   "./js/audit.js?v=e05731d35e15",
   "./js/backup-crypto.js?v=00305fc4a79f",
   "./js/calendar-file.js?v=0df3c1bd0e50",
   "./js/charts.js?v=8c8da8e5878f",
-  "./js/export.js?v=cc603d6f709d",
+  "./js/export.js?v=2d6e7b70a7c9",
   "./js/folder-backups.js?v=bf4f896186e1",
-  "./js/guided-punch.js?v=3cce303c63bd",
-  "./js/history-view.js?v=3c7327e2695a",
+  "./js/guided-punch.js?v=f95976f75f55",
+  "./js/history-view.js?v=be0f0620efc0",
   "./js/holidays.js?v=c2601db4692c",
   "./js/icons.js?v=74e70b32813f",
   "./js/leave-balances.js?v=aa5b014e630c",
   "./js/mini-timer.js?v=51aa43dc2528",
   "./js/mobile-timer.js?v=ef5138fb4094",
-  "./js/reminders.js?v=4f0d9bdc02a0",
+  "./js/reminders.js?v=ce5471246ff2",
   "./js/settings-layout.js?v=7e52d795a7a4",
-  "./js/settings.js?v=a4d3ec8afaca",
-  "./js/setup.js?v=8a09ae3dfd49",
-  "./js/shift.js?v=e02d9442da3a",
+  "./js/settings.js?v=abb5aacf84f5",
+  "./js/setup.js?v=ac5975f2d7aa",
+  "./js/shift.js?v=26bb2c03edf4",
   "./js/statistics.js?v=6164a658786f",
   "./js/stats-view.js?v=303dc10067b9",
-  "./js/storage.js?v=6f184847cc8d",
+  "./js/storage.js?v=9dc21534fc11",
   "./js/today-form.js?v=6a77fa0d330e",
   "./js/web-traffic.js?v=1edd3bea8e4f",
   "./manifest.webmanifest?v=59ca960c7c16",
-  "./vendor/punchly-sounds.js?v=6428b26e6b88",
+  "./vendor/punchly-sounds.js?v=dc98fda2ce38",
   "./vendor/xlsx-0.20.3.mini.js"
 ]
   .map(path => new URL(path, self.registration.scope).href);

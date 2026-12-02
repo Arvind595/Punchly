@@ -2,16 +2,54 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
-import { buildSync } from 'esbuild'
+import { build } from 'esbuild'
 import { createRecipe, getCue, renderRecipe } from 'uisfx'
 
-const bundle = buildSync({
-  entryPoints: ['src/ui-sounds.ts'],
-  bundle: true,
-  format: 'iife',
-  globalName: 'UiSounds',
-  write: false,
-}).outputFiles[0].text
+// Keep lifecycle expectations stable when maintainers edit the shipped config.
+const fixture = {
+  pack: 'zen',
+  gain: 1.5,
+  punchRates: { morning: 1.08, afternoon: 1, evening: 0.94, night: 0.86 },
+  events: {
+    'shift.save': 'success',
+    'punch.morningIn': 'checkpoint',
+    'punch.lunchOut': 'checkpoint',
+    'punch.lunchReturn': 'checkpoint',
+    'punch.eveningOut': 'checkpoint',
+    'navigation.tab': { cue: 'select', volume: 0.12, cooldownMs: 110 },
+    'reminder.alert': 'notification',
+    'export.excel.loading': 'loading',
+    typing: { cue: 'typing', volume: 0.035 },
+  },
+  seasons: {
+    christmas: { month: 12, day: 25, pack: 'glass', events: {} },
+    newYear: { month: 1, day: 1, pack: 'dreamy', events: {} },
+  },
+}
+
+async function testBundle(config) {
+  const result = await build({
+    entryPoints: ['src/ui-sounds.ts'],
+    bundle: true,
+    format: 'iife',
+    globalName: 'UiSounds',
+    write: false,
+    plugins: [
+      {
+        name: 'test-sound-config',
+        setup(plugin) {
+          plugin.onLoad({ filter: /[\\/]config[\\/]ui-sounds\.ts$/ }, () => ({
+            contents: `export const soundConfig = ${JSON.stringify(config)}`,
+            loader: 'js',
+          }))
+        },
+      },
+    ],
+  })
+  return result.outputFiles[0].text
+}
+
+const bundle = await testBundle(fixture)
 const defaults = { punchAudio: true, soundVolume: 70, typingSounds: false }
 const sampleRate = 8000
 const lengths = new Map(
@@ -67,8 +105,9 @@ function clock() {
   }
 }
 
-function browser(initialState = 'running') {
+function browser(initialState = 'running', code = bundle) {
   const heard = []
+  let localDate = [2026, 11, 24]
   let opened = 0
   let closed = 0
   let resume
@@ -145,14 +184,29 @@ function browser(initialState = 'running') {
   const window = { ...events(), AudioContext }
   const document = events()
   const timers = clock()
-  const global = { window, document, Element, AbortController, ...timers }
-  runInNewContext(bundle, global)
+  class LocalDate extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : localDate))
+    }
+  }
+  const global = {
+    window,
+    document,
+    Element,
+    AbortController,
+    Date: LocalDate,
+    ...timers,
+  }
+  runInNewContext(code, global)
   return {
     ...timers,
     window,
     document,
     Element,
     heard,
+    setLocalDate: (...date) => {
+      localDate = date
+    },
     ui: global.UiSounds,
     opened: () => opened,
     closed: () => closed,
@@ -162,29 +216,102 @@ function browser(initialState = 'running') {
 
 const waitStatus = { getClientRects: () => [true] }
 
+test('switches seasonal cue packs at local midnight using the same unlocked player', () => {
+  const b = browser()
+  b.ui.connect(defaults)
+  assert.equal(b.ui.play('shift.save'), null)
+  b.document.emit('click')
+  for (const [date, pack] of [
+    [[2026, 11, 24], 'zen'],
+    [[2026, 11, 25], 'glass'],
+    [[2027, 0, 1], 'dreamy'],
+    [[2027, 0, 2], 'zen'],
+  ]) {
+    b.setLocalDate(...date)
+    b.ui.play('shift.save')
+    assert.equal(
+      b.heard.at(-1).buffer.length,
+      renderRecipe(createRecipe(pack, 'success'), sampleRate).left.length,
+    )
+    b.ui.punch('eveningOut', 'night')
+    assert.equal(
+      b.heard.at(-1).buffer.length,
+      renderRecipe(createRecipe(pack, 'checkpoint'), sampleRate).left.length,
+    )
+    assert.equal(b.heard.at(-1).playbackRate.value, 0.86)
+    b.tick(1000)
+  }
+  assert.equal(b.opened(), 1)
+  b.ui.sync({ ...defaults, punchAudio: false })
+  assert.equal(b.ui.play('shift.save'), null)
+})
+
+test('custom event choices adjust sounds independently and seasonal overrides merge with the base choice', async () => {
+  const config = structuredClone(fixture)
+  config.events['punch.lunchOut'] = null
+  config.events['punch.morningIn'] = {
+    cue: 'checkpoint',
+    volume: 0.8,
+    playbackRate: 1.2,
+  }
+  config.events['shift.save'] = 'loading'
+  config.seasons.christmas.events = {
+    'punch.lunchOut': 'checkpoint',
+    'punch.morningIn': { cue: 'success', volume: 0.2 },
+    'shift.save': null,
+  }
+  const b = browser('running', await testBundle(config))
+  b.ui.connect({ ...defaults, soundVolume: 35 })
+  b.document.emit('click')
+  b.ui.punch('lunchOut', 'morning')
+  assert.equal(b.heard.length, 0)
+  b.ui.punch('morningIn', 'morning')
+  assert.equal(b.heard.at(-1).cue, 'checkpoint')
+  assert.equal(b.heard.at(-1).level.gain.value, 1)
+  assert.equal(b.heard.at(-1).playbackRate.value, 1.2 * 1.08)
+  b.ui.play('shift.save')
+  assert.equal(b.heard.at(-1).cue, 'loading')
+  assert.equal(b.heard.at(-1).loop, false)
+  b.setLocalDate(2026, 11, 25)
+  assert.equal(b.ui.play('shift.save'), null)
+  b.ui.punch('lunchOut', 'afternoon')
+  assert.equal(
+    b.heard.at(-1).buffer.length,
+    renderRecipe(createRecipe('glass', 'checkpoint'), sampleRate).left.length,
+  )
+  b.ui.punch('morningIn', 'morning')
+  assert.equal(
+    b.heard.at(-1).buffer.length,
+    renderRecipe(createRecipe('glass', 'success'), sampleRate).left.length,
+  )
+  assert.equal(b.heard.at(-1).playbackRate.value, 1.2 * 1.08)
+  assert.equal(b.heard.at(-1).level.gain.value, 0.2 * 1.5)
+  assert.equal(b.heard.at(-1).level.destination.gain.value, 0.35)
+})
+
 test('boosts individual cues while honoring the stored master volume', () => {
   const b = browser()
   b.ui.connect({ ...defaults, soundVolume: 35 })
   b.document.emit('click')
-  b.ui.play('success')
+  b.ui.play('shift.save')
   assert.equal(
     b.heard[0].level.gain.value,
     getCue('success').defaultVolume * 1.5,
   )
   assert.equal(b.heard[0].level.destination.gain.value, 0.35)
-  b.ui.play('checkpoint', { volume: 0.8 })
-  assert.equal(b.heard[1].level.gain.value, 1)
+  b.ui.play('navigation.tab')
+  assert.equal(b.heard[1].level.gain.value, 0.12 * 1.5)
 })
 
 test('does not instantiate or play on the server, at startup, or for synthetic gestures', () => {
   const server = {}
   runInNewContext(bundle, server)
   server.UiSounds.connect(defaults)
-  assert.equal(server.UiSounds.play('success'), null)
+  assert.equal(server.UiSounds.play('shift.save'), null)
   const b = browser()
   b.ui.connect(defaults)
   b.document.emit('click', { isTrusted: false })
-  assert.equal(b.ui.play('success'), null)
+  assert.equal(b.ui.play('shift.save'), null)
   assert.equal(b.opened(), 0)
 })
 
@@ -199,7 +326,7 @@ test('shares one context across pointer and keyboard activation and plays one ma
   assert.equal(b.opened(), 1)
   assert.equal(b.heard.length, 0)
   for (const period of ['morning', 'afternoon', 'evening', 'night']) {
-    b.ui.punch(period)
+    b.ui.punch('morningIn', period)
     b.tick(1000)
   }
   assert.deepEqual(
@@ -219,14 +346,14 @@ test('drops an async cue captured before unlock and invalidates a pending cue wh
   b.document.emit('pointerup', { pointerType: 'touch' })
   const suspended = b.ui.feedback()
   b.resume()
-  before('success')
-  suspended('success')
+  before('shift.save')
+  suspended('shift.save')
   assert.equal(b.heard.length, 0)
   const active = b.ui.feedback()
-  active('success')
+  active('shift.save')
   assert.equal(b.heard[0].cue, 'success')
   b.ui.leaveView()
-  active('notification')
+  active('reminder.alert')
   assert.equal(b.heard.length, 1)
 })
 
@@ -307,7 +434,8 @@ test('retains mute, volume, and typing preferences across app instances', () => 
     setItem: (key, value) => data.set(key, value),
   }
   function storage() {
-    const browsingContext = { localStorage, Shift: { parseTime: () => null } }
+    const browsingContext = { localStorage }
+    runInNewContext(readFileSync('js/shift.js', 'utf8'), browsingContext)
     runInNewContext(
       readFileSync('js/storage.js', 'utf8') + '\nthis.appStorage = Storage;',
       browsingContext,
@@ -328,7 +456,7 @@ test('retains mute, volume, and typing preferences across app instances', () => 
   const b = browser()
   b.ui.connect(saved)
   b.document.emit('click')
-  assert.equal(b.ui.play('success'), null)
+  assert.equal(b.ui.play('shift.save'), null)
 })
 
 test('backup import sounds follow the committed restore, cancellation, invalid file, and write failure', async () => {
@@ -347,8 +475,16 @@ test('backup import sounds follow the committed restore, cancellation, invalid f
     querySelector: () => ({}),
   }
   const storage = {
-    previewBackup: () => ({ shifts: 2, drafts: 1, weekly: 0, latestPunch: Date.parse('2026-11-23T10:00Z'),
-      overlappingDates: ['2026-11-23'], preserved: 1, added: 1, mergeBlocked: false }),
+    previewBackup: () => ({
+      shifts: 2,
+      drafts: 1,
+      weekly: 0,
+      latestPunch: Date.parse('2026-11-23T10:00Z'),
+      overlappingDates: ['2026-11-23'],
+      preserved: 1,
+      added: 1,
+      mergeBlocked: false,
+    }),
     importBackup() {
       log.push('write')
       return 2
@@ -360,11 +496,20 @@ test('backup import sounds follow the committed restore, cancellation, invalid f
     Shift: { fields: [] },
     Audit: {},
     Storage: storage,
-    BackupCrypto: { format: 'punchly-encrypted-backup', maxBytes: 10 * 1024 * 1024, maxFileBytes: 14 * 1024 * 1024 },
+    BackupCrypto: {
+      format: 'punchly-encrypted-backup',
+      maxBytes: 10 * 1024 * 1024,
+      maxFileBytes: 14 * 1024 * 1024,
+    },
     CustomEvent: Event,
     UiSounds: { feedback: () => (cue) => log.push(cue) },
     document: {
-      getElementById: (id) => (id === 'restoreDialog' ? dialog : id === 'restorePreview' ? preview : {}),
+      getElementById: (id) =>
+        id === 'restoreDialog'
+          ? dialog
+          : id === 'restorePreview'
+            ? preview
+            : {},
     },
   })
   const notify = () => log.push('status')
@@ -393,28 +538,52 @@ test('backup import sounds follow the committed restore, cancellation, invalid f
   assert.match(preview.textContent, /1 attendance date already exists/)
   assert.deepEqual(log.splice(0), [
     'shown',
-    'open',
+    'import.preview.open',
     'write',
     'punchly:backup-imported',
     'status',
-    'success',
+    'import.backup.success',
   ])
   const cancelled = begin(async () => '{"history":[]}')
   await decide('cancel')
   assert.equal(await cancelled, false)
-  assert.deepEqual(log.splice(0), ['shown', 'open', 'cancel'])
+  assert.deepEqual(log.splice(0), [
+    'shown',
+    'import.preview.open',
+    'import.cancel',
+  ])
   assert.equal(await begin(async () => 'invalid json'), false)
-  assert.deepEqual(log.splice(0), ['status', 'error'])
-  assert.equal(await window.importBackupFile(
-    { files: [{ size: 14 * 1024 * 1024 + 1, text: () => { throw new Error('must not read') } }] },
-    message => { assert.match(message, /too large/); log.push('status') },
-  ), false)
-  assert.deepEqual(log.splice(0), ['status', 'error'])
+  assert.deepEqual(log.splice(0), ['status', 'import.error'])
+  assert.equal(
+    await window.importBackupFile(
+      {
+        files: [
+          {
+            size: 14 * 1024 * 1024 + 1,
+            text: () => {
+              throw new Error('must not read')
+            },
+          },
+        ],
+      },
+      (message) => {
+        assert.match(message, /too large/)
+        log.push('status')
+      },
+    ),
+    false,
+  )
+  assert.deepEqual(log.splice(0), ['status', 'import.error'])
   storage.importBackup = () => {
     throw new Error('Storage full')
   }
   const failure = begin(async () => '{"history":[]}')
   await decide('merge')
   assert.equal(await failure, false)
-  assert.deepEqual(log, ['shown', 'open', 'status', 'error'])
+  assert.deepEqual(log, [
+    'shown',
+    'import.preview.open',
+    'status',
+    'import.error',
+  ])
 })
