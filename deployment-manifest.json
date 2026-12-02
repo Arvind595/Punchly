@@ -1,6 +1,6 @@
 {
-  "version": 39,
-  "cache": "punchly-static-v39-5e80a1719fcf",
+  "version": 40,
+  "cache": "punchly-static-v40-1bd6aeadf88b",
   "assets": {
     "LICENSE": {
       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -227,8 +227,8 @@
       "bytes": 21690
     },
     "js/leave-balances.js": {
-      "sha256": "98f4a84260029abd8eef94c46cef78cf374ba45b5cebfc80ad50486468a4ec09",
-      "bytes": 5509
+      "sha256": "aa5b014e630c5ded919d6e0495f8e984c5cdcec3b27c9f662ba9b03ac7f50ee8",
+      "bytes": 5574
     },
     "js/mini-timer.js": {
       "sha256": "51aa43dc252867745bb05426bef00a5f7113116dde6289bc8a7ed7224af547b7",
@@ -291,15 +291,15 @@
       "bytes": 279523
     },
     "index.html": {
-      "sha256": "9fc32301bbbd4fff9be87def6e4c6e3044f71be5a000fb4e0e39f278af5455b9",
-      "bytes": 82563
+      "sha256": "49dff42121bfbb71a9df37a571d43c0d079978027a2f97dc1a897f2c4886cf6d",
+      "bytes": 82566
     },
     "service-worker.js": {
-      "sha256": "c1f53e640e80a36f573f3c4687d36107e061c3ddf5bb09ec6fa53b89a01cb3ac",
-      "bytes": 8135
+      "sha256": "8ba59d6f15765fef4486d64b68a791be9dd867678334c3018ea21ab271f0df1d",
+      "bytes": 8372
     },
     "version.json": {
-      "sha256": "52af12f55def8b37cf9e33d495af91e25e4166c5da1ecfd5a19fcfcddd8c6e2e",
+      "sha256": "d68a2eefbc91de79c0e0bc9d4324505d825c1dae97b918f86979bdc61403da95",
       "bytes": 15
     }
   },

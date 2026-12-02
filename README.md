@@ -52,19 +52,23 @@ The GitHub Pages site uses an isolated Cloudflare Web Analytics frame to measure
 
 ## Run and build
 
-Serve the repository root for PWA and offline support.
+Start a local preview with Node.js 24 or later. Open the loopback URL printed by the command. Each run chooses a free port and has separate browser storage.
 
 ```sh
-python -m http.server 8000
+npm run preview
 ```
 
-Open [localhost:8000](http://localhost:8000), or open `index.html` directly for a browser-only session. The PWA requires HTTPS or localhost and one successful online visit to cache its files.
+You can also open `index.html` directly for a browser-only session. Installation and offline caching require HTTPS or localhost and an initial online load.
 
 To test a specific day, run the command below and open the localhost link it prints. It starts at the requested time and uses separate browser storage. Press Ctrl+C to stop and run the command again with a different date. The time defaults to 09:00.
 
 ```sh
 npm run preview:date -- 25-12-2026 09:30
 ```
+
+Use a separate browser profile or preview port for fixture imports, reset, and recovery. **Reset Punchly** clears Punchly’s data in that browser. Browser-wide cookie and site-data clearing can sign you out of other sites.
+
+If an older Punchly preview still opens on a port you reused, open that local address in Chrome DevTools. In **Application → Service workers**, choose **Unregister** for Punchly on that origin, then reload. Unregistering the worker preserves records stored at that address. [Chrome DevTools service worker controls](https://developer.chrome.com/docs/devtools/progressive-web-apps#service-workers)
 
 The browser bundle is checked in so GitHub Pages can serve the repository root directly. To change or verify the sound bundle, use Node.js 24 or later.
 

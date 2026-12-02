@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit --strict --target ES2020 --module ESNext --moduleResolution bundler src/ui-sounds.ts && npm run typecheck:js",
     "typecheck:js": "tsc --noEmit --strict --allowJs --checkJs --target ES2022 --lib ES2022,DOM,DOM.Iterable js/backup-crypto.js js/calendar-file.js js/folder-backups.js js/leave-balances.js js/settings-layout.js",
     "test": "node --test tests/*.test.mjs",
+    "preview": "node scripts/preview-date.mjs",
     "preview:date": "node scripts/preview-date.mjs",
     "release:sync": "node scripts/release.mjs",
     "release:check": "node scripts/release.mjs --check",

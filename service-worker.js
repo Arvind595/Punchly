@@ -1,6 +1,6 @@
 // BEGIN GENERATED ASSETS
-const RELEASE = 39;
-const CACHE_NAME = 'punchly-static-v39-5e80a1719fcf';
+const RELEASE = 40;
+const CACHE_NAME = 'punchly-static-v40-1bd6aeadf88b';
 const APP_ASSETS = [
   "./LICENSE",
   "./analytics-frame.html",
@@ -42,7 +42,7 @@ const APP_ASSETS = [
   "./js/history-view.js?v=3c7327e2695a",
   "./js/holidays.js?v=c2601db4692c",
   "./js/icons.js?v=74e70b32813f",
-  "./js/leave-balances.js?v=98f4a8426002",
+  "./js/leave-balances.js?v=aa5b014e630c",
   "./js/mini-timer.js?v=51aa43dc2528",
   "./js/mobile-timer.js?v=ef5138fb4094",
   "./js/reminders.js?v=4f0d9bdc02a0",
@@ -172,7 +172,12 @@ async function loadAppPage(request) {
     const response = await fetch(request, { cache: 'no-cache', signal: controller.signal });
     if (!response.ok) return offlinePage || response;
     const releaseTag = `<meta name="punchly-release" content="${RELEASE}">`;
-    return (await response.clone().text()).includes(releaseTag) ? response : offlinePage || response;
+    const html = await response.clone().text();
+    if (html.includes(releaseTag)) return response;
+    const { hostname } = new URL(request.url);
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+    if (local && !html.includes('<meta name="punchly-release"')) return response;
+    return offlinePage || response;
   } catch (error) {
     if (offlinePage) return offlinePage;
     throw error;

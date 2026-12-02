@@ -4,12 +4,14 @@ import { extname } from 'node:path'
 
 const [input, time = '09:00', ...extra] = process.argv.slice(2)
 const date = /^\d{2}-\d{2}-\d{4}$/.test(input ?? '') ? input.split('-').reverse().join('-') : input
-const calendarDate = new Date(`${date}T00:00:00Z`)
-if (extra.length || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || date < '0001-01-01' ||
-    !Number.isFinite(+calendarDate) || calendarDate.toISOString().slice(0, 10) !== date ||
-    !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-  console.error('Usage: npm run preview:date -- DD-MM-YYYY [HH:MM] (YYYY-MM-DD also works)')
-  process.exit(1)
+if (input !== undefined) {
+  const calendarDate = new Date(`${date}T00:00:00Z`)
+  if (extra.length || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || date < '0001-01-01' ||
+      !Number.isFinite(+calendarDate) || calendarDate.toISOString().slice(0, 10) !== date ||
+      !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    console.error('Usage: npm run preview or npm run preview:date -- DD-MM-YYYY [HH:MM] (YYYY-MM-DD also works)')
+    process.exit(1)
+  }
 }
 
 const root = new URL('../', import.meta.url)
@@ -21,7 +23,7 @@ const mimeTypes = {
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2',
 }
 const clockPath = '__punchly_preview_clock.js'
-const clock = `(() => {
+const clock = date ? `(() => {
   const RealDate = Date;
   const offset = +new RealDate(${JSON.stringify(`${date}T${time}:00`)}) - RealDate.now();
   const now = () => RealDate.now() + offset;
@@ -30,18 +32,18 @@ const clock = `(() => {
     construct: (target, args, derived) => Reflect.construct(target, args.length ? args : [now()], derived),
     get: (target, key, receiver) => key === 'now' ? now : Reflect.get(target, key, receiver)
   });
-})();`
+})();` : null
 const contentHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
 const server = createServer(async (request, response) => {
   const pathname = new URL(request.url, 'http://127.0.0.1').pathname
   const file = pathname === '/' ? 'index.html' : pathname.slice(1)
-  if (!['GET', 'HEAD'].includes(request.method) || (file !== clockPath && !assets.has(file))) {
+  if (!['GET', 'HEAD'].includes(request.method) || (!(clock && file === clockPath) && !assets.has(file))) {
     response.writeHead(404).end()
     return
   }
   try {
     let body = file === clockPath ? clock : await readFile(new URL(file, root))
-    if (file === 'index.html') {
+    if (clock && file === 'index.html') {
       body = body.toString().replace('</head>', `<script src="${clockPath}"></script></head>`)
     }
     response.writeHead(200, { ...contentHeaders, 'Content-Type': mimeTypes[extname(file)] ?? 'application/octet-stream' })
@@ -52,6 +54,8 @@ const server = createServer(async (request, response) => {
 })
 
 server.listen(0, '127.0.0.1', () => {
-  console.log(`Open http://127.0.0.1:${server.address().port}/#today-view to preview ${date} at ${time} local time.`)
+  const page = date ? '/#today-view' : '/'
+  const preview = date ? `${date} at ${time} local time` : 'Punchly with the current local time'
+  console.log(`Open http://127.0.0.1:${server.address().port}${page} to preview ${preview}.`)
   console.log('The preview uses its own browser storage. Press Ctrl+C to stop.')
 })

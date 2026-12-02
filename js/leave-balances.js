@@ -19,7 +19,8 @@ const LeaveBalances = (() => {
       if (!/^[1-9]\d{3}$/.test(year) || !quotas || typeof quotas !== 'object') return [];
       const entries = quotaTypes.flatMap(type => {
         const days = quotas[type];
-        return typeof days === 'number' && Number.isInteger(days * 2) && days >= 0 && days <= 366 ? [[type, days]] : [];
+        const unitsPerDay = type === 'earned' ? 4 : 2;
+        return typeof days === 'number' && Number.isInteger(days * unitsPerDay) && days >= 0 && days <= 366 ? [[type, days]] : [];
       });
       return entries.length ? [[year, Object.fromEntries(entries)]] : [];
     }));

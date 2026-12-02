@@ -1,6 +1,6 @@
 # Punchly maintainer handoff
 
-This guide describes the app through v39. Use the [README](../README.md#how-to-use) for the user workflow, the [Settings guide](SETTINGS.md) for preferences, and the [changelog](../CHANGELOG.md) for release details.
+This guide describes the app through v40. Use the [README](../README.md#how-to-use) for the user workflow, the [Settings guide](SETTINGS.md) for preferences, and the [changelog](../CHANGELOG.md) for release details.
 
 ## Runtime and entry points
 
@@ -45,6 +45,8 @@ Dates, History, Punch, Stats and exports use the effective year calendar through
 `AppTools.connectUpdates` checks the network-only `version.json` on open, after reconnecting, and up to every 15 minutes in the foreground. A new version makes **Reload** available. That action waits for a service worker serving at least the advertised version. Once the new page opens, the dialog displays the version transition and current release’s highlights. `release:sync` generates the version file and embeds release notes and holiday scenes. The holiday release check uses the same schema validation as the app, then warns about missing upcoming coverage or unusual movable dates.
 
 Desktop Settings uses a section sidebar. Mobile retains an accordion. The resume handlers in `js/app.js` refresh attendance, reminders, and both timers from the current clock when the page becomes visible, focused, or active again. Punch picks [birthday artwork](../assets/day_theme_assets/birthday/README.md) from the same bundled scene catalog using the saved profile month and day and the device's current time. This selection changes the scenery only.
+
+`npm run preview` serves the checked-in app on an available loopback port. The date preview uses the same server with a page-local clock override. On loopback, a successful navigation response without the Punchly release marker passes through the worker. A response with an incompatible Punchly release marker can still fall back to the installed release.
 
 ## Preferences and browser features
 

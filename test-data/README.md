@@ -2,6 +2,8 @@
 
 Use an empty browser profile or a private window so the test records stay separate from your own punches. If you want to test on a browser that already has records, export its backup first.
 
+Run `npm run preview` or `npm run preview:date -- 24-11-2026 09:05` for a temporary localhost port. Test **Reset Punchly** in that preview. Browser-wide cookie and site-data clearing signs you out of other websites.
+
 ## Large Statistics backup
 
 Import [the Statistics backup](Punchly_v33_statistics_test_backup_2026-11-24.json) using **Settings → Data & backups → Import backup → Replace** in a test profile. It loads **1,089 saved records and 12 drafts** from January 2023 through November 24, 2026.

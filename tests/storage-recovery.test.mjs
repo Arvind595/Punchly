@@ -25,12 +25,30 @@ function browser(initial = {}) {
     addEventListener: (type, listener) => { if (type === 'storage') storageEvent = listener },
   }, CustomEvent, console: { warn() {}, error() {} } }
   for (const name of ['shift', 'audit', 'leave-balances', 'storage']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), ctx)
-  runInNewContext('this.Storage = Storage; this.Audit = Audit', ctx)
-  return { Storage: ctx.Storage, Audit: ctx.Audit, data, events,
+  runInNewContext('this.Storage = Storage; this.Audit = Audit; this.LeaveBalances = LeaveBalances', ctx)
+  return { Storage: ctx.Storage, Audit: ctx.Audit, LeaveBalances: ctx.LeaveBalances, data, events,
     setFailure: callback => { fail = callback }, discardWrite: callback => { discard = callback },
     externalChange(key, value) { data.set(key, value); storageEvent({ key }) },
   }
 }
+
+test('earned leave preserves quarter-day quotas through backup and balance calculation', () => {
+  const { Storage } = browser()
+  assert.equal(Storage.saveSettings({ leaveQuotas: {
+    2026: { earned: 6.25 },
+    2027: { casual: 2.5, sick: 1.25, earned: 1.25 },
+  } }), true)
+  assert.equal(Storage.saveRecord({ kind: 'daily', date: '2027-01-04', mode: 'leave', leaveType: 'earned', leaveDays: 0.5 }), true)
+  const restored = browser()
+  restored.Storage.importBackup(JSON.parse(JSON.stringify(Storage.exportBackup())), false)
+  const { leaveQuotas } = restored.Storage.getSettings()
+  assert.equal(leaveQuotas[2026].earned, 6.25)
+  assert.equal(leaveQuotas[2027].earned, 1.25)
+  assert.equal(leaveQuotas[2027].casual, 2.5)
+  assert.equal(leaveQuotas[2027].sick, undefined)
+  const rows = restored.LeaveBalances.summarize('2027', restored.Storage.getHistory(), leaveQuotas[2027], () => false)
+  assert.equal(Object.fromEntries(rows)['Earned leave'], '0.75 remaining · 0.5 of 1.25 used or reserved')
+})
 
 test('an invalid draft or saved record cannot damage other attendance data', () => {
   const { Storage, data } = browser()

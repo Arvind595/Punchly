@@ -2,6 +2,11 @@
 
 See the [developer changelog](docs/developer-changelog/README.md) for implementation history, commit diffs, and code references from v0 onward.
 
+## v40
+
+- Allow quarter-day earned-leave quotas, including 1.25 days.
+- Run local previews on a fresh port and let successful non-Punchly pages load on localhost when a port is reused.
+
 ## v39
 
 - Ask before reloading into an update, check a small version file every 15 minutes while open, and show only the new version’s highlights.

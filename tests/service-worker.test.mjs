@@ -5,11 +5,11 @@ import { runInNewContext } from 'node:vm'
 
 const version = JSON.parse(readFileSync('release.json', 'utf8')).version
 
-function worker() {
+function worker(scope = 'https://example.test/Punchly/') {
   const handlers = {}
   const stores = new Map()
   const self = {
-    registration: { scope: 'https://example.test/Punchly/' }, location: { origin: 'https://example.test' },
+    registration: { scope }, location: { origin: new URL(scope).origin },
     addEventListener: (name, fn) => { handlers[name] = fn }, skipWaiting: async () => {},
     clients: { claim: async () => {} },
   }
@@ -22,7 +22,7 @@ function worker() {
       return {
         addAll: async requests => { if (failAssets) throw new Error('missing asset'); requests.forEach(request => data.set(request.url, new Response('asset'))) },
         put: async (key, value) => data.set(typeof key === 'string' ? key : key.url, value),
-        match: async key => data.get(typeof key === 'string' ? key : key.url),
+        match: async key => data.get(typeof key === 'string' ? key : key.url)?.clone(),
       }
     },
     keys: async () => [...stores.keys()], delete: async name => stores.delete(name),
@@ -62,6 +62,20 @@ test('failed install removes its partial cache and mismatched HTML falls back to
   active.setResponse(new Response(`<meta name="punchly-release" content="${version + 1}">`))
   const result = await dispatch(active.handlers.fetch, { request: { method: 'GET', mode: 'navigate', url: 'https://example.test/Punchly/index.html' } })
   assert.ok((await result.text()).includes(`content="${version}"`))
+})
+
+test('on loopback a reused port can serve another project while Punchly still works offline', async () => {
+  const url = 'http://localhost:8000/'
+  const w = worker(url)
+  await dispatch(w.handlers.install)
+  const navigate = () => dispatch(w.handlers.fetch, { request: { method: 'GET', mode: 'navigate', url } })
+  const otherProject = '<h1>Another local app</h1>'
+  w.setResponse(new Response(otherProject))
+  assert.equal(await (await navigate()).text(), otherProject)
+  w.setResponse(new Response(`<meta name="punchly-release" content="${version + 1}">`))
+  assert.match(await (await navigate()).text(), new RegExp(`content="${version}"`))
+  w.setResponse(new Response('', { status: 503 }))
+  assert.match(await (await navigate()).text(), new RegExp(`content="${version}"`))
 })
 
 test('holiday requests prefer the published calendar and fall back to the bundled file', async () => {

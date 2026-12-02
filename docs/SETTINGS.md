@@ -1,6 +1,6 @@
 # Punchly Settings
 
-This guide covers Punchly v39. Check the version number next to the app name if a control or behavior differs.
+This guide covers Punchly v40. Check the version number next to the app name if a control or behavior differs.
 
 Open **Settings** in the desktop navigation or under **More** on mobile. On desktop, choose a section from the sidebar. On mobile, expand a section in the list. Settings are saved to the current browser profile. Use **Export settings** to copy them to another device, or **Export backup** to include attendance records.
 
@@ -99,7 +99,7 @@ Add an optional month and day in **Profile** for a birthday scene on Punch. Febr
 
 The **Sanzo Wada collection** under Appearance contains three light and three dark themes inspired by the color combinations in Wada’s 1933–34 `Haishoku Sōkan`. The colors are adapted for screen contrast. [Original color study](https://hdl.huntington.org/digital/collection/p16003coll14/id/21678/)
 
-Set yearly casual, sick, and earned leave quotas under **Tracking defaults**. Today and Dates support full-day and half-day leave. Half-day leave deducts 0.5 days and uses the daily record for that date. Older leave without a category appears as Uncategorized. Calendar holidays are unavailable for new reservations and are excluded from quota use. Older reservations on holidays can still be canceled.
+Set yearly casual, sick, and earned leave quotas under **Tracking defaults**. The earned-leave quota accepts quarter-day amounts such as 1.25. Today and Dates support full-day and half-day leave. Half-day leave deducts 0.5 days and uses the daily record for that date. Older leave without a category appears as Uncategorized. Calendar holidays are unavailable for new reservations and are excluded from quota use. Older reservations on holidays can still be canceled.
 
 A completed holiday shift earns 0.5 comp-off days at half the saved full-day work target and 1 day at the full target. Credits carry forward and are used oldest first. Set **Comp-off expiry (days)** to expire each credit that many calendar days after the holiday shift. The default of 0 keeps credits available until they are used. Dates uses the displayed year and Statistics uses the selected period’s end year.
 
