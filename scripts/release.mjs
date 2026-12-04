@@ -4,6 +4,7 @@ import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { holidayWarnings } from './holiday-check.mjs'
+import { embedStartupAppearance, packageDefaults } from './app-defaults.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const check = process.argv.includes('--check')
@@ -23,7 +24,7 @@ async function walk(directory) {
     if (entry.isDirectory()) result.push(...await walk(name))
     else if (name.startsWith('assets/day_theme_assets/')) {
       if (holidayScenePath.test(name)) result.push(name)
-    } else if (/\.(?:svg|png|jpe?g|woff)$/i.test(name)) result.push(name)
+    } else if (/\.(?:svg|png|jpe?g|woff2?)$/i.test(name)) result.push(name)
   }
   return result
 }
@@ -43,8 +44,10 @@ const frame = applyPolicy((await readAsset('analytics-frame.html')).toString(), 
   "default-src 'none'", `script-src ${scriptHash} https://static.cloudflareinsights.com/beacon.min.js`,
   "base-uri 'none'", "form-action 'none'"
 ])
+const { code: storageCode, startupAppearance } = await packageDefaults()
 for (const file of assets) {
-  const bytes = file === 'analytics-frame.html' ? Buffer.from(frame) : await readAsset(file)
+  const bytes = file === 'analytics-frame.html' ? Buffer.from(frame) :
+    file === 'js/storage.js' ? Buffer.from(storageCode) : await readAsset(file)
   entries[file] = { sha256: hash(bytes), bytes: bytes.length }
 }
 for (const [file, expected] of Object.entries(config.vendorSha256 || {})) {
@@ -64,6 +67,12 @@ for (const [i, file] of sceneFiles.entries()) {
   times[period] = sceneUrls[i]
 }
 let html = (await readFile(join(root, 'index.html'), 'utf8')).replace(/\r\n/g, '\n')
+html = embedStartupAppearance(html, startupAppearance)
+const brandSvg = (await readAsset('assets/punchly-neon.svg')).toString('utf8')
+const artwork = /<!-- BEGIN SHARED ARTWORK -->([\s\S]*?)<!-- END SHARED ARTWORK -->/.exec(brandSvg)?.[1]
+const artworkTag = /(<svg id="punchly-brand-artwork"[^>]*>)[\s\S]*?(<\/svg>)/
+if (!artwork || !artworkTag.test(html)) throw new Error('Missing shared Punchly logo artwork')
+html = html.replace(artworkTag, (_, start, end) => `${start}${artwork}${end}`)
 const holidayCalendar = JSON.parse(await readFile(join(root, 'config/holidays.json'), 'utf8'))
 const validateHolidays = runInNewContext(`${await readFile(join(root, 'js/holidays.js'), 'utf8')}\nHolidays.validate`)
 for (const warning of holidayWarnings(validateHolidays(holidayCalendar))) console.warn(`Holiday calendar: ${warning}`)
@@ -107,7 +116,7 @@ const versionFile = JSON.stringify({ version: config.version }) + '\n'
 entries['version.json'] = { sha256: hash(Buffer.from(versionFile)), bytes: Buffer.byteLength(versionFile) }
 const manifest = JSON.stringify({ version: config.version, cache: `punchly-static-v${config.version}-${cacheDigest}`,
   assets: entries, mutableAssets: ['config/holidays.json', 'config/traffic.json'] }, null, 2) + '\n'
-const outputs = [['index.html', html], ['analytics-frame.html', frame], ['service-worker.js', worker],
+const outputs = [['js/storage.js', storageCode], ['index.html', html], ['analytics-frame.html', frame], ['service-worker.js', worker],
   ['version.json', versionFile], ['deployment-manifest.json', manifest]]
 let different = false
 for (const [file, output] of outputs) {

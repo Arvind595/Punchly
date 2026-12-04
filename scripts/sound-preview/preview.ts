@@ -25,6 +25,7 @@ const eventSelect = byId<HTMLSelectElement>('event')
 const seasonSelect = byId<HTMLSelectElement>('season')
 const periodSelect = byId<HTMLSelectElement>('period')
 const volume = byId<HTMLInputElement>('volume')
+const volumeValue = byId<HTMLOutputElement>('volumeValue')
 const playCue = byId<HTMLButtonElement>('playCue')
 const playEvent = byId<HTMLButtonElement>('playEvent')
 const stopButton = byId<HTMLButtonElement>('stop')
@@ -33,6 +34,29 @@ const status = byId('status')
 function title(name: string) {
   const spaced = name.replace(/([a-z])([A-Z])/g, '$1 $2')
   return spaced[0].toUpperCase() + spaced.slice(1)
+}
+
+async function showDefaults() {
+  const summary = byId('defaultsStatus')
+  try {
+    const response = await fetch('defaults.json')
+    if (!response.ok) throw new Error(await response.text())
+    const defaults = await response.json()
+    summary.textContent = `${title(defaults.font)} · ${defaults.targetShift} target · ${defaults.lunchLimit} min lunch · In-app audio ${defaults.punchAudio ? 'on' : 'off'}`
+    const list = byId('defaultsList')
+    for (const [key, value] of Object.entries(defaults)) {
+      const label = document.createElement('dt')
+      label.textContent = title(key)
+      const description = document.createElement('dd')
+      description.textContent = typeof value === 'boolean' ? value ? 'On' : 'Off' :
+        typeof value === 'object' ? JSON.stringify(value) : String(value || (value === 0 ? 0 : '—'))
+      list.append(label, description)
+    }
+    volume.value = String(defaults.soundVolume)
+  } catch (error) {
+    summary.textContent = error instanceof Error ? error.message : 'Could not read the app defaults.'
+  }
+  volumeValue.value = `${volume.value}%`
 }
 
 for (const pack of PACKS) packSelect.add(new Option(pack.name, pack.name))
@@ -177,7 +201,7 @@ playEvent.addEventListener('click', () => {
 })
 stopButton.addEventListener('click', () => stop('Playback stopped.'))
 volume.addEventListener('input', () => {
-  byId<HTMLOutputElement>('volumeValue').value = `${volume.value}%`
+  volumeValue.value = `${volume.value}%`
   player?.setVolume(volume.valueAsNumber / 100)
 })
 document.addEventListener('visibilitychange', () => {
@@ -191,3 +215,4 @@ showCatalogChoice()
 showEventChoice()
 playCue.disabled = false
 status.textContent = 'Choose a cue or an event to listen.'
+void showDefaults()

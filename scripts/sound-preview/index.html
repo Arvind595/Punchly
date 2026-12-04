@@ -3,16 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Punchly Sound Preview</title>
-  <link rel="stylesheet" href="/style.css">
-  <script src="/preview.js" defer></script>
+  <title>Punchly Configuration Preview</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="preview.js" defer></script>
 </head>
 <body>
   <main>
     <header>
-      <h1>Punchly sound preview</h1>
-      <p>Compare packs and listen to your configured sounds. Refresh after editing <code>config/ui-sounds.ts</code>.</p>
+      <h1>Punchly configuration preview</h1>
+      <p>Refresh after editing <code>config/app-defaults.json</code> or <code>config/ui-sounds.ts</code>.</p>
     </header>
+    <section class="defaults" aria-labelledby="defaultsHeading">
+      <h2 id="defaultsHeading">App defaults</h2>
+      <p class="detail" id="defaultsStatus" role="status">Loading app defaults…</p>
+      <a href="/index.html#settings-view">Open Punchly in this preview</a>
+      <details>
+        <summary>View all packaged settings</summary>
+        <dl id="defaultsList"></dl>
+      </details>
+    </section>
     <div class="panels">
       <section aria-labelledby="catalogHeading">
         <h2 id="catalogHeading">Sound catalog</h2>
@@ -37,8 +46,8 @@
       </section>
     </div>
     <div class="playback">
-      <label for="volume">Preview volume <output for="volume" id="volumeValue">70%</output></label>
-      <input id="volume" type="range" min="0" max="100" value="70">
+      <label for="volume">Preview volume <output for="volume" id="volumeValue"></output></label>
+      <input id="volume" type="range" min="0" max="100">
       <button id="stop" class="secondary" type="button" disabled>Stop sound</button>
     </div>
     <p class="detail status" id="status" role="status">Loading sounds…</p>

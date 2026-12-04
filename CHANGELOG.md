@@ -2,6 +2,22 @@
 
 See the [developer changelog](docs/developer-changelog/README.md) for implementation history, commit diffs, and code references from v0 onward.
 
+## v42
+
+- Apply late-entry cutoff changes to History and its exports, and keep the current History date range when the cutoff changes.
+- Add Geist as an offline app font in Settings → Appearance.
+- Give Inter more compact desktop typography.
+- Preview packaged app defaults and sounds together before a release.
+- Keep the mobile More menu tappable after a punch and dismiss the punch toast when switching tabs.
+- Use a dark Android launch background and open the cached app without waiting for an update check.
+- Apply the saved theme from Punchly’s first frame and start checking for app updates after the screen opens.
+- Use the glowing Momo Signature logo on the startup, welcome, and About screens, with a static version for Android’s launch splash.
+- Preview theme choices live during setup, animate setup steps with reduced-motion support, and use the signature logo in the main header.
+- Rename the sound control to SFX volume.
+- Replace the browser’s mobile tap flash with Punchly’s own control states, animate the More menu icon and checkboxes, and add a speaker icon beside SFX volume.
+- Match the in-app neon logo and clock to the selected theme, remove the setup heading’s focus outline, and animate the Default workdays tiles.
+- Show a theme-colored Cloud Loader during page startup, with a static version for reduced motion.
+
 ## v41
 
 - Highlight the update-ready notice in neon green above the mobile navigation and on desktop.

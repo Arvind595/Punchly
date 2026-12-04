@@ -53,7 +53,8 @@ test('earned leave preserves quarter-day quotas through backup and balance calcu
 test('old backups get the default Late entry cutoff and settings imports keep a valid custom cutoff', () => {
   const { Storage } = browser()
   Storage.importBackup(example, false)
-  assert.equal(Storage.getSettings().lateEntryTime, '09:30')
+  const { lateEntryTime } = JSON.parse(readFileSync('config/app-defaults.json', 'utf8'))
+  assert.equal(Storage.getSettings().lateEntryTime, lateEntryTime)
   const exported = { format: 'punchly-settings', version: 1, settings: { lateEntryTime: '10:00' } }
   Storage.importSettings(exported)
   assert.equal(Storage.getSettings().lateEntryTime, '10:00')

@@ -34,6 +34,7 @@ const Preferences = (() => {
   const fonts = [
     ['system', 'System', 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif'],
     ['manrope', 'Manrope', 'Manrope, "Segoe UI", Arial, sans-serif'],
+    ['geist', 'Geist', 'Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'],
     ['inter', 'Inter', 'Inter, "Segoe UI", Arial, sans-serif'],
     ['arial', 'Arial', 'Arial, Helvetica, sans-serif'],
     ['verdana', 'Verdana', 'Verdana, Geneva, sans-serif'],
@@ -49,15 +50,20 @@ const Preferences = (() => {
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
   const byId = id => document.getElementById(id);
 
-  function applyAppearance(settings) {
-    let theme = themes.find(option => option.id === settings.theme) || lightThemes[0];
-    if (theme === deviceTheme) theme = systemDark.matches ? darkThemes[0] : lightThemes[0];
+  function resolveTheme(id, prefersDark) {
+    const theme = themes.find(option => option.id === id) || lightThemes[0];
+    return theme === deviceTheme ? (prefersDark ? darkThemes[0] : lightThemes[0]) : theme;
+  }
+
+  function applyAppearance(settings, themeId = settings.theme) {
+    const theme = resolveTheme(themeId, systemDark.matches);
     const [background, accent, primary, secondary] = theme.colors;
     const root = document.documentElement;
     root.dataset.theme = theme.id;
     root.dataset.colorMode = theme.dark ? 'dark' : 'light';
     root.dataset.compact = String(settings.compactMode);
     const font = fonts.find(option => option[0] === settings.font) || fonts[0];
+    root.dataset.font = font[0];
     root.style.setProperty('--app-font', font[2]);
     root.style.setProperty('--bg-color', background);
     root.style.setProperty('--accent-color', accent);
@@ -137,6 +143,7 @@ const Preferences = (() => {
     const timerOnTop = byId('miniTimerOnTop');
     const timerOpacity = byId('miniTimerOpacity');
     const timerOpacityValue = byId('miniTimerOpacityValue');
+    const lateEntryTime = byId('lateEntryTime');
     const quotaYear = byId('leaveQuotaYear');
     const compOffExpiry = byId('compOffExpiryDays');
     quotaYear.value = new Date().getFullYear();
@@ -211,9 +218,21 @@ const Preferences = (() => {
     const workdayInputs = [...workdayOptions.querySelectorAll('input')];
     const avatarInputs = [...avatarOptions.querySelectorAll('input')];
     let checkedPhoto;
+    let setupTheme;
+
+    function refreshAppearance() {
+      applyAppearance(settings, setupTheme);
+    }
+
+    function previewTheme(themeId) {
+      if (setupTheme === themeId) return;
+      setupTheme = themeId;
+      refreshAppearance();
+      onChange('appearance');
+    }
 
     function refresh() {
-      applyAppearance(settings);
+      refreshAppearance();
       applyProfile(settings.displayName, settings.avatar, settings.profilePhoto);
       byId('profilePhotoRemove').hidden = !settings.profilePhoto;
       const photo = settings.profilePhoto;
@@ -250,7 +269,7 @@ const Preferences = (() => {
       timerOpacity.value = settings.miniTimerOpacity;
       timerOpacityValue.value = `${settings.miniTimerOpacity}%`;
       byId('defaultTarget').value = settings.targetShift;
-      byId('lateEntryTime').value = settings.lateEntryTime;
+      lateEntryTime.value = settings.lateEntryTime;
       byId('lunchLimit').value = settings.lunchLimit;
       byId('minimumLunch').checked = settings.minimumLunch;
 
@@ -272,6 +291,7 @@ const Preferences = (() => {
 
     function save(changes, section, message, sound) {
       const next = { ...settings, ...changes };
+      const changedHistoryDefault = next.historyRange !== settings.historyRange;
       if (!Storage.saveSettings(next)) {
         refresh();
         notify(Storage.lastError() || 'Browser storage is unavailable. Settings could not be saved.');
@@ -280,8 +300,8 @@ const Preferences = (() => {
       }
       Object.assign(settings, next);
       if (section === 'sound') refreshSoundControls();
-      if (section === 'appearance') applyAppearance(settings);
-      onChange(section);
+      if (section === 'appearance') refreshAppearance();
+      onChange(section, changedHistoryDefault);
       if (message) notify(message);
       UiSounds.play(sound);
     }
@@ -290,8 +310,8 @@ const Preferences = (() => {
       save({ theme: event.target.value }, 'appearance', null, 'settings.theme');
     });
     const onSystemTheme = () => {
-      if (settings.theme === 'system') {
-        applyAppearance(settings);
+      if ((setupTheme ?? settings.theme) === 'system') {
+        refreshAppearance();
         onChange('appearance');
       }
     };
@@ -358,11 +378,16 @@ const Preferences = (() => {
       event.preventDefault();
       save({ miniTimerOpacity: timerOpacity.valueAsNumber }, 'miniTimer', 'Mini timer opacity saved.', 'settings.miniTimer.save');
     });
+    lateEntryTime.addEventListener('change', () => {
+      if (lateEntryTime.validity.valid && lateEntryTime.value !== settings.lateEntryTime) {
+        save({ lateEntryTime: lateEntryTime.value }, 'late-entry', 'Late entry cutoff saved.', 'settings.tracking.save');
+      }
+    });
     byId('trackingForm').addEventListener('submit', event => {
       event.preventDefault();
       save({
         targetShift: byId('defaultTarget').value,
-        lateEntryTime: byId('lateEntryTime').value,
+        lateEntryTime: lateEntryTime.value,
         lunchLimit: byId('lunchLimit').valueAsNumber,
         minimumLunch: byId('minimumLunch').checked,
 
@@ -372,8 +397,8 @@ const Preferences = (() => {
       }, 'tracking', 'Tracking preferences saved.', 'settings.tracking.save');
     });
     refresh();
-    return { refresh };
+    return { refresh, previewTheme };
   }
 
-  return { days, themeGroups, connect, applyBirthday, isBirthday };
+  return { days, themeGroups, fonts, resolveTheme, connect, applyBirthday, isBirthday };
 })();

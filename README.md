@@ -1,5 +1,7 @@
 # Punchly
 
+<img src="assets/punchly-neon.svg" width="286" alt="Punchly clock and neon wordmark">
+
 Punchly is a private time tracker for daily punches, weekly hours, and monthly attendance. It runs in your browser with no account.
 
 [Open Punchly](https://arvind595.github.io/Punchly/) · [What’s new](CHANGELOG.md) · [Settings wiki](https://github.com/Arvind595/Punchly/wiki/Settings) · [Version history](#version-history) · [Developer changelog](docs/developer-changelog/README.md) · [Maintainer handoff](docs/HANDOFF.md) · [Apache License 2.0](LICENSE)
@@ -70,7 +72,7 @@ Use a separate browser profile or preview port for fixture imports, reset, and r
 
 If an older Punchly preview still opens on a port you reused, open that local address in Chrome DevTools. In **Application → Service workers**, choose **Unregister** for Punchly on that origin, then reload. Unregistering the worker preserves records stored at that address. [Chrome DevTools service worker controls](https://developer.chrome.com/docs/devtools/progressive-web-apps#service-workers)
 
-Run `npm run preview:sounds` to compare every sound pack and listen to your configuration locally. Use the [sound customization guide](docs/UI-SOUNDS.md) to edit the [sound configuration](config/ui-sounds.ts), test your changes, and prepare the bundle for release. Use Node.js 24 or later. The sound bundle is checked in so GitHub Pages can serve the repository root directly.
+Run `npm run preview:config` to review the [app defaults](config/app-defaults.json) and audition the [sound configuration](config/ui-sounds.ts) locally. Use Node.js 24 or later. The [configuration guide](docs/UI-SOUNDS.md) explains how to preview changes and package them for release.
 
 ```sh
 npm ci
@@ -114,4 +116,6 @@ Punchly is distributed under the [Apache License 2.0](LICENSE).
 
 - [SheetJS Community Edition](vendor/SheetJS-LICENSE.txt) and [Google Material Symbols](assets/Material-Symbols-LICENSE.txt) use Apache 2.0.
 - The UISFX runtime uses the [MIT license](vendor/UISFX-LICENSE.txt), and the sound library is [CC0](vendor/UISFX-LICENSE-AUDIO.txt).
-- [Inter](assets/fonts/Inter-OFL.txt), [Manrope](assets/fonts/Manrope-OFL.txt), [Playpen Sans](assets/fonts/PlaypenSans-OFL.txt), [Nunito](assets/fonts/Nunito-OFL.txt), and [Comic Neue](assets/fonts/ComicNeue-OFL.txt) use the SIL Open Font License.
+- The startup loader and the More, sound, and workday controls are adapted from [Uiverse components under the MIT license](assets/UIVERSE-MIT.txt).
+- [Inter](assets/fonts/Inter-OFL.txt), [Manrope](assets/fonts/Manrope-OFL.txt), [Geist](assets/fonts/Geist-OFL.txt), [Playpen Sans](assets/fonts/PlaypenSans-OFL.txt), [Nunito](assets/fonts/Nunito-OFL.txt), and [Comic Neue](assets/fonts/ComicNeue-OFL.txt) use the SIL Open Font License.
+- The logo lettering uses [Momo Signature](assets/fonts/MomoSignature-OFL.txt).

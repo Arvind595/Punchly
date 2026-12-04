@@ -63,7 +63,7 @@ const HistoryView = (() => {
       const visible = filteredHistory(now);
       window.getVisibleHistory = () => visible;
       if (document.getElementById('history-view').hidden) { updateExport(visible); return; }
-      const renderKey = JSON.stringify([visible, today, settings.clockFormat, historySearch.value, historyFilter.value]);
+      const renderKey = JSON.stringify([visible, today, settings.clockFormat, settings.lateEntryTime, historySearch.value, historyFilter.value]);
       if (renderKey === lastHistoryRender) { updateExport(visible); return; }
       lastHistoryRender = renderKey;
       const body = document.getElementById('historyTableBody'); body.replaceChildren();
@@ -94,7 +94,10 @@ const HistoryView = (() => {
         const amount = document.createElement('td');
         amount.textContent = Shift.isHoliday(record.mode, record.punches) || record.entryStatus === 'No punch' ? '—' : formatDuration(record.totalMinutes || 0);
         tr.append(amount);
-        const status = document.createElement('td'); status.textContent = Shift.recordStatus(record, settings.workdays); tr.append(status);
+        const status = document.createElement('td');
+        const summary = Shift.recordStatus(record, settings.workdays);
+        status.textContent = Shift.isLateEntry(record, settings.lateEntryTime) ? `Late entry · ${summary}` : summary;
+        tr.append(status);
         const actions = document.createElement('td'); actions.className = 'action-cell';
         const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'btn-text icon-button';
         edit.append(Icons.make('edit'), 'Edit');

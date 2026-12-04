@@ -1,31 +1,31 @@
 import { readFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
+import { packageDefaults } from './app-defaults.mjs'
 
 const root = new URL('./sound-preview/', import.meta.url)
 const files = new Map([
-  ['/', ['index.html', 'text/html']],
-  ['/style.css', ['style.css', 'text/css']],
+  ['/__config/', ['index.html', 'text/html']],
+  ['/__config/style.css', ['style.css', 'text/css']],
 ])
 const headers = {
   'Cache-Control': 'no-store',
   'Content-Security-Policy':
-    "default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
 }
 
-const server = createServer(async (request, response) => {
-  const pathname = new URL(request.url, 'http://127.0.0.1').pathname
-  if (
-    request.method !== 'GET' ||
-    (pathname !== '/preview.js' && !files.has(pathname))
-  ) {
-    response.writeHead(404, headers).end()
+export async function serveConfigPreview(pathname, response) {
+  if (pathname === '/__config/defaults.json') {
+    try {
+      const { settings } = await packageDefaults()
+      response.writeHead(200, { ...headers, 'Content-Type': 'application/json' }).end(JSON.stringify(settings))
+    } catch (error) {
+      response.writeHead(500, headers).end(error.message)
+    }
     return
   }
-
-  if (pathname === '/preview.js') {
+  if (pathname === '/__config/preview.js') {
     let script
     try {
       const result = await build({
@@ -50,6 +50,10 @@ const server = createServer(async (request, response) => {
     return
   }
 
+  if (!files.has(pathname)) {
+    response.writeHead(404, headers).end()
+    return
+  }
   try {
     const [file, type] = files.get(pathname)
     const body = await readFile(new URL(file, root))
@@ -58,15 +62,19 @@ const server = createServer(async (request, response) => {
       .end(body)
   } catch (error) {
     console.error(error.message)
-    response.writeHead(500, headers).end('Could not open the sound preview.')
+    response.writeHead(500, headers).end('Could not open the configuration preview.')
   }
-})
+}
 
-server.listen(0, '127.0.0.1', () => {
-  console.log(
-    `Open http://127.0.0.1:${server.address().port}/ to preview Punchly sounds.`,
-  )
-  console.log(
-    'Refresh after editing config/ui-sounds.ts. Press Ctrl+C to stop.',
-  )
-})
+export async function buildPreviewSoundBundle() {
+  const result = await build({
+    entryPoints: [fileURLToPath(new URL('../src/ui-sounds.ts', import.meta.url))],
+    bundle: true,
+    minify: true,
+    target: 'es2020',
+    format: 'iife',
+    globalName: 'UiSounds',
+    write: false,
+  })
+  return result.outputFiles[0].text
+}

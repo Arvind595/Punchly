@@ -36,7 +36,7 @@ const Setup = (() => {
     return name === await defaultProfileName();
   }
 
-  function connect(settings, onDone) {
+  function connect(settings, onDone, previewTheme) {
     const setupDialog = document.getElementById('setupDialog');
     const form = document.getElementById('setupForm');
     const skipConfirmation = document.getElementById('setupSkipPane');
@@ -78,6 +78,7 @@ const Setup = (() => {
       const quotas = settings.leaveQuotas[quotaYear];
       for (const [type, field] of quotaFields) field.value = quotas?.[type] ?? '';
       if (!form.elements.theme.value) form.elements.theme.value = 'light';
+      previewTheme();
     }
 
     function showStep() {
@@ -113,6 +114,7 @@ const Setup = (() => {
         chosen.profileNameSource = 'user';
       }
       const saved = Storage.finishSetup(chosen);
+      previewTheme();
       onDone(chosen, saved, respond);
       form.hidden = position.hidden = skipConfirmation.hidden = true;
       complete.hidden = false;
@@ -182,6 +184,7 @@ const Setup = (() => {
       dismissSetup();
     }, true);
     skip.addEventListener('click', showSkipConfirmation);
+    form.elements.theme.addEventListener('change', () => previewTheme(form.elements.theme.value));
     back.addEventListener('click', () => {
       index--;
       showStep();

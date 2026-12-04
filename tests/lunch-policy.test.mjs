@@ -79,7 +79,7 @@ test('minimum deduction works across midnight and respects a zero limit', () => 
   assert.equal(zero.lunchDeduction, 30)
 })
 
-test('settings and backups preserve the option and missing settings default to on', () => {
+test('settings and backups preserve the option and use the packaged default when missing', () => {
   const data = new Map()
   const localStorage = {
     getItem: key => data.get(key) ?? null,
@@ -89,7 +89,8 @@ test('settings and backups preserve the option and missing settings default to o
   const browser = { Shift, localStorage, Audit: { valid: () => true }, console }
   runInNewContext(readFileSync('js/storage.js', 'utf8') + '\nthis.Storage = Storage', browser)
   const { Storage } = browser
-  assert.equal(Storage.getSettings().minimumLunch, true)
+  const { minimumLunch } = JSON.parse(readFileSync('config/app-defaults.json', 'utf8'))
+  assert.equal(Storage.getSettings().minimumLunch, minimumLunch)
   Storage.saveSettings({ ...Storage.getSettings(), minimumLunch: false })
   assert.equal(Storage.getSettings().minimumLunch, false)
   Storage.saveSettings({ ...Storage.getSettings(), minimumLunch: true })
@@ -108,5 +109,5 @@ test('settings and backups preserve the option and missing settings default to o
   assert.equal(Storage.getHistory()[0].lunchDeductionMinutes, 45)
   assert.equal(Storage.getHistory()[0].minimumLunch, true)
   Storage.importSettings({ format: 'punchly-settings', version: 1, settings: {} })
-  assert.equal(Storage.getSettings().minimumLunch, true)
+  assert.equal(Storage.getSettings().minimumLunch, minimumLunch)
 })

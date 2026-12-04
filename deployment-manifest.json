@@ -1,6 +1,6 @@
 {
-  "version": 41,
-  "cache": "punchly-static-v41-3a5fdf609972",
+  "version": 42,
+  "cache": "punchly-static-v42-1a39f5563685",
   "assets": {
     "LICENSE": {
       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -110,6 +110,10 @@
       "sha256": "8c48541897a7bf8125c454abfd2406abdbf9d4d2b0213f6fefdaef4feb0198a3",
       "bytes": 30012
     },
+    "assets/fonts/geist-variable.woff2": {
+      "sha256": "2ffebe993e969069a9789d15164b7715d42491b5835516c5e3b935d5f81b05f1",
+      "bytes": 69760
+    },
     "assets/fonts/inter-bold.woff": {
       "sha256": "0f602bf3f95ae35c102ceac21f79c887a9e4ebae42af6566346fb47a9048d62d",
       "bytes": 30688
@@ -170,17 +174,37 @@
       "sha256": "54ade48da41eda2eb9b11d7a8328344c9f04c162011fb2f826fdd4651109261f",
       "bytes": 289644
     },
+    "assets/punchly-install-circle-192.png": {
+      "sha256": "338a5d24e68a96567b21689fa1e4370416c1a720beff6f7226c2cfbca2d2a485",
+      "bytes": 19441
+    },
+    "assets/punchly-install-circle-512.png": {
+      "sha256": "65dc60814f74d899ab5d804042be296da3f963a53090fc5b8fd6fa23b857cd30",
+      "bytes": 48287
+    },
+    "assets/punchly-install-maskable-192.png": {
+      "sha256": "9db1c8acef8a2c55e97438ab1fd09d3d6e90e1093784a043bf14178bb505d14b",
+      "bytes": 12096
+    },
+    "assets/punchly-install-maskable-512.png": {
+      "sha256": "7328facc16669979bed0671c8bf623cb0a2cc7de90138e10e0aa9eece3337822",
+      "bytes": 36513
+    },
+    "assets/punchly-neon.svg": {
+      "sha256": "e3d50c290ee8d9eccd8facb94ed37f2357002f7d83bb3ab16b0c25ec0db535e8",
+      "bytes": 10300
+    },
     "css/style.css": {
-      "sha256": "da1f722eb7f50d9f3deb75940d7e5fcc5fec16ff3b6d1f3834fa0290dcaeb36f",
-      "bytes": 60614
+      "sha256": "3093c51149a800b094fd9af6f1a244b8ccf8871e849e9b3698a6a245e829e3fc",
+      "bytes": 67074
     },
     "js/app-tools.js": {
-      "sha256": "f1e98bcda0f2ad375442f6292b8da2f7d4d950a3c101eff048acd9ed114e041d",
-      "bytes": 24948
+      "sha256": "731103048a701fc38e2350408e7e9ccde6c3e17ff4c1cf0b76b94fe36851dcf8",
+      "bytes": 23499
     },
     "js/app.js": {
-      "sha256": "f94d611ac7483bd960ff5bebeabfc1963c6b3373877a7351ddf2d210c8a18ef4",
-      "bytes": 67230
+      "sha256": "ec78a07e281af8359187356981fe6a0ff3f019ab5bbcf96e54aba4912807914f",
+      "bytes": 67582
     },
     "js/attendance.js": {
       "sha256": "4ff039b58877f249a34f7acec06bd55ae104658f3af14c916f42cc5e1e51e285",
@@ -215,8 +239,8 @@
       "bytes": 10753
     },
     "js/history-view.js": {
-      "sha256": "be0f0620efc0974eb75f25be062703a27a47046e4846916de4ba1556777d3c52",
-      "bytes": 6768
+      "sha256": "e18bce738763d842d06a3aca997b7b211ab421fc3f27a0786404de73f30cf90d",
+      "bytes": 6922
     },
     "js/holidays.js": {
       "sha256": "c2601db4692c2efa7671e5f693699838dece837d38280800c46afa6f453810c2",
@@ -247,12 +271,12 @@
       "bytes": 2797
     },
     "js/settings.js": {
-      "sha256": "abb5aacf84f5c804efaab9df2fb9af9948ea1e2ac1c01ebaf1f81ec7c52e8c8a",
-      "bytes": 20111
+      "sha256": "f2b88a8fb470d401b10146d6d7009b48808203956dd21b72eae61246c02f6e04",
+      "bytes": 21130
     },
     "js/setup.js": {
-      "sha256": "ac5975f2d7aaa442872399930e9b3bf92598176613b28961e8d867ead92c5120",
-      "bytes": 9354
+      "sha256": "682da59aa4e67e90350efebbe31da7504fa02df1c8683f70024c4247ef248c7a",
+      "bytes": 9511
     },
     "js/shift.js": {
       "sha256": "26bb2c03edf4992b5f358ce0b958fa621296b5f6d2c9614f8eaa7dc851ee7509",
@@ -267,8 +291,8 @@
       "bytes": 8771
     },
     "js/storage.js": {
-      "sha256": "9dc21534fc110703a67d9c880c81d8658793109f23d14b26805d363079256841",
-      "bytes": 35818
+      "sha256": "0a79744660949f2ee066d89d35f26a70668a931f52fa345eaa80eb1c322d3a7a",
+      "bytes": 35991
     },
     "js/today-form.js": {
       "sha256": "6a77fa0d330e40a68f01d4d3ca42349f2d238992f6d67904ae3c4e30930e121a",
@@ -279,8 +303,8 @@
       "bytes": 4720
     },
     "manifest.webmanifest": {
-      "sha256": "59ca960c7c163c5f2c14c6779ed7196fb922f501c42f56c6b3b5877d41b72894",
-      "bytes": 696
+      "sha256": "41ef0fb3396dc2d843ec026e0fe390a159f601650951c653fc422a7927c483e4",
+      "bytes": 786
     },
     "vendor/punchly-sounds.js": {
       "sha256": "dc98fda2ce38928edb38cd057b236ae5cbbbeea133c41f5231b347ef0caf608a",
@@ -291,15 +315,15 @@
       "bytes": 279523
     },
     "index.html": {
-      "sha256": "d5e5ea2fecfc75c5d7ccbc04a722f229dfd62b4164c6278e5f121106227e46a8",
-      "bytes": 84533
+      "sha256": "58583efd972006208dde1039cb634b2dacb3b7332a99d518ba1f386af41324a0",
+      "bytes": 103093
     },
     "service-worker.js": {
-      "sha256": "5c4ba46f148a83b1f6db9da72beb2c3976ce4aec0c31fd8d522fe82891b501dc",
-      "bytes": 8372
+      "sha256": "9857881f8717a844a4ef85c84678498185977e71ebd22d2b7630242d6726567f",
+      "bytes": 8747
     },
     "version.json": {
-      "sha256": "a6ecb656fabdd5274999dc14ce561bcb72e1184e7b5928cc93db337154a34e51",
+      "sha256": "da165a3e0d1c90c7ff509ed38d98377dcba04b2e651da5aca501c0c45a753b08",
       "bytes": 15
     }
   },

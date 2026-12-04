@@ -1,21 +1,25 @@
-# Customize Punchly sounds
+# Configure Punchly defaults and sounds
 
 Edit [`config/ui-sounds.ts`](../config/ui-sounds.ts) to customize Punchly’s sound. Each punch has its own entry under `events`. Opening dialogs, switching tabs, and toggling settings use shared entries.
 
-## Listen locally
+Edit [`config/app-defaults.json`](../config/app-defaults.json) for the packaged appearance, profile placeholders, tracking, leave, reminders, timer, and audio preferences. Use the font name shown in Settings or its internal ID, such as `Manrope` or `manrope`. Use 24-hour `HH:MM` values for times and `0` through `6` for Sunday through Saturday. The file is public with the app. Keep personal profile fields blank. Defaults apply to fresh profiles and settings missing from older profiles or backups.
+
+## Preview locally
 
 From the Punchly folder, use Node.js 24 or later. Run `npm ci` first if dependencies are missing.
 
 ```sh
-npm run preview:sounds
+npm run preview:config
 ```
 
 1. Open the localhost URL printed in the terminal.
 2. Under **Sound catalog**, choose a **Pack** and a **Cue**, then click **Play cue**. The catalog has all 12 packs and 78 cue names from the installed UISFX version.
-3. Under **Configured sounds**, choose an **Event**, a **Season**, and, for a punch, the **Time of day**. **Play event** uses the cue, volume, and speed resolved by the same code as Punchly. The preview volume slider starts at 70%.
-4. Save your changes to `config/ui-sounds.ts`, then refresh the preview. The local server reads the updated file on reload. Use **Stop sound** to stop playback. Loop cues stop automatically after four seconds.
+3. Under **Configured sounds**, choose an **Event**, a **Season**, and, for a punch, the **Time of day**. **Play event** uses the cue, volume, and speed resolved by the same code as Punchly. The preview volume slider starts at the packaged sound volume.
+4. Under **App defaults**, review the settings and open the live app to try them. Refresh after editing either file. Restart the preview for a fresh profile after saving preferences during a test.
 
-Press **Ctrl+C** to stop the server. The preview uses its own localhost port and leaves your Punchly records and preferences alone.
+Press **Ctrl+C** to stop the server or use **Stop sound** to stop an audition. Loop cues stop automatically after four seconds. The preview uses a new localhost port and reads both config files on refresh. `npm run preview:sounds` opens the same page.
+
+`npm run preview` and `npm run preview:date` also read the latest `app-defaults.json` on refresh. Saved settings take precedence, so restart the preview and use the new URL to check fresh defaults. Run preflight when you want to package the defaults into the app for a release.
 
 ## Available packs
 
@@ -66,14 +70,10 @@ node --input-type=module -e "import { packNames, cueNames } from 'uisfx'; consol
 
 ## Test the app before release
 
-Once the sounds are ready, build the browser bundle and open Punchly locally. Test the actual controls for the events you changed. For typing, turn on **Typing sounds** in Settings first.
+Once the defaults and sounds are ready, package them and run the release checks. Preflight runs the tests, builds the sound bundle, synchronizes the defaults and deployment files, and checks the result.
 
 ```sh
-npm run typecheck
-npm test
-npm run build
-npm run release:sync
-npm run release:check
+npm run preflight
 npm run preview
 ```
 
@@ -84,4 +84,4 @@ npm run preview:date -- 25-12-2026 09:30
 npm run preview:date -- 01-01-2027 09:30
 ```
 
-When you publish, include the edited config, `vendor/punchly-sounds.js`, and any updated release files in the same commit so GitHub Pages and the offline cache use the new sounds.
+When you publish, include the edited config files, generated `js/storage.js` and `vendor/punchly-sounds.js`, and any updated release files in the same commit so GitHub Pages and the offline cache use the packaged settings and sounds.

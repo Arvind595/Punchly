@@ -1,6 +1,6 @@
 // BEGIN GENERATED ASSETS
-const RELEASE = 41;
-const CACHE_NAME = 'punchly-static-v41-3a5fdf609972';
+const RELEASE = 42;
+const CACHE_NAME = 'punchly-static-v42-1a39f5563685';
 const APP_ASSETS = [
   "./LICENSE",
   "./analytics-frame.html",
@@ -13,6 +13,7 @@ const APP_ASSETS = [
   "./assets/favicon.svg",
   "./assets/fonts/comic-neue-bold.woff",
   "./assets/fonts/comic-neue-regular.woff",
+  "./assets/fonts/geist-variable.woff2",
   "./assets/fonts/inter-bold.woff",
   "./assets/fonts/inter-regular.woff",
   "./assets/fonts/manrope-bold.woff",
@@ -28,9 +29,14 @@ const APP_ASSETS = [
   "./assets/logo.svg",
   "./assets/punch-countryside.jpg",
   "./assets/punch-holiday.jpg",
-  "./css/style.css?v=da1f722eb7f5",
-  "./js/app-tools.js?v=f1e98bcda0f2",
-  "./js/app.js?v=f94d611ac748",
+  "./assets/punchly-install-circle-192.png",
+  "./assets/punchly-install-circle-512.png",
+  "./assets/punchly-install-maskable-192.png",
+  "./assets/punchly-install-maskable-512.png",
+  "./assets/punchly-neon.svg",
+  "./css/style.css?v=3093c51149a8",
+  "./js/app-tools.js?v=731103048a70",
+  "./js/app.js?v=ec78a07e281a",
   "./js/attendance.js?v=4ff039b58877",
   "./js/audit.js?v=e05731d35e15",
   "./js/backup-crypto.js?v=00305fc4a79f",
@@ -39,7 +45,7 @@ const APP_ASSETS = [
   "./js/export.js?v=2d6e7b70a7c9",
   "./js/folder-backups.js?v=bf4f896186e1",
   "./js/guided-punch.js?v=f95976f75f55",
-  "./js/history-view.js?v=be0f0620efc0",
+  "./js/history-view.js?v=e18bce738763",
   "./js/holidays.js?v=c2601db4692c",
   "./js/icons.js?v=74e70b32813f",
   "./js/leave-balances.js?v=aa5b014e630c",
@@ -47,15 +53,15 @@ const APP_ASSETS = [
   "./js/mobile-timer.js?v=ef5138fb4094",
   "./js/reminders.js?v=ce5471246ff2",
   "./js/settings-layout.js?v=7e52d795a7a4",
-  "./js/settings.js?v=abb5aacf84f5",
-  "./js/setup.js?v=ac5975f2d7aa",
+  "./js/settings.js?v=f2b88a8fb470",
+  "./js/setup.js?v=682da59aa4e6",
   "./js/shift.js?v=26bb2c03edf4",
   "./js/statistics.js?v=6164a658786f",
   "./js/stats-view.js?v=303dc10067b9",
-  "./js/storage.js?v=9dc21534fc11",
+  "./js/storage.js?v=0a7974466094",
   "./js/today-form.js?v=6a77fa0d330e",
   "./js/web-traffic.js?v=1edd3bea8e4f",
-  "./manifest.webmanifest?v=59ca960c7c16",
+  "./manifest.webmanifest?v=41ef0fb3396d",
   "./vendor/punchly-sounds.js?v=dc98fda2ce38",
   "./vendor/xlsx-0.20.3.mini.js"
 ]
@@ -166,6 +172,10 @@ async function loadHolidays(request) {
 async function loadAppPage(request) {
   const cache = await caches.open(CACHE_NAME);
   const offlinePage = await cache.match(entryUrl);
+  const { hostname } = new URL(request.url);
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+  // The active worker already has the matching app shell and its assets.
+  if (offlinePage && !local) return offlinePage;
   const controller = new AbortController();
   const timeout = offlinePage ? setTimeout(() => controller.abort(), 4000) : undefined;
   try {
@@ -174,8 +184,6 @@ async function loadAppPage(request) {
     const releaseTag = `<meta name="punchly-release" content="${RELEASE}">`;
     const html = await response.clone().text();
     if (html.includes(releaseTag)) return response;
-    const { hostname } = new URL(request.url);
-    const local = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
     if (local && !html.includes('<meta name="punchly-release"')) return response;
     return offlinePage || response;
   } catch (error) {

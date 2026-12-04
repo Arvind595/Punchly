@@ -17,40 +17,53 @@ const Storage = (() => {
     if (event.key === null || historyKeys.includes(event.key)) historyCache = null;
   });
   const profileLengths = { displayName: 48, employeeId: 40, employeeEmail: 254, role: 60, department: 60 };
+  // BEGIN GENERATED DEFAULTS
   const defaults = {
-    targetShift: '08:20',
-    lateEntryTime: '09:30',
-    font: 'manrope',
-    avatar: avatarOptions[0][0],
-    profilePhoto: '',
-    profileNameSource: '',
-    birthday: '',
-    leaveQuotas: {},
-    compOffExpiryDays: 0,
-    compactMode: true,
-    mobileHaptics: true,
-    punchAudio: true,
-    soundVolume: 70,
-    typingSounds: false,
-    miniTimerOnTop: true,
-    miniTimerOpacity: 100,
-    mobileTimerEnabled: false,
-    mobileTimerTarget: true,
-    mobileTimerOvertime: false,
-    reminderIn: '',
-    reminderLunchOut: '',
-    reminderLunchReturn: '',
-    reminderOut: '',
-    reminderTarget: false,
-    lunchLimit: 45,
-    minimumLunch: true,
-    theme: 'light',
-    workdays: [1, 2, 3, 4, 5, 6],
-    rounding: 'none',
-    clockFormat: '12',
-    historyRange: 'weekly',
-    ...Object.fromEntries(Object.keys(profileLengths).map(field => [field, '']))
+    "theme": "light",
+    "font": "manrope",
+    "compactMode": true,
+    "clockFormat": "12",
+    "avatar": "fox",
+    "displayName": "",
+    "employeeId": "",
+    "employeeEmail": "",
+    "role": "",
+    "department": "",
+    "profilePhoto": "",
+    "profileNameSource": "",
+    "birthday": "",
+    "targetShift": "08:20",
+    "lateEntryTime": "09:30",
+    "lunchLimit": 45,
+    "minimumLunch": true,
+    "workdays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "rounding": "none",
+    "historyRange": "weekly",
+    "leaveQuotas": {},
+    "compOffExpiryDays": 0,
+    "mobileHaptics": true,
+    "punchAudio": true,
+    "soundVolume": 70,
+    "typingSounds": false,
+    "miniTimerOnTop": true,
+    "miniTimerOpacity": 100,
+    "mobileTimerEnabled": false,
+    "mobileTimerTarget": true,
+    "mobileTimerOvertime": false,
+    "reminderIn": "",
+    "reminderLunchOut": "",
+    "reminderLunchReturn": "",
+    "reminderOut": "",
+    "reminderTarget": false
   };
+  // END GENERATED DEFAULTS
 
   function read(key, fallback) {
     try {
@@ -189,7 +202,7 @@ const Storage = (() => {
     if (!validBirthday(settings.birthday)) settings.birthday = defaults.birthday;
     if (!validCompOffExpiry(settings.compOffExpiryDays)) settings.compOffExpiryDays = defaults.compOffExpiryDays;
     if (settings.leaveQuotas && Object.keys(settings.leaveQuotas).length) settings.leaveQuotas = LeaveBalances.normalizeQuotas(settings.leaveQuotas);
-    else settings.leaveQuotas = defaults.leaveQuotas;
+    else settings.leaveQuotas = {};
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(settings.targetShift) || settings.targetShift === '00:00') settings.targetShift = defaults.targetShift;
     if (!Number.isInteger(settings.lunchLimit) || settings.lunchLimit < 0 || settings.lunchLimit > 720) settings.lunchLimit = defaults.lunchLimit;
     settings.minimumLunch = settings.minimumLunch === true;
@@ -197,7 +210,7 @@ const Storage = (() => {
     if (!['24', '12'].includes(settings.clockFormat)) settings.clockFormat = defaults.clockFormat;
     if (!['weekly', 'monthly', 'yearly', 'all'].includes(settings.historyRange)) settings.historyRange = defaults.historyRange;
     if (settings.font === 'satoshi') settings.font = 'inter';
-    if (!['system', 'manrope', 'inter', 'arial', 'verdana', 'tahoma', 'trebuchet', 'georgia', 'courier',
+    if (!['system', 'manrope', 'geist', 'inter', 'arial', 'verdana', 'tahoma', 'trebuchet', 'georgia', 'courier',
       'playpen-sans', 'nunito', 'comic-neue'].includes(settings.font)) settings.font = defaults.font;
     settings.avatar = oldAvatars.get(settings.avatar) ?? settings.avatar;
     if (!avatarOptions.some(([id]) => id === settings.avatar)) settings.avatar = defaults.avatar;
@@ -220,7 +233,7 @@ const Storage = (() => {
     ['reminderIn', 'reminderLunchOut', 'reminderLunchReturn', 'reminderOut'].forEach(key => {
       if (Shift.parseTime(settings[key]) === null) settings[key] = '';
     });
-    if (!Array.isArray(settings.workdays)) settings.workdays = defaults.workdays;
+    if (!Array.isArray(settings.workdays)) settings.workdays = defaults.workdays.slice();
     else settings.workdays = settings.workdays.filter(day => Number.isInteger(day) && day >= 0 && day <= 6);
     return { ...settings, ...profileDetails(settings) };
   }

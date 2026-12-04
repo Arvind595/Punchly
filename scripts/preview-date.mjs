@@ -1,8 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname } from 'node:path'
+import { previewDefaultsFiles, readPreviewDefaultsAsset } from './app-defaults.mjs'
 
-const [input, time = '09:00', ...extra] = process.argv.slice(2)
+const args = process.argv.slice(2)
+const configPreview = args[0] === '--config'
+const soundPreview = configPreview ? await import('./preview-sounds.mjs') : null
+const [input, time = '09:00', ...extra] = configPreview ? args.slice(1) : args
 const date = /^\d{2}-\d{2}-\d{4}$/.test(input ?? '') ? input.split('-').reverse().join('-') : input
 if (input !== undefined) {
   const calendarDate = new Date(`${date}T00:00:00Z`)
@@ -36,26 +40,41 @@ const clock = date ? `(() => {
 const contentHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
 const server = createServer(async (request, response) => {
   const pathname = new URL(request.url, 'http://127.0.0.1').pathname
+  if (configPreview && request.method === 'GET' && pathname.startsWith('/__config/')) {
+    await soundPreview.serveConfigPreview(pathname, response)
+    return
+  }
   const file = pathname === '/' ? 'index.html' : pathname.slice(1)
+  if (configPreview && file === 'service-worker.js') {
+    response.writeHead(404, contentHeaders).end()
+    return
+  }
   if (!['GET', 'HEAD'].includes(request.method) || (!(clock && file === clockPath) && !assets.has(file))) {
     response.writeHead(404).end()
     return
   }
   try {
-    let body = file === clockPath ? clock : await readFile(new URL(file, root))
+    let body
+    if (previewDefaultsFiles.has(file)) body = await readPreviewDefaultsAsset(file, manifest)
+    else if (configPreview && file === 'vendor/punchly-sounds.js') body = await soundPreview.buildPreviewSoundBundle()
+    else body = file === clockPath ? clock : await readFile(new URL(file, root))
     if (clock && file === 'index.html') {
       body = body.toString().replace('</head>', `<script src="${clockPath}"></script></head>`)
     }
     response.writeHead(200, { ...contentHeaders, 'Content-Type': mimeTypes[extname(file)] ?? 'application/octet-stream' })
     response.end(request.method === 'HEAD' ? undefined : body)
-  } catch {
-    response.writeHead(404).end()
+  } catch (error) {
+    if (error.code === 'ENOENT') response.writeHead(404, contentHeaders).end()
+    else {
+      console.error(error.message)
+      response.writeHead(500, { ...contentHeaders, 'Content-Type': 'text/plain; charset=utf-8' }).end(error.message)
+    }
   }
 })
 
 server.listen(0, '127.0.0.1', () => {
-  const page = date ? '/#today-view' : '/'
-  const preview = date ? `${date} at ${time} local time` : 'Punchly with the current local time'
+  const page = configPreview ? '/__config/' : date ? '/#today-view' : '/'
+  const preview = configPreview ? 'Punchly defaults and sounds' : date ? `${date} at ${time} local time` : 'Punchly with the current local time'
   console.log(`Open http://127.0.0.1:${server.address().port}${page} to preview ${preview}.`)
   console.log('The preview uses its own browser storage. Press Ctrl+C to stop.')
 })

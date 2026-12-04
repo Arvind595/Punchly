@@ -4,6 +4,32 @@ Use an empty browser profile or a private window so the test records stay separa
 
 Run `npm run preview` or `npm run preview:date -- 24-11-2026 09:05` for a temporary localhost port. Test **Reset Punchly** in that preview. Browser-wide cookie and site-data clearing signs you out of other websites.
 
+## Large feature test backup for v42
+
+Use [the feature test backup](Punchly_v42_feature_test_backup_2026-12-03.json) in a disposable browser profile or preview port. It contains **1,672 daily records, 5 archived weekly reports, and 16 drafts**, including deliberately dated future scenarios. Daily history starts in January 2021, with reservations through March 2027. Import through **Settings → Data & backups → Import backup → Replace**. The synthetic profile is **Punchly QA Demo**.
+
+### Check the late-entry cutoff
+
+1. Run `npm run preview:date -- 03-12-2026 19:30` and import the backup.
+2. In **History**, choose **All time**, search for **Cutoff check**, and select **Late entry**. The default cutoff of **9:30 AM** shows December 1, 2, and 3. The November 27 half-day shift is excluded.
+3. Open **Settings → Tracking defaults**, change **Late entry cutoff** to **10:00 AM**, and leave the field. Return to History. The date range and search stay in place. Only December 3 matches. December 2 starts exactly at 10 AM.
+4. Set the record type back to **All records** to verify the late-entry status on the December 3 row. Repeat the filter and select **History search and filters** in Export. CSV and Excel should contain just the one matching row.
+
+### Check other features
+
+| Scenario | Case |
+| --- | --- |
+| Lunch and overtime | Nov 23 skips lunch, Nov 25 records 30 minutes and deducts 45, and Nov 26 records and deducts a full 60 minutes. Nov 26 also has overtime and a multiline note. |
+| Overnight and incomplete shifts | Nov 24 punches out the following morning and totals 8h 20m. Nov 20 has no checkout. Nov 28 has no punches. |
+| Leave, quotas, and comp-off | Nov 16 has an audited change to half-day earned leave. Nov 18 is full-day sick leave. Nov 21 and 29 are worked holidays. Dates shows December reservations and a comp-off reservation on Jan 4, 2027. The 2026 earned-leave quota is 16.25 days. |
+| Statistics and export | Compare weekly, monthly, yearly, all-time, and custom ranges. Try the attendance breakdown, bar, line and pie charts, and classic log. Export PDF, PNG, Excel, CSV, and the holiday calendar. |
+| Working, lunch, and overtime timers | Start separate date previews and import the same backup in each. Use **Dec 4 at 10:30**, **Dec 10 at 13:10**, or **Dec 11 at 18:10**. Try the corresponding punch and Undo. |
+| Other draft states | Preview **Dec 14 at 19:00** for an unsaved completed shift and **Dec 17 at 00:10** for an active overnight draft from Dec 16. |
+| Birthday, holidays, and sounds | Preview Dec 5 for the birthday, Dec 25 for Christmas, or Jan 1, 2027 for New Year. Use `npm run preview:sounds` to audition seasonal and regular sounds. |
+| Backups, setup, and offline | Import the backup again with **Merge** to check for duplicates. Try a password-protected export and restore. Test first setup in a fresh preview, then use a disposable preview to exercise Reset and offline reload. |
+
+The fixture supplies dates, punches, settings, and records. Installation, system notifications, and folder backups require a compatible browser and a separate permission or install check.
+
 ## Large Statistics backup
 
 Import [the Statistics backup](Punchly_v33_statistics_test_backup_2026-11-24.json) using **Settings → Data & backups → Import backup → Replace** in a test profile. It loads **1,089 saved records and 12 drafts** from January 2023 through November 24, 2026.

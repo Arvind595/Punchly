@@ -442,7 +442,8 @@ test('retains mute, volume, and typing preferences across app instances', () => 
     )
     return browsingContext.appStorage
   }
-  assert.equal(storage().getSettings().soundVolume, 70)
+  const { soundVolume } = JSON.parse(readFileSync('config/app-defaults.json', 'utf8'))
+  assert.equal(storage().getSettings().soundVolume, soundVolume)
   assert.equal(storage().getSettings().punchAudio, false)
   storage().saveSettings({
     ...defaults,

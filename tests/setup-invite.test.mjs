@@ -94,7 +94,7 @@ test('app reset requires CONFIRM and a separate Yes while profile deletion uses 
   assert.equal(resets, 1)
 })
 
-test('setup prefills imported lunch settings and quotas, and saves changes for the current year', async () => {
+test('setup previews themes, prefills imported settings, and saves the final choices', async () => {
   const ids = ['setupDialog', 'setupForm', 'setupSkipPane', 'keepSetup', 'confirmSetupSkip',
     'setupHeading', 'setupWelcome', 'setupPosition', 'setupBack', 'setupContinue', 'setupSkip',
     'setupRestore', 'setupBackup', 'setupBackupStatus', 'setupComplete', 'setupDone', 'setupCompleteMessage', 'setupCompleteIcon', 'setupLeaveYear']
@@ -107,6 +107,7 @@ test('setup prefills imported lunch settings and quotas, and saves changes for t
   const year = new Date().getFullYear()
   const settings = { clockFormat: '12', theme: 'light', targetShift: '08:00', lunchLimit: 45, minimumLunch: true, displayName: 'Demo', leaveQuotas: {} }
   let saved
+  const previews = []
   const Storage = {
     profileDetails: value => ({ displayName: value.displayName || '' }),
     needsSetup: () => true,
@@ -118,6 +119,7 @@ test('setup prefills imported lunch settings and quotas, and saves changes for t
     AppTools: { modal: () => ({ open() {}, close() {} }) },
     UiSounds: { feedback: () => () => {}, play() {} },
     window: { importBackupFile: async () => {
+      settings.theme = 'ocean'
       settings.minimumLunch = false
       settings.leaveQuotas = { [year - 1]: { sick: 4 }, [year]: { casual: 3, sick: 2, earned: 1.25 } }
       return true
@@ -125,19 +127,32 @@ test('setup prefills imported lunch settings and quotas, and saves changes for t
   }
   runInNewContext(readFileSync('js/leave-balances.js', 'utf8'), context)
   runInNewContext(readFileSync('js/setup.js', 'utf8') + '\nthis.Setup = Setup', context)
-  const setup = context.Setup.connect(settings, () => {})
+  const setup = context.Setup.connect(settings, () => {}, theme => previews.push(theme))
   setup.open()
   assert.equal(nodes.setupForm.elements.minimumLunch.checked, true)
   assert.equal(nodes.setupLeaveYear.textContent, year)
   assert.equal(nodes.setupForm.elements.casual.value, '')
+  const theme = nodes.setupForm.elements.theme
+  theme.value = 'amoled'
+  theme.handlers.change()
+  assert.equal(previews.at(-1), 'amoled')
+  assert.equal(settings.theme, 'light')
+  assert.equal(saved, undefined)
   nodes.setupBackup.files = [{}]
   await nodes.setupBackup.handlers.change()
+  assert.equal(previews.at(-1), undefined)
+  assert.equal(theme.value, 'ocean')
   assert.equal(nodes.setupForm.elements.minimumLunch.checked, false)
   assert.equal(nodes.setupForm.elements.earned.value, 1.25)
   nodes.setupForm.elements.minimumLunch.checked = true
   nodes.setupForm.elements.casual.value = '0'
   nodes.setupForm.elements.sick.value = ''
+  theme.value = 'dark'
+  theme.handlers.change()
+  assert.equal(previews.at(-1), 'dark')
   for (let i = 0; i < 10; i++) nodes.setupForm.handlers.submit({ preventDefault() {} })
+  assert.equal(saved.theme, 'dark')
+  assert.equal(previews.at(-1), undefined)
   assert.equal(saved.minimumLunch, true)
   assert.equal(saved.lunchLimit, 45)
   assert.deepEqual(JSON.parse(JSON.stringify(saved.leaveQuotas)), { [year - 1]: { sick: 4 }, [year]: { casual: 0, earned: 1.25 } })

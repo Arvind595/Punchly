@@ -8,6 +8,7 @@ const version = JSON.parse(readFileSync('release.json', 'utf8')).version
 function worker(scope = 'https://example.test/Punchly/') {
   const handlers = {}
   const stores = new Map()
+  const requests = []
   const self = {
     registration: { scope }, location: { origin: new URL(scope).origin },
     addEventListener: (name, fn) => { handlers[name] = fn }, skipWaiting: async () => {},
@@ -28,9 +29,12 @@ function worker(scope = 'https://example.test/Punchly/') {
     keys: async () => [...stores.keys()], delete: async name => stores.delete(name),
     match: async request => { for (const data of stores.values()) if (data.has(request.url)) return data.get(request.url); return undefined },
   }
-  const context = { self, caches, URL, Request, Response, AbortController, AbortSignal, setTimeout, clearTimeout, fetch: async () => response }
+  const context = {
+    self, caches, URL, Request, Response, AbortController, AbortSignal, setTimeout, clearTimeout,
+    fetch: async request => { requests.push(request); return response },
+  }
   runInNewContext(readFileSync('service-worker.js', 'utf8') + '\nthis.config = { RELEASE, CACHE_NAME, APP_ASSETS, HOLIDAY_SCENES }', context)
-  return { handlers, stores, config: context.config, caches, self, setResponse: value => { response = value }, fail: () => { failAssets = true } }
+  return { handlers, stores, config: context.config, caches, self, requests, setResponse: value => { response = value }, fail: () => { failAssets = true } }
 }
 
 function dispatch(fn, extras = {}) {
@@ -62,6 +66,25 @@ test('failed install removes its partial cache and mismatched HTML falls back to
   active.setResponse(new Response(`<meta name="punchly-release" content="${version + 1}">`))
   const result = await dispatch(active.handlers.fetch, { request: { method: 'GET', mode: 'navigate', url: 'https://example.test/Punchly/index.html' } })
   assert.ok((await result.text()).includes(`content="${version}"`))
+})
+
+test('hosted repeat launches open the cached page without a network request', async () => {
+  const w = worker()
+  await dispatch(w.handlers.install)
+  w.requests.length = 0
+  for (const url of [w.self.registration.scope, w.self.registration.scope + 'index.html']) {
+    const result = await dispatch(w.handlers.fetch, { request: { method: 'GET', mode: 'navigate', url } })
+    assert.match(await result.text(), new RegExp(`content="${version}"`))
+  }
+  assert.equal(w.requests.length, 0)
+})
+
+test('hosted navigation can recover from a missing app shell over the network', async () => {
+  const w = worker()
+  const request = { method: 'GET', mode: 'navigate', url: w.self.registration.scope + 'index.html' }
+  const page = await dispatch(w.handlers.fetch, { request })
+  assert.match(await page.text(), new RegExp(`content="${version}"`))
+  assert.deepEqual(w.requests, [request])
 })
 
 test('on loopback a reused port can serve another project while Punchly still works offline', async () => {

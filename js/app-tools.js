@@ -40,47 +40,10 @@ const AppTools = (() => {
     };
   }
 
-  function connectStartup(version) {
-    const screen = byId('startupScreen');
-    const profile = byId('startupProfile');
-    const update = byId('startupUpdate');
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const minVisible = reducedMotion ? 0 : 600;
-    byId('startupVersion').textContent = `v${version}`;
-
-    function profileReady(displayName) {
-      profile.textContent = displayName ? `Profile ready · ${displayName}` : 'Local profile ready';
-      profile.dataset.state = 'done';
-      update.dataset.state = 'active';
-      update.hidden = false;
-    }
-
-    function finish(initialUpdate, onReveal) {
-      function revealApp() {
-        byId('startupNotice').hidden = true;
-        screen.hidden = true;
-        document.documentElement.removeAttribute('data-app-starting');
-        onReveal?.();
-      }
-
-      // Continue checking in the background if the update server is slow.
-      const deadline = window.setTimeout(revealApp, 1200);
-      initialUpdate.then(result => {
-        if (screen.hidden) return;
-        update.textContent = {
-          current: 'Latest version checked',
-          ready: 'An update is available',
-          offline: 'Opening offline',
-          local: 'Opening local copy'
-        }[result] || 'Opening Punchly';
-        update.dataset.state = result === 'offline' ? 'offline' : 'done';
-        window.clearTimeout(deadline);
-        const elapsed = performance.now() - Number(screen.dataset.startedAt);
-        window.setTimeout(revealApp, Math.max(0, minVisible - elapsed));
-      });
-    }
-
-    return { profileReady, finish };
+  function finishStartup() {
+    byId('startupNotice').hidden = true;
+    byId('startupScreen').hidden = true;
+    document.documentElement.removeAttribute('data-app-starting');
   }
 
   function connectUpdates(version, notify) {
@@ -616,5 +579,5 @@ const AppTools = (() => {
     });
   }
 
-  return { modal, connectStartup, connectUpdates, showReleaseNotice, connectStorageProtection, connectHelp, connectInvite, connectPhoto, validatePhotoFile, compactSavedPhoto, connectReset };
+  return { modal, finishStartup, connectUpdates, showReleaseNotice, connectStorageProtection, connectHelp, connectInvite, connectPhoto, validatePhotoFile, compactSavedPhoto, connectReset };
 })();

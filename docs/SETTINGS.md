@@ -1,6 +1,6 @@
 # Punchly Settings
 
-This guide covers Punchly v40. Check the version number next to the app name if a control or behavior differs.
+This guide covers Punchly v42. Check the version number next to the app name if a control or behavior differs.
 
 Open **Settings** in the desktop navigation or under **More** on mobile. On desktop, choose a section from the sidebar. On mobile, expand a section in the list. Settings are saved to the current browser profile. Use **Export settings** to copy them to another device, or **Export backup** to include attendance records.
 
@@ -9,12 +9,12 @@ Open **Settings** in the desktop navigation or under **More** on mobile. On desk
 | Setting | What it controls |
 |---|---|
 | App theme | **Match device** follows the operating system’s light and dark preference. The light themes are Periwinkle, Ocean, Mint, Peach, Berry, Marigold, Champagne, and Lavender. The dark themes are Midnight, Lagoon, Ember, Graphite, AMOLED Black, and Forest. The default is Periwinkle. |
-| Font | Choose System, Manrope, Inter, Arial, Verdana, Tahoma, Trebuchet MS, Georgia, Courier New, Playpen Sans, Nunito, or Comic Neue. Punchly defaults to Manrope. Bundled fonts work offline, and system font choices use the fonts available on your device. |
+| Font | Choose System, Manrope, Geist, Inter, Arial, Verdana, Tahoma, Trebuchet MS, Georgia, Courier New, Playpen Sans, Nunito, or Comic Neue. Inter uses compact desktop typography. The packaged default comes from the [app configuration](../config/app-defaults.json). Bundled fonts work offline. |
 | Compact mode | On by default. Reduces secondary detail around Punch and Today, and shows only the attendance legend colors used in the selected month. Turn it off to see the full legend and expanded detail. Use **Show shift details** in Today to expand the editor while keeping Compact mode on. |
 | Mobile haptics | On by default. Uses short vibrations for presses on supported touch devices. Browser and device settings control vibration availability. |
-| In-app audio | On by default. Plays cues for actions such as punching, saving, and errors. Christmas Day and New Year’s Day use different sound packs based on local time. Browsers generally require a tap or key press before allowing audio. Device alerts use separate permission. |
-| Sound volume | Adjusts app audio from 0% to 100%. The default is 70%. |
-| Typing sounds | Off by default. Adds a typing cue when in-app audio is enabled. |
+| Speaker icon | Mutes or unmutes sound effects for actions such as punching, saving, and errors. Christmas Day and New Year’s Day use different sound packs based on local time. Browsers generally require a tap or key press before allowing audio. Device alerts use separate permission. |
+| SFX volume | Adjusts sound effects from 0% to 100%. The default is 70%. |
+| Typing sounds | Off by default. Adds a typing cue when sound effects are enabled. |
 | Motion | Follows your device’s reduced-motion setting automatically. |
 
 ## Profile
@@ -35,7 +35,7 @@ Open **Settings** in the desktop navigation or under **More** on mobile. On desk
 |---|---|
 | Daily work target | The full-day net working time. The default is 8h 20m and excludes lunch. A half day uses half the target, rounded up to the next minute when needed. |
 | Lunch limit | The expected lunch length in minutes. The default is 45. It helps estimate checkout and flag long breaks. |
-| Late entry cutoff | Defaults to 9:30 AM. History’s **Late entry** filter includes full-day shifts with a first punch strictly after the current cutoff. It uses the punch time even if the time was entered or edited later. |
+| Late entry cutoff | Defaults to 9:30 AM and saves when changed. History flags full-day shifts with a first punch strictly after the cutoff. The **Late entry** filter and exports using History filters use the same rule. |
 | Always deduct at least the lunch limit on full days | On by default. With a 45-minute limit, a 30-minute break deducts 45 minutes and a 60-minute break deducts 60. Turn it off to deduct actual break time on full days. Half days have no lunch deduction. New and unfinished shifts use the current setting, while saved completed shifts keep their recorded policy. |
 | Time format | Choose 12 hour or 24 hour for clock labels. The default is 12 hour. |
 | Starting history range | The initial range for History and Statistics. Choose This week, This month, This year, or All time. The default is This week. Change the range on either page for a specific review. |

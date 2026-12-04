@@ -64,13 +64,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('appVersion').textContent = `v${version}`;
   document.title = `Punchly v${version} | Time Tracker`;
 
-  const startup = AppTools.connectStartup(version);
   Icons.init();
   const emptyScene = JSON.parse(document.getElementById('bundledHolidayScenes').textContent).sunday?.evening;
   if (emptyScene) document.documentElement.style.setProperty('--empty-scene', `url("${new URL(emptyScene, document.baseURI).href}")`);
   const settingsSections = SettingsLayout.connect(handheld, () => miniTimer?.close(), () => setTabMenu(false));
   AppTools.connectStorageProtection();
-  const initialUpdate = AppTools.connectUpdates(version, toast);
   AppTools.connectHelp(version);
   AppTools.connectInvite(toast);
   const dayTypeDialog = AppTools.modal('firstPunchDialog', () => {
@@ -81,7 +79,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
   const preferences = Preferences.connect(settings, { notify: toast, onChange: applyPreferences });
-  startup.profileReady(settings.displayName);
   const folderBackups = FolderBackups.connect(window.createFolderBackup, window.requestFolderBackupPassword, () => {
     Storage.markBackup();
     window.dispatchEvent(new Event('punchly:backup-exported'));
@@ -160,6 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
       Object.assign(settings, Storage.getSettings());
       preferences.refresh();
       if (wasWorkingSunday !== settings.workdays.includes(0)) refreshScheduledDay();
+      updateHistory();
       updateStatistics();
       syncMobileTimer();
     }
@@ -178,7 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
     applyPreferences('tracking');
     if (!saved) toast('Setup choices are available for this session. Browser storage is unavailable.');
     respond(saved ? 'setup.complete' : 'setup.error');
-  });
+  }, preferences.previewTheme);
 
   function reopenAfterReset() {
     UiSounds.silence();
@@ -239,7 +237,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   function activateTab(tab, updateLocation = true, keepMenu = false, withSound = updateLocation) {
     const changed = tab.getAttribute('aria-selected') !== 'true';
-    if (changed) UiSounds.leaveView();
+    if (changed) {
+      UiSounds.leaveView();
+      if (!document.getElementById('toastUndo').hidden) dismissToast();
+    }
     tabs.forEach(item => { const active = item === tab; item.classList.toggle('active', active); item.setAttribute('aria-selected', String(active)); });
     if (keepMenu) updateTabFocus(); else setTabMenu(false);
     document.querySelectorAll('.tab-pane').forEach(pane => { const active = pane.id === tab.dataset.target; pane.classList.toggle('active', active); pane.hidden = !active; });
@@ -322,14 +323,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function applyPreferences(section) {
+  function applyPreferences(section, changedHistoryDefault = true) {
     if (section === 'miniTimerOnTop') {
       miniTimer.applyOnTop();
       return;
     }
+    if (section === 'late-entry') {
+      updateHistory();
+      return;
+    }
     if (section === 'tracking') {
       if (!hasShiftTarget && !dayInputs.some(input => input.value)) shiftTarget.value = settings.targetShift;
-      historyRange.value = settings.historyRange;
+      if (changedHistoryDefault) historyRange.value = settings.historyRange;
       refreshScheduledDay();
       refreshDayLogs();
     }
@@ -1375,12 +1380,15 @@ document.addEventListener('DOMContentLoaded', () => {
     el.classList.toggle('has-action', Boolean(undo));
     el.classList.add('visible');
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => {
-      el.classList.remove('visible');
-      action.hidden = true;
-      action.onclick = null;
-    }, undo ? 12000 : 3200);
+    toast.timer = setTimeout(dismissToast, undo ? 12000 : 3200);
     if (cue) UiSounds.play(cue);
+  }
+  function dismissToast() {
+    clearTimeout(toast.timer);
+    document.getElementById('toast').classList.remove('visible', 'has-action');
+    const action = document.getElementById('toastUndo');
+    action.hidden = true;
+    action.onclick = null;
   }
   window.showPunchlyToast = toast;
   function toMinutes(value) { return Shift.parseTime(value) ?? 0; }
@@ -1397,9 +1405,11 @@ document.addEventListener('DOMContentLoaded', () => {
   holidayFeed.refresh();
   window.addEventListener('online', () => holidayFeed.refresh(true));
   document.getElementById('refreshPage').addEventListener('click', () => holidayFeed.refresh(true));
-  startup.finish(initialUpdate, () => {
-    const returning = !Storage.needsSetup();
-    AppTools.showReleaseNotice(version, returning);
-    if (!returning) setup.open();
+  AppTools.finishStartup();
+  requestAnimationFrame(() => {
+    window.setTimeout(() => AppTools.connectUpdates(version, toast), 0);
   });
+  const returning = !Storage.needsSetup();
+  AppTools.showReleaseNotice(version, returning);
+  if (!returning) setup.open();
 });
