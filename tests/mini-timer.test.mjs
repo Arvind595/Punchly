@@ -15,17 +15,20 @@ test('countdown follows the estimated checkout including overnight shifts and st
   assert.equal(context.MiniTimer.countdown(result, null, now), '—')
 })
 
-test('mini timer refreshes each second and copies theme colors to its floating window', async () => {
+test('mini timer uses the app stylesheet and follows live appearance changes in its floating window', async () => {
   const nodes = Object.fromEntries(['miniTimerToggle', 'miniTimer', 'miniTimerClose', 'miniTimerOpen', 'miniTimerWorked', 'miniTimerTarget', 'miniTimerCountdown',
     'miniTimerCounterLabel', 'miniTimerStatus', 'miniTimerNote'].map(id => [id, {
     hidden: id === 'miniTimer', handlers: {}, style: {}, addEventListener(name, fn) { this.handlers[name] = fn }, setAttribute() {}, focus() {},
   }]))
   nodes.miniTimer.parentNode = { append() {} }
-  const copied = {}
+  nodes.appStyles = { href: 'https://punchly.test/css/style.css?v=current' }
+  const appTheme = { '--app-font': 'Manrope, sans-serif', '--accent-color': '#5546cc' }
+  const appRoot = { dataset: { theme: 'light', colorMode: 'light', font: 'manrope' }, style: { getPropertyValue: key => appTheme[key] ?? '' } }
   const makePopup = () => ({
     closed: false,
-    document: { documentElement: { style: { setProperty: (key, value) => { copied[key] = value } } },
-      createElement: () => ({}), head: { append() {} }, body: { append() {} } },
+    document: { documentElement: { dataset: {}, style: { setProperty(key, value) { this[key] = value } } },
+      createElement: tag => ({ tag, handlers: {}, setAttribute() {}, addEventListener(name, fn) { this.handlers[name] = fn } }),
+      head: { append(sheet) { this.sheet = sheet } }, body: { append() {} } },
     addEventListener() {}, close() { this.closed = true },
   })
   const windows = []
@@ -36,13 +39,12 @@ test('mini timer refreshes each second and copies theme colors to its floating w
   let intervals = 0
   const preferences = { miniTimerOnTop: true, miniTimerOpacity: 80 }
   const context = {
-    document: { getElementById: id => nodes[id], documentElement: {} },
+    document: { getElementById: id => nodes[id], documentElement: appRoot },
     window: { documentPictureInPicture: { requestWindow: async () => {
       const popup = makePopup()
       windows.push(popup)
       return popup
     } }, addEventListener() {} },
-    getComputedStyle: () => ({ getPropertyValue: key => `theme:${key}` }),
     setInterval: fn => { tick = fn; return ++intervals }, clearInterval: () => { cleared = true },
   }
   runInNewContext(readFileSync('js/mini-timer.js', 'utf8') + '\nthis.MiniTimer = MiniTimer', context)
@@ -50,8 +52,13 @@ test('mini timer refreshes each second and copies theme colors to its floating w
     openMain: () => { returnedToPunch = true }, snapshot: () => ({ worked: '2h', target: '5 PM', countdown, status: 'Working', note: '' }) })
   await nodes.miniTimerToggle.handlers.click()
   assert.equal(nodes.miniTimerCountdown.textContent, '1h 00m 00s')
-  assert.equal(copied['--surface-color'], 'theme:--surface-color')
-  assert.equal(copied['--accent-color'], 'theme:--accent-color')
+  const floating = windows[0].document
+  assert.equal(floating.head.sheet.tag, 'link')
+  assert.equal(floating.head.sheet.rel, 'stylesheet')
+  assert.equal(floating.head.sheet.href, nodes.appStyles.href)
+  assert.equal(floating.documentElement.dataset.font, 'manrope')
+  assert.equal(floating.documentElement.style['--app-font'], 'Manrope, sans-serif')
+  assert.equal(floating.documentElement.style['--accent-color'], '#5546cc')
   assert.equal(nodes.miniTimer.style.opacity, .8)
   assert.equal(nodes.miniTimerStatus.textContent, 'Working')
   nodes.miniTimerOpen.handlers.click()
@@ -59,6 +66,14 @@ test('mini timer refreshes each second and copies theme colors to its floating w
   countdown = '0h 59m 59s'
   tick()
   assert.equal(nodes.miniTimerCountdown.textContent, countdown)
+  Object.assign(appRoot.dataset, { theme: 'forest', colorMode: 'dark', font: 'fredoka' })
+  Object.assign(appTheme, { '--app-font': 'Fredoka, sans-serif', '--accent-color': '#abdec0' })
+  timer.refresh()
+  assert.equal(floating.documentElement.dataset.theme, 'forest')
+  assert.equal(floating.documentElement.dataset.colorMode, 'dark')
+  assert.equal(floating.documentElement.dataset.font, 'fredoka')
+  assert.equal(floating.documentElement.style['--app-font'], 'Fredoka, sans-serif')
+  assert.equal(floating.documentElement.style['--accent-color'], '#abdec0')
   preferences.miniTimerOnTop = false
   await timer.applyOnTop()
   assert.equal(windows[0].closed, true)
@@ -70,8 +85,10 @@ test('mini timer refreshes each second and copies theme colors to its floating w
   assert.equal(nodes.miniTimer.hidden, false)
   assert.equal(intervals, 1)
 
-  timer.close()
+  windows[1].document.head.sheet.handlers.error()
   assert.equal(windows[1].closed, true)
+  assert.equal(nodes.miniTimer.hidden, false)
+  timer.close()
   await timer.applyOnTop()
   assert.equal(windows.length, 2)
   preferences.miniTimerOnTop = false

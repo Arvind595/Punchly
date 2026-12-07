@@ -34,17 +34,20 @@ const Preferences = (() => {
   const fonts = [
     ['system', 'System', 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif'],
     ['manrope', 'Manrope', 'Manrope, "Segoe UI", Arial, sans-serif'],
-    ['geist', 'Geist', 'Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'],
-    ['inter', 'Inter', 'Inter, "Segoe UI", Arial, sans-serif'],
     ['arial', 'Arial', 'Arial, Helvetica, sans-serif'],
-    ['verdana', 'Verdana', 'Verdana, Geneva, sans-serif'],
-    ['tahoma', 'Tahoma', 'Tahoma, Verdana, sans-serif'],
     ['trebuchet', 'Trebuchet MS', '"Trebuchet MS", Arial, sans-serif'],
     ['georgia', 'Georgia', 'Georgia, "Times New Roman", serif'],
     ['courier', 'Courier New', '"Courier New", Courier, monospace'],
     ['playpen-sans', 'Playpen Sans', '"Playpen Sans", "Segoe UI", Arial, sans-serif'],
     ['nunito', 'Nunito', 'Nunito, "Segoe UI", Arial, sans-serif'],
-    ['comic-neue', 'Comic Neue', '"Comic Neue", "Segoe UI", Arial, sans-serif']
+    ['comic-neue', 'Comic Neue', '"Comic Neue", "Segoe UI", Arial, sans-serif'],
+    ['itim', 'Itim', 'Itim, "Segoe UI", Arial, sans-serif'],
+    ['mali', 'Mali', 'Mali, "Segoe UI", Arial, sans-serif'],
+    ['delius', 'Delius', 'Delius, "Segoe UI", Arial, sans-serif'],
+    ['handlee', 'Handlee', 'Handlee, "Segoe UI", Arial, sans-serif'],
+    ['fredoka', 'Fredoka', 'Fredoka, "Segoe UI", Arial, sans-serif'],
+    ['sora', 'Sora', 'Sora, "Segoe UI", Arial, sans-serif'],
+    ['zodiak', 'Zodiak', 'Zodiak, Georgia, "Times New Roman", serif']
   ];
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)');

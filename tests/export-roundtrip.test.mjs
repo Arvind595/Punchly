@@ -27,11 +27,11 @@ function environment() {
   const values = new Map()
   const blobs = []
   const lines = []
-  let workbookBytes
+  const statusColors = new Map()
   const nodes = { exportChangeLogs: { checked: true }, exportExcel: { setAttribute() {}, removeAttribute() {} }, exportStatus: {} }
   const png = readFileSync('assets/icon-192.png').toString('base64')
   const jpeg = readFileSync('assets/punch-countryside.jpg').toString('base64')
-  const canvas = { getContext: () => ({ fillRect() {}, fillText: text => lines.push(text), measureText: value => ({ width: value.length * 7 }) }),
+  const canvas = { getContext: () => ({ fillRect() {}, fillText(text) { lines.push(text); statusColors.set(text, this.fillStyle) }, measureText: value => ({ width: value.length * 7 }) }),
     toDataURL: type => `data:${type};base64,${type === 'image/jpeg' ? jpeg : png}`,
     toBlob: (done, type) => done(new Blob([Buffer.from(png, 'base64')], { type })),
   }
@@ -41,22 +41,28 @@ function environment() {
     URL: { createObjectURL: blob => { blobs.push(blob); return 'blob:report' }, revokeObjectURL() {} },
     document: { getElementById: id => nodes[id], querySelector: () => ({ content: '30' }),
       createElement: type => type === 'canvas' ? canvas : { click() {} } },
-    window: { dispatchEvent() {}, showPunchlyToast() {}, XLSX: { ...XLSX, writeFile: book => { workbookBytes = XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) } } },
+    window: { dispatchEvent() {}, showPunchlyToast() {}, XLSX },
+    BackupCrypto: { available: () => false },
+    ExportDelivery: {
+      chooseEncryption: async () => false,
+      prepareReport(make) { return make((...args) => this.offer(...args), undefined, () => {}) },
+      async offer(content, name, type) { blobs.push(new Blob([content], { type })); return 'download' },
+    },
     UiSounds: { feedback: () => () => {}, startLoading: () => () => {}, play() {} },
     Setup: { isDeviceProfile: async () => false }, Charts: { exportChart: () => canvas },
   }
-  for (const name of ['shift', 'holidays', 'audit', 'storage']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), context)
+  for (const name of ['shift', 'holidays', 'audit', 'storage', 'export-workbook']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), context)
   runInNewContext('this.Storage = Storage', context)
   context.Storage.importBackup(backup, false)
   context.window.getExportRecords = () => context.Storage.getHistory().slice(0, 2)
   runInNewContext(readFileSync('js/export.js', 'utf8'), context)
-  return { context, blobs, lines, workbook: () => workbookBytes }
+  return { context, blobs, lines, statusColors }
 }
 
-test('the holiday PNG prints weekdays and day-month-year dates', () => {
+test('the holiday PNG prints weekdays and day-month-year dates', async () => {
   const e = environment()
   const format = new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' })
-  e.context.window.exportHolidayCalendar('2026')
+  await e.context.window.exportHolidayCalendar('2026')
   assert.deepEqual(e.lines.slice(4, 7), ['26-01-2026', format.format(new Date('2026-01-26T00:00Z')), 'Republic Day'])
   assert.equal(e.blobs[0].type, 'image/png')
 })
@@ -72,7 +78,7 @@ test('CSV and Excel reports can be read back with their records and change logs'
   assert.ok(rows[1][rows[0].indexOf('Notes')].includes(backup.history[0].notes))
   assert.equal(JSON.parse(rows[1][rows[0].indexOf('Change log (JSON)')])[0].at, backup.history[0].audit.events[0].at)
   await e.context.window.exportVisibleExcel()
-  const book = XLSX.read(e.workbook(), { type: 'buffer', cellDates: true })
+  const book = XLSX.read(await e.blobs.at(-1).arrayBuffer(), { type: 'array', cellDates: true })
   assert.deepEqual(book.SheetNames, ['Timesheet', 'Change log'])
   const timesheet = book.Sheets.Timesheet
   const raw = XLSX.utils.sheet_to_json(timesheet, { header: 1, defval: '' })
@@ -134,4 +140,39 @@ test('downloaded JSON backup can be parsed, validated, and restored', async () =
   assert.equal(exported.history.length, backup.history.length)
   assert.equal(e.context.Storage.lastBackup() !== '', true)
   assert.equal(e.context.Storage.importBackup(exported, false), backup.history.length)
+})
+
+test('PDF includes unpunched working days and prints attendance statuses in their own colors', async () => {
+  const e = environment()
+  const shift = { kind: 'daily', mode: 'full' }
+  e.context.Storage.saveSettings({ ...e.context.Storage.getSettings(), lateEntryTime: '09:30' })
+  e.context.window.getExportRecords = () => assert.fail('The PDF has its own record selection')
+  e.context.window.getPdfExportRecords = () => [
+    { ...shift, date: '2026-12-14', targetMinutes: 480, totalMinutes: 505, extraMinutes: 25, lunchMinutes: 60, lunchLimitMinutes: 45,
+      punches: { morningIn: '10:00', lunchOut: '13:00', lunchReturn: '14:00', eveningOut: '19:25' } },
+    { ...shift, date: '2026-12-15', punches: { morningIn: '09:00' }, entryStatus: 'Draft' },
+    { ...shift, date: '2026-12-16', entryStatus: 'No punch' },
+    { ...shift, date: '2026-12-17', mode: 'leave' },
+    { ...shift, date: '2026-12-18', mode: 'holiday' },
+  ]
+  await e.context.window.exportVisiblePDF()
+  assert.equal(e.blobs[0].type, 'application/pdf')
+  assert.deepEqual(Object.fromEntries(['Target met', 'Late entry', 'Overtime', 'Over lunch limit',
+    'Incomplete shift', 'No punch', 'Leave taken', 'Holiday'].map(status => [status, e.statusColors.get(status)])), {
+    'Target met': '#14532d', 'Late entry': '#a34708', Overtime: '#a51660', 'Over lunch limit': '#a34708',
+    'Incomplete shift': '#ad2538', 'No punch': '#46465b', 'Leave taken': '#693291', Holiday: '#1b52ad',
+  })
+  assert.ok(e.lines.some(line => line.startsWith('2026-12-16')))
+})
+
+test('canceling encryption choice or delivery does not record a backup export', async () => {
+  const { context } = environment()
+  context.ExportDelivery.chooseEncryption = async () => null
+  context.ExportDelivery.offer = () => assert.fail('Canceled backups should never create a file')
+  assert.equal(await context.window.downloadBackup(), false)
+  assert.equal(context.Storage.lastBackup(), '')
+  context.ExportDelivery.chooseEncryption = async () => false
+  context.ExportDelivery.offer = async () => null
+  assert.equal(await context.window.downloadBackup(), false)
+  assert.equal(context.Storage.lastBackup(), '')
 })

@@ -139,7 +139,7 @@ const Attendance = (() => {
       if (key === renderedHolidays) return;
       renderedHolidays = key;
       byId('calendarHolidayHeading').textContent = `Holidays · ${year}`;
-      byId('exportHolidayCalendarLabel').textContent = `Download ${year} holiday calendar (PNG)`;
+      byId('exportHolidayCalendarLabel').textContent = `Export ${year} holiday calendar (PNG)`;
       for (const [list, dates] of lists) {
         const items = dates.map(([date, name]) => {
           const item = document.createElement('li');

@@ -209,9 +209,8 @@ const Storage = (() => {
     if (!['none', '5', '15', '30'].includes(settings.rounding)) settings.rounding = defaults.rounding;
     if (!['24', '12'].includes(settings.clockFormat)) settings.clockFormat = defaults.clockFormat;
     if (!['weekly', 'monthly', 'yearly', 'all'].includes(settings.historyRange)) settings.historyRange = defaults.historyRange;
-    if (settings.font === 'satoshi') settings.font = 'inter';
-    if (!['system', 'manrope', 'geist', 'inter', 'arial', 'verdana', 'tahoma', 'trebuchet', 'georgia', 'courier',
-      'playpen-sans', 'nunito', 'comic-neue'].includes(settings.font)) settings.font = defaults.font;
+    if (!['system', 'manrope', 'arial', 'trebuchet', 'georgia', 'courier', 'playpen-sans', 'nunito', 'comic-neue',
+      'itim', 'mali', 'delius', 'handlee', 'fredoka', 'sora', 'zodiak'].includes(settings.font)) settings.font = defaults.font;
     settings.avatar = oldAvatars.get(settings.avatar) ?? settings.avatar;
     if (!avatarOptions.some(([id]) => id === settings.avatar)) settings.avatar = defaults.avatar;
     if (typeof settings.profilePhoto !== 'string' || settings.profilePhoto.length > 200000 ||

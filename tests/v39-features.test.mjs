@@ -115,18 +115,17 @@ test('the .ics export defaults to named holidays and avoids duplicate events wit
     window: {}, Blob, CalendarFile: tool, Audit: {},
     Shift: { fields: [], holidaysForYear: () => ({ holidays }), calendarHoliday: date => holidays.get(date) },
     Storage: { getHistory: () => records },
-    URL: { createObjectURL(blob) { downloads.push(blob); return 'blob:test' } },
-    document: { createElement: () => ({ click() {} }), querySelector: () => ({content: '39'}) },
-    setTimeout() {},
+    ExportDelivery: { prepareReport: make => make(async content => { downloads.push(content); return 'download' }, undefined, () => {}) },
+    document: { querySelector: () => ({content: '39'}) },
   })
-  browser.exportCalendarFile('2027', '2027-01-01', [1, 2, 3, 4, 5, 6])
-  const defaults = await downloads[0].text()
+  await browser.exportCalendarFile('2027', '2027-01-01', [1, 2, 3, 4, 5, 6])
+  const defaults = downloads[0]
   assert.equal((defaults.match(/BEGIN:VEVENT/g) || []).length, 3)
   assert.doesNotMatch(defaults, /RRULE/)
   assert.match(defaults, /SUMMARY:Reserved half-day leave\r\nTRANSP:TRANSPARENT/)
 
-  browser.exportCalendarFile('2027', '2027-01-01', [1, 2, 3, 4, 5, 6], true)
-  const recurring = await downloads[1].text()
+  await browser.exportCalendarFile('2027', '2027-01-01', [1, 2, 3, 4, 5, 6], true)
+  const recurring = downloads[1]
   assert.equal((recurring.match(/BEGIN:VEVENT/g) || []).length, 5)
   assert.match(recurring, /RRULE:FREQ=MONTHLY;BYDAY=1SA,3SA;UNTIL=20271231\r\nEXDATE;VALUE=DATE:20270102/)
   assert.match(recurring, /RRULE:FREQ=WEEKLY;BYDAY=SU;UNTIL=20271231\r\nEXDATE;VALUE=DATE:20270103/)

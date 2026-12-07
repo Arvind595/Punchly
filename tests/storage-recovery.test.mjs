@@ -249,7 +249,7 @@ test('restore recalculates completed punches and preserves newer pending draft e
   assert.equal(b.Storage.getDraft(second.date).notes, 'Pending')
   const saved = JSON.parse(b.data.get('punchly_settings'))
   assert.equal(saved.targetShift, '08:20')
-  assert.equal(saved.font, 'inter')
+  assert.equal(saved.font, 'manrope')
   assert.equal(Object.hasOwn(saved, 'evil') || Object.hasOwn(saved, '__proto__'), false)
 })
 

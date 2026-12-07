@@ -42,9 +42,9 @@ const HistoryView = (() => {
       return details;
     }
 
-    function filteredHistory(now) {
+    function filteredHistory(now, includeUnpunched = false) {
       const query = historySearch.value.trim().toLocaleLowerCase();
-      return historyRecords(Storage.getHistory(), now, historyRange.value, historyFilter.value).filter(record => {
+      return historyRecords(Storage.getHistory(), now, historyRange.value, historyFilter.value, includeUnpunched).filter(record => {
         if (!query) return true;
         const [year, month, day] = record.date.split('-');
         const numericDate = new Date(`${record.date}T12:00:00`).toLocaleDateString();

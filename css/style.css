@@ -1,6 +1,3 @@
-@font-face { font-family: Geist; src: url('../assets/fonts/geist-variable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: Inter; src: url('../assets/fonts/inter-regular.woff') format('woff'); font-weight: 400; font-display: swap; }
-@font-face { font-family: Inter; src: url('../assets/fonts/inter-bold.woff') format('woff'); font-weight: 700; font-display: swap; }
 @font-face { font-family: Manrope; src: url('../assets/fonts/manrope-regular.woff') format('woff'); font-weight: 400; font-display: swap; }
 @font-face { font-family: Manrope; src: url('../assets/fonts/manrope-bold.woff') format('woff'); font-weight: 700; font-display: swap; }
 @font-face { font-family: "Playpen Sans"; src: url('../assets/fonts/playpen-sans-regular.woff') format('woff'); font-weight: 400; font-display: swap; }
@@ -9,6 +6,19 @@
 @font-face { font-family: Nunito; src: url('../assets/fonts/nunito-bold.woff') format('woff'); font-weight: 700; font-display: swap; }
 @font-face { font-family: "Comic Neue"; src: url('../assets/fonts/comic-neue-regular.woff') format('woff'); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Comic Neue"; src: url('../assets/fonts/comic-neue-bold.woff') format('woff'); font-weight: 700; font-display: swap; }
+@font-face { font-family: Itim; src: url('../assets/fonts/itim-regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Mali; src: url('../assets/fonts/mali-regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Mali; src: url('../assets/fonts/mali-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: Delius; src: url('../assets/fonts/delius-regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Handlee; src: url('../assets/fonts/handlee-regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Fredoka; src: url('../assets/fonts/fredoka-variable.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: Sora; src: url('../assets/fonts/sora-variable.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
+@font-face {
+  font-family: Zodiak;
+  src: local('Zodiak Variable'), local('Zodiak-Variable'), url('https://cdn.fontshare.com/wf/UDGW4K5KDO2WNP2256GU5CP7HQDVADLQ/LML445TYWQT7TRPDYZPCIVB3BJWX7NTD/2O5TXCJMYUDHI5FO6N4PXN6WNROSBHNU.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
 
 :root {
   color-scheme: light;
@@ -87,11 +97,6 @@ body {
 h1, h2, h3, p { margin: 0; }
 h2 { font-size: clamp(1.65rem, 4vw, 2.25rem); letter-spacing: -.045em; line-height: 1.15; }
 h3 { font-size: 1.16rem; letter-spacing: -.025em; }
-[data-font="inter"] h2 { font-size: clamp(1.45rem, 3vw, 1.85rem); letter-spacing: -.025em; }
-[data-font="inter"] h3 { font-size: 1.0625rem; letter-spacing: -.012em; }
-@media (min-width: 761px) {
-  [data-font="inter"] body { font-size: .9375rem; }
-}
 [data-app-starting] { overflow: hidden; }
 [data-app-starting] body > :not(#startupScreen, #punchly-brand-artwork) { visibility: hidden; }
 #punchly-brand-artwork { position: absolute; }
@@ -607,6 +612,9 @@ textarea { resize: vertical; }
 .mini-timer dt { color: var(--text-secondary); font-size: .8rem; }
 .mini-timer dd { margin: .1rem 0 0; font-size: 1rem; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mini-timer p:empty { display: none; }
+[data-mini-timer-window] body { min-height: 0; padding: .5rem; font-size: .875rem; line-height: 1.35; }
+[data-mini-timer-window] .mini-timer { position: static; width: 100%; padding: .5rem .65rem; box-shadow: none; }
+[data-mini-timer-window] .mini-timer button { min-height: 36px; }
 .mini-timer-opacity { margin-block: .8rem; max-width: 19rem; }
 .mini-timer-opacity input { accent-color: var(--accent-color); }
 
@@ -853,6 +861,29 @@ dialog::backdrop { background: rgb(16 12 24 / 62%); }
 dialog p { margin-top: .65rem; }
 dialog .button-row { margin-top: 1rem; }
 dialog.app-dialog[open] { position: fixed; inset: 0; margin: auto; max-height: 90vh; overflow: auto; z-index: 30; }
+.export-dialog { width: min(100% - 1.5rem, 29rem); padding: clamp(.85rem, 4vw, 1.4rem); box-shadow: var(--shadow); }
+.export-dialog[data-export-step="format"] { min-height: 13.75rem; }
+.export-dialog[data-export-step="prepare"] { min-height: 8rem; }
+.export-dialog[data-export-step="delivery"], .export-dialog[data-export-step="encryption"] { min-height: 12rem; }
+.export-dialog[data-export-step="done"] { min-height: 10.5rem; }
+.export-dialog-header { display: flex; align-items: center; gap: .35rem; }
+.export-dialog-header h2 { flex: 1; min-width: 0; font-size: clamp(1.2rem, 5vw, 1.48rem); letter-spacing: -.025em; }
+.export-icon-button { padding: 0; min-width: 44px; }
+.export-dialog-pane > p { margin-block: .5rem .75rem; overflow-wrap: anywhere; }
+.export-dialog-pane > p:empty { display: none; }
+.export-progress { display: flex; align-items: center; gap: .75rem; }
+.export-progress progress { flex: 1; min-width: 0; height: .65rem; appearance: none; border: 0; border-radius: 99px; background: var(--input-bg); accent-color: var(--accent-color); }
+.export-progress progress::-webkit-progress-bar { border-radius: 99px; background: var(--input-bg); }
+.export-progress progress::-webkit-progress-value { border-radius: 99px; background: var(--accent-color); }
+.export-progress progress::-moz-progress-bar { border-radius: 99px; background: var(--accent-color); }
+.export-progress span { min-width: 4ch; text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; }
+.export-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .6rem; margin-top: .45rem; }
+.export-options > button { text-align: start; justify-content: flex-start; }
+.export-options > .btn-secondary .ui-icon { color: var(--accent-color); }
+.export-filename { border: 1px solid var(--border-color); border-radius: .65rem; background: var(--input-bg); padding: .65rem .75rem; font-size: .85rem; }
+.export-complete { text-align: center; }
+.export-check { inline-size: 2rem; block-size: 2rem; color: var(--accent-color); fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 400px) { .export-options { grid-template-columns: minmax(0, 1fr); } }
 .release-transition { color: var(--accent-color); font-weight: 750; }
 .release-notice-notes { margin-block: 1rem; }
 .release-notice-notes h3 { font-size: 1rem; margin-top: .9rem; }
@@ -1077,6 +1108,24 @@ dialog.app-dialog[open] { position: fixed; inset: 0; margin: auto; max-height: 9
   [data-layout="mobile"] .settings-fold .profile-heading h3 { display: none; }
 }
 @media screen and (prefers-reduced-motion: no-preference) {
+  .export-dialog { transition: min-height .27s cubic-bezier(.2,.75,.25,1); }
+  .export-dialog [data-export-pane]:not([hidden]) { animation: pane-appear .23s ease-out; }
+  .export-check path { stroke-dasharray: 1; animation: export-check .45s ease-out both; }
+  @keyframes export-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  .ui-icon > svg { transition: transform .2s cubic-bezier(.2,.75,.25,1); transform-origin: center; }
+  .ui-icon:is([data-icon="download"], [data-icon="save"]) { --icon-y: .16em; }
+  .ui-icon:is([data-icon="login"], [data-icon="logout"], [data-icon="share"], [data-icon="open_in_new"]) { --icon-x: .14em; }
+  .ui-icon[data-icon="chevron_left"] { --icon-x: -.15em; }
+  .ui-icon[data-icon="chevron_right"] { --icon-x: .15em; }
+  .ui-icon:is([data-icon="settings"], [data-icon="refresh"], [data-icon="restart_alt"]) { --icon-tilt: 25deg; }
+  .ui-icon[data-icon="notifications"] { --icon-tilt: -15deg; }
+  :is(button, a, summary):focus-visible .ui-icon > svg {
+    transform: translate(var(--icon-x, 0), var(--icon-y, -.08em)) rotate(var(--icon-tilt, 0deg)) scale(1.08);
+  }
+  :is(button, a, summary):not(:disabled):active .ui-icon > svg { transform: scale(.86); transition-duration: .08s; }
+  .tab-btn[aria-selected="true"] .ui-icon > svg,
+  .tab-pane.active:not([hidden]) :is(h2, h3) > .ui-icon > svg { animation: tab-icon-select .24s ease-out; }
+  @keyframes tab-icon-select { from { transform: translateY(.15em) scale(.85); } to { transform: none; } }
   @keyframes pane-appear {
     from { opacity: .65; transform: translateY(7px); }
     to { opacity: 1; transform: translateY(0); }
@@ -1089,7 +1138,7 @@ dialog.app-dialog[open] { position: fixed; inset: 0; margin: auto; max-height: 9
     from { opacity: 0; }
     to { opacity: 1; }
   }
-  .tab-pane.active:not([hidden]) { animation: pane-appear .24s ease-out; }
+  .tab-pane.active:not([hidden]), .mini-timer:not([hidden]) { animation: pane-appear .24s ease-out; }
   [data-layout="desktop"] .settings-fold[data-settings-current],
   #updateReady:not([hidden]) { animation: pane-appear .24s ease-out; }
   dialog[open] { animation: dialog-appear .2s ease-out; }
@@ -1105,7 +1154,13 @@ dialog.app-dialog[open] { position: fixed; inset: 0; margin: auto; max-height: 9
     transition: background-color .16s ease, color .16s ease, border-color .16s ease, scale .12s ease;
   }
   .btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled),
-  .btn-now:active:not(:disabled), .calendar-day:active, .tab-btn:active { scale: .97; }
+  .btn-now:active:not(:disabled), .calendar-day:active, .tab-btn:active,
+  .mini-timer button:active { scale: .97; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(button, a, summary):not(:disabled):hover:not(:active) .ui-icon > svg {
+    transform: translate(var(--icon-x, 0), var(--icon-y, -.08em)) rotate(var(--icon-tilt, 0deg)) scale(1.08);
+  }
 }
 .update-ready {
   --update-accent: #b7ff62;

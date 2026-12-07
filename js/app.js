@@ -504,6 +504,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateExport();
   });
   window.getExportRecords = exportRecords;
+  window.getPdfExportRecords = () => exportRecords(undefined, true);
   window.getExportChartKind = stats.chartKind;
   window.getExportChartData = records => {
     const now = new Date();
@@ -516,14 +517,12 @@ document.addEventListener('DOMContentLoaded', () => {
       .map(entry => ({ ...entry, state: Statistics.classify(entry, settings.workdays) }));
     return range === 'custom' ? Statistics.buckets(period, days) : statisticsChart(period, days, now);
   };
-  document.getElementById('exportExcel').addEventListener('click', () => window.exportVisibleExcel?.());
-  document.getElementById('exportCSV').addEventListener('click', () => window.exportVisibleCSV?.());
-  document.getElementById('exportChartPNG').addEventListener('click', () => window.exportChartPNG?.());
-  document.getElementById('exportPDF').addEventListener('click', () => window.exportVisiblePDF?.());
+  document.getElementById('exportStart').addEventListener('click', ExportDelivery.openReports);
+  for (const [id, make] of Object.entries({ exportExcel: window.exportVisibleExcel, exportCSV: window.exportVisibleCSV,
+    exportChartPNG: window.exportChartPNG, exportPDF: window.exportVisiblePDF })) {
+    document.getElementById(id).addEventListener('click', () => ExportDelivery.prepareReport(make).catch(() => toast('The file could not be prepared.', 'error')));
+  }
   document.getElementById('backupExport').addEventListener('click', () => window.downloadBackup().catch(() => {}));
-  const encryptedBackup = document.getElementById('encryptedBackupExport');
-  encryptedBackup.hidden = !BackupCrypto.available() || typeof document.getElementById('backupPasswordDialog').showModal !== 'function';
-  encryptedBackup.addEventListener('click', () => window.downloadBackup(true).catch(() => {}));
   document.getElementById('settingsExport').addEventListener('click', () => window.downloadPunchlySettings?.());
   document.getElementById('backupImportBtn').addEventListener('click', () => document.getElementById('backupImport').click());
   document.getElementById('backupImport').addEventListener('change', event => window.importBackupFile?.(event.target));
@@ -1236,18 +1235,19 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  function historyRecords(all, now, range, filter) {
+  function historyRecords(all, now, range, filter, includeUnpunched = false) {
     const records = withDailyEntries(inRange(all, range, now), range, now);
+    if (includeUnpunched && (filter === 'all' || filter === 'no-punch')) {
+      const days = withUnpunchedWorkdays(records, range, now);
+      if (filter === 'all') return days;
+      return days.filter(record => record.kind === 'daily' && (record.mode === 'full' || record.mode === 'half') &&
+        Shift.parseTime(record.in) === null && Shift.parseTime(record.out) === null && !Shift.hasPunches(record.punches));
+    }
     if (filter === 'all') return records;
     if (filter === 'leave') return records.filter(record => record.kind === 'daily' && record.mode === 'leave');
     if (filter === 'late') return records.filter(record => Shift.isLateEntry(record, settings.lateEntryTime));
     if (filter === 'overtime') return records.filter(record => record.kind === 'daily' && record.extraMinutes > 0);
-    if (filter === 'over-lunch') return records.filter(record => {
-      if (record.kind !== 'daily' || !record.punches?.lunchOut || !record.punches?.lunchReturn) return false;
-      const limit = record.lunchLimitMinutes ?? settings.lunchLimit;
-      const lunch = record.lunchMinutes ?? Shift.measure({ mode: record.mode, punches: record.punches, baseTarget: 0, lunchLimit: limit, now: null }).lunch;
-      return lunch > limit;
-    });
+    if (filter === 'over-lunch') return records.filter(record => Shift.isOverLunch(record, settings.lunchLimit));
 
     const today = localDateKey(now);
     const byDate = new Map(records.filter(record => record.kind === 'daily').map(record => [record.date, record]));
@@ -1273,14 +1273,28 @@ document.addEventListener('DOMContentLoaded', () => {
     LeaveBalances.render(view, year, rows);
   }
 
-  function exportRecords(visibleHistory) {
+  function exportRecords(visibleHistory, includeUnpunched = false) {
     const now = new Date();
-    if (exportRange.value === 'history') return Array.isArray(visibleHistory) ? visibleHistory : filteredHistory(now);
+    if (exportRange.value === 'history') return !includeUnpunched && Array.isArray(visibleHistory) ? visibleHistory : filteredHistory(now, includeUnpunched);
     const range = exportRange.value;
     const history = Storage.getHistory();
     const selection = range === 'custom' ? customExportPeriod : null;
     const records = selection ? history.filter(record => record.date >= selection.start && record.date <= selection.end) : inRange(history, range, now);
-    return withDailyEntries(records, range, now, selection).sort((a, b) => b.date.localeCompare(a.date));
+    const daily = withDailyEntries(records, range, now, selection);
+    return (includeUnpunched ? withUnpunchedWorkdays(daily, range, now, selection) : daily).sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  function withUnpunchedWorkdays(records, range, now, selection) {
+    const end = selection?.end ?? localDateKey(now);
+    const start = selection?.start ?? periodStart(range, now, records, Object.keys(Storage.getDrafts()));
+    const loggedDays = new Set(records.filter(record => record.kind === 'daily').map(record => record.date));
+    const unpunched = [];
+    for (let date = start; date <= end; date = offsetDate(date, 1)) {
+      if (loggedDays.has(date) || !settings.workdays.includes(new Date(`${date}T12:00:00`).getDay()) ||
+          Shift.calendarHoliday(date, settings.workdays)) continue;
+      unpunched.push(entryRecord({ date }, 'full', 'No punch'));
+    }
+    return [...records, ...unpunched];
   }
 
   function withDailyEntries(records, range, now, selection) {
@@ -1323,8 +1337,11 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
     const count = exportRecords(visibleHistory).length;
-    setText(document.getElementById('exportCount'), `${count} ${count === 1 ? 'record' : 'records'} ready to export.`);
-    document.querySelectorAll('#export-view .export-actions button').forEach(button => { button.disabled = !count; });
+    const pdfOnly = !count && exportRecords(undefined, true).length > 0;
+    setText(document.getElementById('exportCount'), pdfOnly ? 'Unpunched workdays are available in the PDF timesheet.' :
+      `${count} ${count === 1 ? 'record' : 'records'} ready to export.`);
+    document.getElementById('exportStart').disabled = !count && !pdfOnly;
+    for (const id of ['exportChartPNG', 'exportExcel', 'exportCSV']) document.getElementById(id).disabled = !count;
   }
 
   function refreshAfterHistoryDelete(record) {

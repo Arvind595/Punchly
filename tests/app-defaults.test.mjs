@@ -18,6 +18,14 @@ test('packaged settings supply defaults for fresh and partial profiles', async (
   assert.deepEqual(snapshot(), settings)
   saved = JSON.stringify({ font: 'manrope', lateEntryTime: '10:00', punchAudio: false, workdays: [] })
   assert.deepEqual(snapshot(), { ...settings, font: 'manrope', lateEntryTime: '10:00', punchAudio: false, workdays: [] })
+  for (const font of ['geist', 'inter', 'verdana', 'tahoma', 'satoshi']) {
+    saved = JSON.stringify({ font })
+    assert.equal(snapshot().font, settings.font)
+  }
+  for (const font of ['itim', 'mali', 'delius', 'handlee', 'fredoka', 'sora', 'zodiak']) {
+    saved = JSON.stringify({ font })
+    assert.equal(snapshot().font, font)
+  }
 })
 
 test('the startup script applies the saved or device theme before loading stylesheets', async () => {

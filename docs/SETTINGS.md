@@ -9,7 +9,7 @@ Open **Settings** in the desktop navigation or under **More** on mobile. On desk
 | Setting | What it controls |
 |---|---|
 | App theme | **Match device** follows the operating system’s light and dark preference. The light themes are Periwinkle, Ocean, Mint, Peach, Berry, Marigold, Champagne, and Lavender. The dark themes are Midnight, Lagoon, Ember, Graphite, AMOLED Black, and Forest. The default is Periwinkle. |
-| Font | Choose System, Manrope, Geist, Inter, Arial, Verdana, Tahoma, Trebuchet MS, Georgia, Courier New, Playpen Sans, Nunito, or Comic Neue. Inter uses compact desktop typography. The packaged default comes from the [app configuration](../config/app-defaults.json). Bundled fonts work offline. |
+| Font | Choose System, Manrope, Arial, Trebuchet MS, Georgia, Courier New, Playpen Sans, Nunito, Comic Neue, Itim, Mali, Delius, Handlee, Fredoka, Sora, or Zodiak. The packaged default comes from the [app configuration](../config/app-defaults.json). Bundled fonts work offline. Zodiak uses a locally installed copy or Fontshare’s webfont and falls back to Georgia if unavailable. |
 | Compact mode | On by default. Reduces secondary detail around Punch and Today, and shows only the attendance legend colors used in the selected month. Turn it off to see the full legend and expanded detail. Use **Show shift details** in Today to expand the editor while keeping Compact mode on. |
 | Mobile haptics | On by default. Uses short vibrations for presses on supported touch devices. Browser and device settings control vibration availability. |
 | Speaker icon | Mutes or unmutes sound effects for actions such as punching, saving, and errors. Christmas Day and New Year’s Day use different sound packs based on local time. Browsers generally require a tap or key press before allowing audio. Device alerts use separate permission. |
@@ -63,19 +63,18 @@ Open **Settings** in the desktop navigation or under **More** on mobile. On desk
 | Always on top | On by default. Tries to open the timer in a floating window on supported desktop browsers. Turn it off to bring the timer back into Punchly. |
 | Opacity | Sets the timer display from 50% to 100%. The default is 100%. Use **Save opacity** to apply the change. |
 
-Open **Mini timer** in the desktop toolbar. It follows your app theme and shows the current shift state, worked time, target out, and countdown or overtime. Click the timer heading to return to Punch.
+Open **Mini timer** in the desktop toolbar. Both the floating and in-app timer follow the app’s font and theme and respect your device’s reduced-motion setting. They show the current shift state, worked time, target out, and countdown or overtime. Click the timer heading to return to Punch.
 
 ## Data and backups
 
 | Action | What it does |
 |---|---|
-| Export backup | Downloads JSON with attendance, drafts, change logs, and preferences. The timestamp records when the browser started the download. Keep backups somewhere safe. |
-| Export encrypted backup | Protects the full backup with a password on this device. Enter the password when importing. Keep a copy of it in a safe place. |
+| Export backup | Asks whether to use password protection, then prepares JSON with attendance, drafts, change logs, and preferences. Choose **Download locally** or use the system share sheet if supported. The timestamp records when the file was handed off. Keep the password for restore. |
 | Weekly folder backup | In supported desktop Chrome and Edge sessions, choose a folder. Encryption is selected by default for new folders. Enter a password once to encrypt new files and keep it for restore. Punchly writes while open and keeps the eight newest files it manages in the active folder. Choose or reconnect the folder to apply encryption changes or renew access. **Stop folder backups** disconnects the folder. |
-| Export settings | Downloads preferences and profile details without the attendance history. |
+| Export settings | Shares or downloads preferences and profile details without the attendance history. |
 | Import backup | Reads a Punchly JSON file and previews saved shifts, drafts, the latest punch, and overlapping dates. **Merge** preserves existing daily dates and adds missing records. **Replace** restores the records and preferences from the file. A settings-only import applies preferences while keeping records. |
 | Request persistent storage | Asks the browser to protect this origin against automatic storage eviction. Click the button in Data & backups to request it. Keep regular backups for manual browser data clearing or device changes. |
-| Download recovery data | Available when Punchly detects storage problems or a pending restore. It downloads the original saved data for recovery. |
+| Export recovery data | Available when Punchly detects storage problems or a pending restore. It shares or downloads the preserved data for recovery. |
 | Restore recovery copy | Restores the temporary pre-import copy when available. Use it to recover from an interrupted restore. |
 | Reset Punchly | Clears local records, drafts, profile, and preferences. Punchly offers a backup and requires typing `CONFIRM` followed by a final confirmation. |
 
@@ -87,7 +86,7 @@ Punchly reminds you about backups after a week with no recent backup or reminder
 |---|---|
 | Install Punchly | Opens the browser's install prompt when available, or explains where to find the install command. The hosted app supports offline caching after a successful online visit. |
 | Desktop shortcuts | Alt+1 records morning in, Alt+2 lunch out, Alt+3 lunch return, and Alt+4 evening out. Punchly offers Undo immediately after a punch. |
-| What’s New | Shows the five newest releases. A neon notice highlights available updates. When **Reload** opens the update, the release dialog shows the version transition and the new release’s highlights. |
+| What’s New | Shows the five newest releases and the **Coming soon** list. A neon notice highlights available updates. When **Reload** opens the update, the release dialog shows the version transition and the new release’s highlights. |
 | About and help | Explains Punchly’s features, privacy, open-source license, and the app’s basic workflows. Hosted traffic totals describe the website and are separate from your attendance data. |
 | Report an issue or Request a feature | Opens an email draft for you to review and send. The optional device and browser details help diagnose the issue. |
 | Invite a friend | Shares or copies the public install link. |

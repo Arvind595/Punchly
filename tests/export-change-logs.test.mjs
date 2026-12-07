@@ -32,12 +32,13 @@ function environment(includeLogs, initialSettings = { displayName: 'Demo', profi
   }
   const xlsx = {
     utils: XLSX.utils,
-    writeFile(book, name) { workbook = book; names.push(name) },
+    write(book) { workbook = book; return new Uint8Array() },
   }
   const ctx = {
     fillRect() {}, fillText(text) { drawn.push(text) }, measureText: text => ({ width: text.length * 8 }),
   }
-  const canvas = { getContext: () => ctx, toDataURL: () => 'data:image/png;base64,AAAAAAAAAAAAAAAA' }
+  const canvas = { getContext: () => ctx, toDataURL: () => 'data:image/png;base64,AAAAAAAAAAAAAAAA',
+    toBlob: done => done(new Blob([new Uint8Array(12)])) }
   const window = { XLSX: xlsx, getExportRecords: () => records, showPunchlyToast() {}, dispatchEvent() {} }
   const context = {
     window,
@@ -46,7 +47,6 @@ function environment(includeLogs, initialSettings = { displayName: 'Demo', profi
       querySelector: () => ({ content: '30' }),
       createElement: type => type === 'canvas' ? canvas : { click() { names.push(this.download) } },
     },
-    Shift: { fields: ['morningIn', 'lunchOut', 'lunchReturn', 'eveningOut'], recordStatus: () => 'Target met', label: () => 'Full day' },
     Audit: { labels: { morningIn: 'Morning in' }, punchedAt: audit => audit?.updatedAt || '', format: value => value, describe: () => 'Morning in changed' },
     Storage: { getSettings: () => settings, saveSettings: value => { settings = value; return true },
       profileDetails: value => ({ displayName: value.displayName || '' }), exportBackup: () => ({ settings, history: [record] }),
@@ -54,12 +54,18 @@ function environment(includeLogs, initialSettings = { displayName: 'Demo', profi
     Setup: { isDeviceProfile: async value => !value.displayName || value.profileNameSource === 'device' },
     AppTools: { modal: (id, close) => ({ open: () => { prompts++; queueMicrotask(() => elements.exportProfileForm.submit({ preventDefault() {} })) }, close }) },
     UiSounds: { feedback: () => () => {}, startLoading: () => () => {}, play() {} },
+    BackupCrypto: { available: () => false },
+    ExportDelivery: {
+      chooseEncryption: async () => false,
+      prepareReport(make) { return make((...args) => this.offer(...args), undefined, () => {}) },
+      async offer(content, name, type) { names.push(name); downloads.push(new Blob([content], { type })); return 'download' },
+    },
     Charts: { exportChart: () => canvas },
     FormData: class { *[Symbol.iterator]() { yield ['displayName', 'Entered Name'] } },
     URL: { createObjectURL(blob) { downloads.push(blob); return 'blob:result' }, revokeObjectURL() {} },
     Blob, TextEncoder, Uint8Array, DataView, Event, atob, Intl, setTimeout() {},
   }
-  for (const file of ['leave-balances', 'export']) runInNewContext(readFileSync(`js/${file}.js`, 'utf8'), context)
+  for (const file of ['shift', 'leave-balances', 'export-workbook', 'export']) runInNewContext(readFileSync(`js/${file}.js`, 'utf8'), context)
   return { window, downloads, names, drawn, workbook: () => workbook, prompts: () => prompts, settings: () => settings }
 }
 

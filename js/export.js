@@ -10,33 +10,36 @@
   const metaLabels = ['Profile name', 'Punchly version', 'Exported at (UTC)', 'Export time zone', ...employeeFields.map(([, label]) => label), 'Record source'];
   let sheetJs;
   let requestProfile;
+  let backupExporting = false;
+  const noProgress = () => {};
   function filename(field, extension) {
     const now = new Date();
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const version = document.querySelector('meta[name="punchly-release"]').content;
     return `Punchly_v${version}_${field}_${date}.${extension}`;
   }
-  function download(content, filename, type) {
-    const url = URL.createObjectURL(new Blob([content], { type }));
-    const link = document.createElement('a'); link.href = url; link.download = filename; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-  }
-  window.exportCalendarFile = (year, today, workdays, includeWeekends = false) => {
+  const deliverFile = (content, name, type) => ExportDelivery.offer(content, name, type);
+  window.exportCalendarFile = async (year, today, workdays, includeWeekends = false) => {
     try {
-      const { holidays } = Shift.holidaysForYear(year);
-      const named = [...holidays].map(([date, name]) => ({ date, name, kind: 'holiday' }));
-      const weekends = includeWeekends ? CalendarFile.weekends(year, !workdays.includes(0), holidays.keys()) : [];
-      const leave = Storage.getHistory().filter(record => record.kind === 'daily' && record.mode === 'leave' &&
-        record.date > today && record.date.startsWith(`${year}-`) && !Shift.calendarHoliday(record.date, workdays))
-        .map(({ date, leaveDays }) => ({
-          date, name: leaveDays === 0.5 ? 'Reserved half-day leave' : 'Reserved leave', kind: 'leave', halfDay: leaveDays === 0.5
-        }));
-      download(CalendarFile.build([...named, ...weekends, ...leave]), filename(`calendar-${year}`, 'ics'), 'text/calendar;charset=utf-8');
+      await ExportDelivery.prepareReport(async (deliver, signal, progress) => {
+        await progress(15, 'Collecting holidays and reserved leave…');
+        const { holidays } = Shift.holidaysForYear(year);
+        const named = [...holidays].map(([date, name]) => ({ date, name, kind: 'holiday' }));
+        const weekends = includeWeekends ? CalendarFile.weekends(year, !workdays.includes(0), holidays.keys()) : [];
+        const leave = Storage.getHistory().filter(record => record.kind === 'daily' && record.mode === 'leave' &&
+          record.date > today && record.date.startsWith(`${year}-`) && !Shift.calendarHoliday(record.date, workdays))
+          .map(({ date, leaveDays }) => ({
+            date, name: leaveDays === 0.5 ? 'Reserved half-day leave' : 'Reserved leave', kind: 'leave', halfDay: leaveDays === 0.5
+          }));
+        await progress(75, 'Writing the calendar file…');
+        await deliver(CalendarFile.build([...named, ...weekends, ...leave]), filename(`calendar-${year}`, 'ics'), 'text/calendar');
+      });
     } catch {
       window.showPunchlyToast?.('The calendar could not be exported.', 'export.calendar.error');
     }
   };
-  window.exportHolidayCalendar = year => {
+  async function holidayImage(year, deliver, progress) {
+    await progress(15, 'Drawing the holiday calendar…');
     const { approval, holidays, optionalLeaves } = Shift.holidaysForYear(year);
     const rows = [
       { heading: 'Holidays' },
@@ -76,18 +79,22 @@
       }
       ctx.fillText(heading ?? name, x + (date ? 225 : 0), y, columnWidth - (date ? 245 : 20));
     });
-    canvas.toBlob(blob => {
-      if (blob) download(blob, filename(`holidays_${year}`, 'png'), 'image/png');
-      else window.showPunchlyToast?.('The holiday calendar PNG could not be created.', 'export.holidayImage.error');
-    }, 'image/png');
+    await progress(65, 'Encoding the calendar image…');
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('PNG unavailable');
+    await deliver(blob, filename(`holidays_${year}`, 'png'), 'image/png');
+  }
+  window.exportHolidayCalendar = async year => {
+    try { await ExportDelivery.prepareReport((deliver, signal, progress) => holidayImage(year, deliver, progress)); }
+    catch { window.showPunchlyToast?.('The holiday calendar PNG could not be created.', 'export.holidayImage.error'); }
   };
   function csvCell(value) {
     let text = String(value ?? '');
     if (/^[\s]*[=+@\-]/.test(text)) text = `'${text}`;
     return `"${text.replace(/"/g, '""')}"`;
   }
-  function visibleRecords() {
-    const records = window.getExportRecords?.() ?? window.getVisibleHistory?.() ?? [];
+  function visibleRecords(pdf = false) {
+    const records = (pdf ? window.getPdfExportRecords?.() : undefined) ?? window.getExportRecords?.() ?? window.getVisibleHistory?.() ?? [];
     if (!records.length) window.showPunchlyToast?.('There are no records in this date range to export.', 'export.empty');
     return records;
   }
@@ -131,7 +138,7 @@
     return requestProfile();
   }
   function exportOutcome(respond, format, failed = '') {
-    window.showPunchlyToast?.(failed || 'Download started.');
+    if (failed) window.showPunchlyToast?.(failed);
     respond(`export.${format}.${failed ? 'error' : 'success'}`);
   }
   function metadata(profile = Storage.profileDetails(Storage.getSettings())) {
@@ -154,8 +161,7 @@
       meta.reportSource];
   }
 
-  function recordRows(records, includeLogs) {
-    const { workdays } = Storage.getSettings();
+  function recordRows(records, includeLogs, workdays) {
     return records.map(record => [
       record.date, record.kind === 'weekly' ? 'Weekly' : 'Daily', record.title || '', record.totalMinutes || 0,
       Shift.recordStatus(record, workdays),
@@ -170,22 +176,43 @@
         record.audit?.createdAt || '', record.audit?.updatedAt || ''] : [])
     ]);
   }
-  window.exportVisibleCSV = async () => {
-    const records = visibleRecords();
-    if (!records.length) return;
+  window.exportVisibleCSV = async (deliver = deliverFile, signal, progress = noProgress) => {
     const includeLogs = includeChangeLogs();
     const profile = await chooseProfile();
     if (!profile) return;
     const respond = UiSounds.feedback();
     try {
+      await progress(5, 'Collecting records…');
+      const records = visibleRecords();
+      if (!records.length) return;
+      const { workdays } = Storage.getSettings();
       const meta = metaValues(metadata(profile));
-      const rows = recordRows(records, includeLogs).map((row, index) => [...row,
-        ...(includeLogs ? [records[index].audit ? JSON.stringify(records[index].audit.events) : ''] : []), ...meta]);
-      download([[...header, ...(includeLogs ? [...auditHeader, 'Change log (JSON)'] : []), ...metaLabels], ...rows]
-        .map(row => row.map(csvCell).join(',')).join('\r\n'), filename('history', 'csv'), 'text/csv;charset=utf-8');
-    } catch (error) { exportOutcome(respond, 'csv', 'The CSV file could not be created.'); return; }
+      const lines = [[...header, ...(includeLogs ? [...auditHeader, 'Change log (JSON)'] : []), ...metaLabels].map(csvCell).join(',')];
+      await reportBatches(records, progress, 12, 92, 'Writing CSV rows…', batch => {
+        recordRows(batch, includeLogs, workdays).forEach((row, index) => {
+          const audit = batch[index].audit;
+          const values = [...row, ...(includeLogs ? [audit ? JSON.stringify(audit.events) : ''] : []), ...meta];
+          lines.push(values.map(csvCell).join(','));
+        });
+      });
+      await progress(96, 'Assembling the CSV file…');
+      if (!await deliver(lines.join('\r\n'), filename('history', 'csv'), 'text/csv')) return;
+    } catch {
+      if (!signal?.aborted) exportOutcome(respond, 'csv', 'The CSV file could not be created.');
+      return;
+    }
     exportOutcome(respond, 'csv');
   };
+
+  async function reportBatches(records, progress, start, end, message, process) {
+    const size = 80;
+    await progress(start, message);
+    for (let first = 0; first < records.length; first += size) {
+      const batch = records.slice(first, first + size);
+      process(batch);
+      await progress(start + (end - start) * (first + batch.length) / records.length, message);
+    }
+  }
   function loadSheetJs() {
     if (window.XLSX) return Promise.resolve(window.XLSX);
     if (!sheetJs) {
@@ -216,70 +243,89 @@
     // Excel's 1900 calendar reserves serial 60 for its fictitious February 29.
     return (time - epoch) / 86400000 + Number(time >= Date.UTC(1900, 2, 1));
   }
-  window.exportVisibleExcel = async () => {
-    const button = document.getElementById('exportExcel');
-    if (button.disabled) return;
-    const records = visibleRecords();
-    if (!records.length) return;
+  function writeWorkbookInWorker(data, signal) {
+    if (!window.Worker || window.location.protocol === 'file:' || signal?.aborted) return null;
+    let worker;
+    try { worker = new Worker('js/export-xlsx-worker.js'); }
+    catch { return null; }
+    return new Promise((resolve, reject) => {
+      function finish(callback, value) {
+        worker.terminate();
+        signal?.removeEventListener('abort', cancel);
+        callback(value);
+      }
+      function cancel() { finish(resolve, null); }
+      signal?.addEventListener('abort', cancel, { once: true });
+      worker.onmessage = ({ data }) => {
+        if (data.error) finish(reject, new Error('Workbook generation failed.'));
+        else finish(resolve, data.bytes);
+      };
+      worker.onerror = () => finish(resolve, null);
+      try { worker.postMessage(data); }
+      catch { finish(resolve, null); }
+    });
+  }
+
+  window.exportVisibleExcel = async (deliver = deliverFile, signal, progress = noProgress) => {
     const includeLogs = includeChangeLogs();
     const profile = await chooseProfile();
-    if (!profile) return;
+    if (!profile || signal?.aborted) return;
     const meta = metadata(profile);
     const respond = UiSounds.feedback();
     const status = document.getElementById('exportStatus');
-    status.textContent = 'Preparing Excel workbook…';
-    status.hidden = false;
-    button.disabled = true;
-    button.setAttribute('aria-busy', 'true');
     const stopLoading = UiSounds.startLoading(status);
-    let failure = '';
+    signal?.addEventListener('abort', stopLoading, { once: true });
+    let bytes;
     try {
-      const xlsx = await loadSheetJs();
+      await progress(5, 'Collecting records…');
+      const records = visibleRecords();
+      if (!records.length) return;
+      const { workdays } = Storage.getSettings();
       const columns = [...header, ...(includeLogs ? auditHeader : [])];
-      const rows = recordRows(records, includeLogs);
-      rows.forEach(row => { row[0] = excelDate(row[0]); });
+      const rows = [];
+      const log = includeLogs ? [['Shift date', 'Record type', 'Record title', 'Recorded at (UTC)', 'Field', 'Previous value', 'New value']] : null;
       const values = metaValues(meta);
       const timesheetHeader = [['Punchly timesheet'], ...metaLabels.map((label, index) => [label, values[index] || '']), []];
-      const sheet = xlsx.utils.aoa_to_sheet([...timesheetHeader, columns, ...rows]);
-      rows.forEach(([date], index) => {
-        if (typeof date === 'number') sheet[`A${timesheetHeader.length + index + 2}`].z = 'yyyy-mm-dd';
-      });
-      const range = xlsx.utils.decode_range(sheet['!ref']);
-      range.s.r = timesheetHeader.length;
-      sheet['!autofilter'] = { ref: xlsx.utils.encode_range(range) };
-      sheet['!cols'] = columns.map((label, index) => ({ wch: Math.max([22, 28][index] ?? 14, label.length + 2) }));
-      const workbook = xlsx.utils.book_new();
-      xlsx.utils.book_append_sheet(workbook, sheet, 'Timesheet');
-      if (includeLogs) {
-        const log = [['Shift date', 'Record type', 'Record title', 'Recorded at (UTC)', 'Field', 'Previous value', 'New value']];
-        for (const record of records) {
-          for (const event of record.audit?.events || []) {
-            for (const change of event.changes) {
-              log.push([excelDate(record.date), record.kind, record.title || '', event.at,
-                Audit.labels[change.field], change.from, change.to]);
+      await reportBatches(records, progress, 12, 80, 'Writing spreadsheet rows…', batch => {
+        for (const row of recordRows(batch, includeLogs, workdays)) {
+          row[0] = excelDate(row[0]);
+          rows.push(row);
+        }
+        if (log) {
+          for (const record of batch) {
+            for (const event of record.audit?.events || []) {
+              for (const change of event.changes) {
+                log.push([excelDate(record.date), record.kind, record.title || '', event.at,
+                  Audit.labels[change.field], change.from, change.to]);
+              }
             }
           }
         }
-        const auditSheet = xlsx.utils.aoa_to_sheet(log);
-        log.slice(1).forEach(([date], index) => {
-          if (typeof date === 'number') auditSheet[`A${index + 2}`].z = 'yyyy-mm-dd';
-        });
-        auditSheet['!autofilter'] = { ref: auditSheet['!ref'] };
-        auditSheet['!cols'] = [14, 14, 24, 26, 20, 40, 40].map(wch => ({ wch }));
-        xlsx.utils.book_append_sheet(workbook, auditSheet, 'Change log');
+      });
+      await progress(86, 'Creating the Excel workbook…');
+      const data = { timesheetHeader, columns, rows, log };
+      bytes = await writeWorkbookInWorker(data, signal);
+      if (signal?.aborted) return;
+      if (!bytes) {
+        const xlsx = await loadSheetJs();
+        if (signal?.aborted) return;
+        bytes = writePunchlyWorkbook(xlsx, data);
       }
-      xlsx.writeFile(workbook, filename('history', 'xlsx'));
-    } catch (error) { failure = 'The Excel file could not be created.'; }
+    } catch { /* Report a failed workbook below. */ }
     finally {
+      signal?.removeEventListener('abort', stopLoading);
       stopLoading();
-      button.disabled = false;
-      button.removeAttribute('aria-busy');
-      status.hidden = true;
     }
-    exportOutcome(respond, 'excel', failure);
+    if (signal?.aborted) return;
+    try {
+      if (!bytes) throw new Error('Workbook unavailable');
+      if (await deliver(bytes, filename('history', 'xlsx'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) exportOutcome(respond, 'excel');
+    } catch { exportOutcome(respond, 'excel', 'The Excel file could not be created.'); }
   };
-  function pngWithMetadata(canvas, data) {
-    const png = Uint8Array.from(atob(canvas.toDataURL('image/png').split(',')[1]), char => char.charCodeAt(0));
+  async function pngWithMetadata(canvas, data, progress) {
+    const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!image) throw new Error('PNG unavailable');
+    const png = new Uint8Array(await image.arrayBuffer());
     const encoder = new TextEncoder();
     const keyword = encoder.encode('Punchly Export');
     const value = encoder.encode(JSON.stringify(data));
@@ -291,27 +337,39 @@
     chunk.set(keyword, 8);
     chunk.set(value, 8 + keyword.length + 5);
     let crc = 0xffffffff;
-    for (const byte of chunk.subarray(4, chunk.length - 4)) {
-      crc ^= byte;
-      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    const dataEnd = chunk.length - 4;
+    for (let offset = 4; offset < dataEnd; offset += 65536) {
+      const end = Math.min(offset + 65536, dataEnd);
+      for (let i = offset; i < end; i++) {
+        crc ^= chunk[i];
+        for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+      }
+      await progress(75 + 20 * end / dataEnd, 'Adding export details…');
     }
     numbers.setUint32(chunk.length - 4, crc ^ 0xffffffff);
     return new Blob([png.subarray(0, png.length - 12), chunk, png.subarray(png.length - 12)], { type: 'image/png' });
   }
 
-  window.exportChartPNG = async () => {
-    const records = visibleRecords();
-    if (!records.length) return;
+  window.exportChartPNG = async (deliver = deliverFile, signal, progress = noProgress) => {
     const includeLogs = includeChangeLogs();
     const profile = await chooseProfile();
     if (!profile) return;
     const respond = UiSounds.feedback();
     try {
+      await progress(5, 'Collecting records…');
+      const records = visibleRecords();
+      if (!records.length) return;
       const meta = metadata(profile);
+      await progress(20, 'Drawing the chart…');
       const canvas = Charts.exportChart(window.getExportChartData?.(records) ?? records, window.getExportChartKind?.() || 'bar', [stamp(meta), ...employeeLines(meta)]);
       const changeLog = includeLogs ? records.filter(record => record.audit).map(({ date, kind, title, audit }) => ({ date, kind, title, audit })) : undefined;
-      download(pngWithMetadata(canvas, { ...meta, ...(includeLogs ? { changeLog } : {}) }), filename('chart', 'png'), 'image/png');
-    } catch (error) { exportOutcome(respond, 'png', 'The chart image could not be created.'); return; }
+      await progress(55, 'Encoding the chart image…');
+      const blob = await pngWithMetadata(canvas, { ...meta, ...(includeLogs ? { changeLog } : {}) }, progress);
+      if (!await deliver(blob, filename('chart', 'png'), 'image/png')) return;
+    } catch {
+      if (!signal?.aborted) exportOutcome(respond, 'png', 'The chart image could not be created.');
+      return;
+    }
     exportOutcome(respond, 'png');
   };
 
@@ -349,7 +407,26 @@
     return new Blob(parts, { type: 'application/pdf' });
   }
 
-  function pdfTimesheet(records, meta, includeLogs) {
+  function pdfStatuses(record, prefs, hasPunches, complete) {
+    const holidayColor = '#1b52ad';
+    if (record.kind === 'weekly') return [[Shift.recordStatus(record, prefs.workdays)]];
+    if (record.mode === 'leave') return [[record.leaveDays === 0.5 ? 'Half-day leave' : 'Leave taken', '#693291']];
+    if (record.mode === 'holiday' || Shift.isSaturday(record.mode) && !hasPunches) {
+      return [[Shift.nationalHoliday(record.date) || (record.mode === 'holiday' ? 'Holiday' : `${Shift.label(record.mode)} holiday`), holidayColor]];
+    }
+    if (!hasPunches) return [['No punch']];
+    const labels = [];
+    if (Shift.calendarHoliday(record.date, prefs.workdays)) labels.push(['Worked on holiday', holidayColor]);
+    if (!complete) labels.push(['Incomplete shift', '#ad2538']);
+    else if (record.targetMet || (record.targetMinutes > 0 && record.totalMinutes >= record.targetMinutes)) labels.push(['Target met', '#14532d']);
+    else labels.push(['Below target']);
+    if (Shift.isLateEntry(record, prefs.lateEntryTime)) labels.push(['Late entry', '#a34708']);
+    if (record.extraMinutes > 0) labels.push(['Overtime', '#a51660']);
+    if (Shift.isOverLunch(record, prefs.lunchLimit)) labels.push(['Over lunch limit', '#a34708']);
+    return labels;
+  }
+
+  async function pdfTimesheet(records, meta, includeLogs, progress) {
     const canvas = document.createElement('canvas');
     canvas.width = 1000;
     canvas.height = 1415;
@@ -357,6 +434,7 @@
     const margin = 48;
     const lineWidth = canvas.width - margin * 2;
     const pages = [];
+    const prefs = Storage.getSettings();
     let y;
     function startPage() {
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -398,43 +476,77 @@
         if (row) line(row);
       }
     }
+    function statuses(labels) {
+      ensureRoom(28);
+      ctx.font = 'bold 19px sans-serif';
+      let x = margin;
+      for (const [label, color = '#46465b'] of labels) {
+        const width = ctx.measureText(label).width;
+        if (x > margin && x + width > margin + lineWidth) {
+          y += 28;
+          ensureRoom(28);
+          x = margin;
+          ctx.font = 'bold 19px sans-serif';
+        }
+        ctx.fillStyle = color;
+        ctx.fillText(label, x, y, margin + lineWidth - x);
+        x += width + 28;
+      }
+      y += 28;
+    }
     startPage();
     const duration = minutes => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-    for (const record of records) {
-      ensureRoom(88);
-      const [, type, title, total, status, start, lunchOut, lunchReturn, end] = recordRows([record])[0];
-      line(`${record.date}  ·  ${title || (type === 'Weekly' ? 'Weekly report' : Shift.label(record.mode))}  ·  ${status}`, true);
+    await progress(12, 'Laying out timesheet pages…');
+    for (const [index, record] of records.entries()) {
+      ensureRoom(108);
+      const { morningIn = record.in, lunchOut, lunchReturn, eveningOut = record.out } = record.punches ?? {};
+      const start = Shift.parseTime(morningIn) === null ? '' : morningIn;
+      const end = Shift.parseTime(eveningOut) === null ? '' : eveningOut;
+      line(`${record.date}  ·  ${record.title || (record.kind === 'weekly' ? 'Weekly report' : Shift.label(record.mode))}`, true);
       const punches = [start && `In ${start}`, lunchOut && `Lunch out ${lunchOut}`, lunchReturn && `Lunch return ${lunchReturn}`, end && `Out ${end}`].filter(Boolean);
-      line([`Worked ${duration(Math.max(0, total))}`, ...punches].join('  ·  '));
+      statuses(pdfStatuses(record, prefs, punches.length > 0, Boolean(start && end && record.entryStatus !== 'Draft · Check punches')));
+      if (punches.length || record.kind === 'weekly') line([`Worked ${duration(Math.max(0, record.totalMinutes || 0))}`, ...punches].join('  ·  '));
       for (const row of record.schedule || []) {
         if (row.from || row.to) line(`${row.day}: ${row.from || '—'} to ${row.to || '—'}${row.break || row.breakDeduction ? ` · Break ${row.break || row.breakDeduction}` : ''}`);
       }
       if (record.notes) notes(`User notes: ${record.notes}`);
       if (includeLogs && record.audit?.events.length) {
         line('Change log', true);
-        for (const event of record.audit.events) {
+        for (const [eventIndex, event] of record.audit.events.entries()) {
           notes(`${Audit.format(event.at)} · ${event.changes.map(Audit.describe).join(' · ')}`);
+          if ((eventIndex + 1) % 16 === 0) await progress(12 + 80 * index / records.length, 'Laying out timesheet pages…');
         }
       }
       y += 18;
+      if ((index + 1) % 8 === 0 || index + 1 === records.length) {
+        await progress(12 + 80 * (index + 1) / records.length, 'Laying out timesheet pages…');
+      }
     }
     finishPage();
+    await progress(96, 'Assembling the PDF…');
     return pdfBlob(pages, canvas.width, canvas.height);
   }
 
-  window.exportVisiblePDF = async () => {
-    const records = visibleRecords();
-    if (!records.length) return;
+  window.exportVisiblePDF = async (deliver = deliverFile, signal, progress = noProgress) => {
     const includeLogs = includeChangeLogs();
     const profile = await chooseProfile();
     if (!profile) return;
     const respond = UiSounds.feedback();
-    try { download(pdfTimesheet(records, metadata(profile), includeLogs), filename('timesheet', 'pdf'), 'application/pdf'); }
-    catch (error) { exportOutcome(respond, 'pdf', 'The PDF could not be created.'); return; }
+    try {
+      await progress(5, 'Collecting records and unpunched workdays…');
+      const records = visibleRecords(true);
+      if (!records.length) return;
+      const pdf = await pdfTimesheet(records, metadata(profile), includeLogs, progress);
+      if (!await deliver(pdf, filename('timesheet', 'pdf'), 'application/pdf')) return;
+    } catch {
+      if (!signal?.aborted) exportOutcome(respond, 'pdf', 'The PDF could not be created.');
+      return;
+    }
     exportOutcome(respond, 'pdf');
   };
   function backupPassword(encrypting, folder = false) {
     const dialog = document.getElementById('backupPasswordDialog');
+    if (dialog.open) return Promise.resolve(undefined);
     const form = document.getElementById('backupPasswordForm');
     const input = document.getElementById('backupPassword');
     const repeat = document.getElementById('backupPasswordRepeat');
@@ -482,44 +594,67 @@
     Storage.validateBackup(data);
     return JSON.stringify(data, null, 2);
   }
-  window.downloadBackup = async (encrypted = false) => {
+  async function exportBackup() {
+    const encrypted = await ExportDelivery.chooseEncryption(BackupCrypto.available() &&
+      typeof document.getElementById('backupPasswordDialog').showModal === 'function');
+    if (encrypted === null) return false;
     const profile = await chooseProfile();
     if (!profile) return false;
     const respond = UiSounds.feedback();
     const format = encrypted ? 'encryptedBackup' : 'backup';
     let recorded = true;
     try {
-      let content = backupContent(profile);
-      if (encrypted) {
-        const password = await backupPassword(true);
-        if (!password) return false;
-        content = await BackupCrypto.encrypt(content, password);
-      }
-      download(content, filename(encrypted ? 'encrypted-backup' : 'backup', 'json'), 'application/json');
+      const password = encrypted ? await backupPassword(true) : null;
+      if (encrypted && !password) return false;
+      const delivered = await ExportDelivery.prepareReport(async (deliver, signal, progress) => {
+        await progress(15, 'Collecting and validating backup data…');
+        let content = backupContent(profile);
+        if (encrypted) {
+          await progress(65, 'Encrypting the backup…');
+          content = await BackupCrypto.encrypt(content, password);
+        }
+        return deliver(content, filename(encrypted ? 'encrypted-backup' : 'backup', 'json'), 'application/json');
+      });
+      if (!delivered) return false;
       recorded = Storage.markBackup();
       window.dispatchEvent(new Event('punchly:backup-exported'));
     } catch (error) { exportOutcome(respond, format, error.message || 'The backup could not be downloaded.'); throw error; }
     exportOutcome(respond, format);
-    if (!recorded) window.showPunchlyToast?.('Backup download started, but its timestamp could not be saved.');
+    if (!recorded) window.showPunchlyToast?.('Backup export started, but its timestamp could not be saved.');
     return true;
+  }
+  window.downloadBackup = async () => {
+    if (backupExporting) return false;
+    backupExporting = true;
+    try { return await exportBackup(); }
+    finally { backupExporting = false; }
   };
   window.createFolderBackup = () => {
     const content = backupContent(Storage.profileDetails(Storage.getSettings()));
     if (new Blob([content]).size > 10 * 1024 * 1024) throw new Error('This backup exceeds the 10 MB restore limit.');
     return { content, name: filename('automatic-backup', 'json') };
   };
-  window.downloadRecoveryData = () => {
+  window.downloadRecoveryData = async () => {
     try {
-      download(JSON.stringify(Storage.recoveryData(), null, 2), filename('recovery', 'json'), 'application/json');
-      window.showPunchlyToast?.('Recovery data download started. Keep this file private.');
-    } catch (error) { window.showPunchlyToast?.('Could not download recovery data.', 'export.recovery.error'); }
+      const delivered = await ExportDelivery.prepareReport(async (deliver, signal, progress) => {
+        await progress(25, 'Preparing preserved records…');
+        return deliver(JSON.stringify(Storage.recoveryData(), null, 2), filename('recovery', 'json'), 'application/json');
+      });
+      if (delivered) {
+        window.showPunchlyToast?.('Recovery data export started. Keep this file private.');
+      }
+    } catch (error) { window.showPunchlyToast?.('Could not export recovery data.', 'export.recovery.error'); }
   };
   window.downloadPunchlySettings = async () => {
     const profile = await chooseProfile();
     if (!profile) return;
     try {
-      download(JSON.stringify({ format: 'punchly-settings', version: 1, ...metadata(profile), settings: Storage.getSettings() },
-        null, 2), filename('settings', 'json'), 'application/json');
+      const delivered = await ExportDelivery.prepareReport(async (deliver, signal, progress) => {
+        await progress(25, 'Preparing saved preferences…');
+        return deliver(JSON.stringify({ format: 'punchly-settings', version: 1, ...metadata(profile), settings: Storage.getSettings() },
+          null, 2), filename('settings', 'json'), 'application/json');
+      });
+      if (!delivered) return;
     } catch (error) { exportOutcome(UiSounds.play, 'settings', 'The settings file could not be created.'); return; }
     exportOutcome(UiSounds.play, 'settings');
   };

@@ -118,6 +118,13 @@ const Shift = (() => {
     return start !== null && threshold !== null && start > threshold;
   }
 
+  function isOverLunch(record, defaultLimit) {
+    if (record.kind !== 'daily' || !record.punches?.lunchOut || !record.punches?.lunchReturn) return false;
+    const limit = record.lunchLimitMinutes ?? defaultLimit;
+    const lunch = record.lunchMinutes ?? measure({ mode: record.mode, punches: record.punches, baseTarget: 0, lunchLimit: limit, now: null }).lunch;
+    return lunch > limit;
+  }
+
   function punchesForMode(punches, mode) {
     if (isDayOff(mode)) return {};
     const included = mode === 'half' ? ['morningIn', 'eveningOut'] : fields;
@@ -218,5 +225,5 @@ const Shift = (() => {
 
   return { fields, label, normalizeMode, dayPeriod, isDayOff, isSaturday, saturdayMode, saturdayNotes, isSundayHoliday, nationalHoliday, calendarHoliday,
     nationalHolidayDates, holidaysForYear, optionalLeave, setHolidayCalendar: years => { holidayCalendar = years; },
-    holidayNotes, hasPunches, isHoliday, parseTime, isLateEntry, punchesForMode, measure, recordStatus };
+    holidayNotes, hasPunches, isHoliday, parseTime, isLateEntry, isOverLunch, punchesForMode, measure, recordStatus };
 })();

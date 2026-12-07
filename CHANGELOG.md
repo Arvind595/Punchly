@@ -2,6 +2,18 @@
 
 See the [developer changelog](docs/developer-changelog/README.md) for implementation history, commit diffs, and code references from v0 onward.
 
+## v43
+
+- Choose a report format in an animated export dialog, then download the finished file or send it to the system share sheet on supported devices.
+- Show a themed progress bar with a percentage while files are prepared. Keep larger reports responsive by processing records in batches and building Excel workbooks in a worker when available.
+- Include unpunched workdays in PDF timesheets and color-code leave, target met, incomplete shifts, late entries, overtime, long lunches, and holidays.
+- Offer password protection from **Export backup**. Backup reminders and reset use the same export flow.
+- Add Itim, Mali, Delius, Handlee, Fredoka, Sora, and Zodiak. Move saved selections for retired fonts to the packaged default.
+- Animate Material Symbols on mouse, keyboard, and touch interactions, and show Coming soon in Settings → What’s New.
+- Match the floating and in-app mini timer to the app font, theme, and reduced-motion-aware animations.
+- Add New Year’s Day Punch artwork that changes with the time of day.
+- Add a Windows 11 tester launcher for local previews, configuration, and npm checks.
+
 ## v42
 
 - Apply late-entry cutoff changes to History and its exports, and keep the current History date range when the cutoff changes.

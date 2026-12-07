@@ -29,8 +29,9 @@ async function walk(directory) {
   return result
 }
 const scripts = (await readdir(join(root, 'js'))).filter(name => name.endsWith('.js')).map(name => `js/${name}`)
-const versioned = ['css/style.css', 'manifest.webmanifest', 'vendor/punchly-sounds.js', ...scripts]
-const assets = [...new Set([...versioned, 'analytics-frame.html', 'vendor/xlsx-0.20.3.mini.js', 'LICENSE', ...await walk('assets')])].sort()
+const workerScripts = ['js/export-xlsx-worker.js', 'js/export-workbook.js']
+const versioned = ['css/style.css', 'manifest.webmanifest', 'vendor/punchly-sounds.js', ...scripts.filter(file => !workerScripts.includes(file))]
+const assets = [...new Set([...versioned, ...workerScripts, 'analytics-frame.html', 'vendor/xlsx-0.20.3.mini.js', 'LICENSE', ...await walk('assets')])].sort()
 const entries = {}
 const policyTag = /(<meta http-equiv="Content-Security-Policy" content=")[^"]*(">)/;
 function applyPolicy(html, directives) {
@@ -93,7 +94,7 @@ if (trafficUrl && (trafficUrl.protocol !== 'https:' || trafficUrl.username || tr
     trafficUrl.pathname !== '/stats' || trafficUrl.search || trafficUrl.hash)) throw new Error('Invalid traffic endpoint')
 html = applyPolicy(html, scriptHash => [
   "default-src 'self'", `script-src 'self' ${scriptHash}`,
-  "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+  "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' https://cdn.fontshare.com",
   `connect-src 'self' https://cloudflareinsights.com/cdn-cgi/rum${trafficUrl ? ` ${trafficUrl.href}` : ''}`,
   "frame-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'"
 ])
@@ -101,7 +102,7 @@ html = html.replace(/(<meta name="punchly-release" content=")\d+("\s*>)/, `$1${c
 html = html.replace(/((?:src|href)=")(js\/[^"?]+|css\/style\.css|manifest\.webmanifest|vendor\/punchly-sounds\.js)(?:\?[^" ]*)?("\s*)/g,
   (all, prefix, file, suffix) => {
     if (!entries[file]) throw new Error(`Missing asset: ${file}`)
-    return `${prefix}${file}?v=${entries[file].sha256.slice(0, 12)}${suffix}`
+    return `${prefix}${urlFor(file).slice(2)}${suffix}`
   })
 const oldWorker = (await readFile(join(root, 'service-worker.js'), 'utf8')).replace(/\r\n/g, '\n')
 if (!oldWorker.includes('// BEGIN GENERATED ASSETS') || !oldWorker.includes('// END GENERATED ASSETS')) throw new Error('Service-worker asset markers are missing')

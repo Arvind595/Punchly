@@ -315,14 +315,13 @@ const AppTools = (() => {
   function connectHelp(version) {
     const help = modal('helpDialog');
     const roadmap = releaseHighlights().roadmap;
-    if (Array.isArray(roadmap) && roadmap.length) {
-      const items = roadmap.filter(value => typeof value === 'string' && value.trim()).map(value => {
-        const item = document.createElement('li');
-        item.textContent = value;
-        return item;
+    const upcoming = Array.isArray(roadmap) ? roadmap.filter(value => typeof value === 'string' && value.trim()) : [];
+    for (const id of ['helpRoadmap', 'settingsRoadmap']) {
+      const items = upcoming.map(value => {
+        const item = document.createElement('li'); item.textContent = value; return item;
       });
-      byId('helpRoadmapList').replaceChildren(...items);
-      byId('helpRoadmap').hidden = !items.length;
+      byId(`${id}List`).replaceChildren(...items);
+      byId(id).hidden = !items.length;
     }
     byId('openHelp').addEventListener('click', help.open);
     byId('settingsHelp').addEventListener('click', help.open);
@@ -541,9 +540,9 @@ const AppTools = (() => {
     byId('resetBackup').addEventListener('click', async () => {
       try {
         if (!await window.downloadBackup()) return;
-        status.textContent = 'Check that the backup is in your downloads before continuing.';
+        status.textContent = 'Verify the backup is saved before continuing.';
       } catch (error) {
-        status.textContent = 'The backup could not be downloaded.';
+        status.textContent = 'The backup could not be exported.';
       }
       status.hidden = false;
     });
