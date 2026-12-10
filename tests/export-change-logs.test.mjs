@@ -31,11 +31,12 @@ function environment(includeLogs, initialSettings = { displayName: 'Demo', profi
     },
   }
   const xlsx = {
-    utils: XLSX.utils,
-    write(book) { workbook = book; return new Uint8Array() },
+    ...XLSX,
+    write(book, options) { workbook = book; return XLSX.write(book, options) },
   }
   const ctx = {
-    fillRect() {}, fillText(text) { drawn.push(text) }, measureText: text => ({ width: text.length * 8 }),
+    scale() {}, fillRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {},
+    fillText(text) { drawn.push(text) }, measureText: text => ({ width: text.length * 8 }),
   }
   const canvas = { getContext: () => ctx, toDataURL: () => 'data:image/png;base64,AAAAAAAAAAAAAAAA',
     toBlob: done => done(new Blob([new Uint8Array(12)])) }
@@ -63,7 +64,7 @@ function environment(includeLogs, initialSettings = { displayName: 'Demo', profi
     Charts: { exportChart: () => canvas },
     FormData: class { *[Symbol.iterator]() { yield ['displayName', 'Entered Name'] } },
     URL: { createObjectURL(blob) { downloads.push(blob); return 'blob:result' }, revokeObjectURL() {} },
-    Blob, TextEncoder, Uint8Array, DataView, Event, atob, Intl, setTimeout() {},
+    Blob, TextEncoder, TextDecoder, Uint8Array, DataView, Event, atob, Intl, setTimeout() {},
   }
   for (const file of ['shift', 'leave-balances', 'export-workbook', 'export']) runInNewContext(readFileSync(`js/${file}.js`, 'utf8'), context)
   return { window, downloads, names, drawn, workbook: () => workbook, prompts: () => prompts, settings: () => settings }

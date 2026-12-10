@@ -188,13 +188,28 @@ const Storage = (() => {
     const match = value.match(/(\d+)\s*h\s*(\d+)\s*m/i);
     return match ? Number(match[1]) * 60 + Number(match[2]) : 0;
   }
-  function getSettings() {
+  function annualLeaveQuotas(quotas, year, workdays) {
+    return LeaveBalances.withAnnualQuotas(quotas, year, (fromYear, toYear) => {
+      const history = normalizeHistory();
+      if (issues.has(keys.HISTORY)) return undefined;
+      return LeaveBalances.usedEarnedLeave(history, fromYear, toYear, date => Shift.calendarHoliday(date, workdays));
+    });
+  }
+  function getSettings({ leaveYear } = {}) {
     let value = read(keys.SETTINGS, {});
     if (!validSettings(value)) {
       issues.set(keys.SETTINGS, 'Saved settings are malformed.');
       value = {};
     }
-    return normalizeSettings(value);
+    const settings = normalizeSettings(value);
+    if (leaveYear) {
+      const quotas = annualLeaveQuotas(settings.leaveQuotas, leaveYear, settings.workdays);
+      if (quotas !== settings.leaveQuotas) {
+        settings.leaveQuotas = quotas;
+        if (!issues.has(keys.SETTINGS)) write(keys.SETTINGS, settings);
+      }
+    }
+    return settings;
   }
   function normalizeSettings(value) {
     const settings = Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, value?.[key] ?? fallback]));
@@ -210,7 +225,10 @@ const Storage = (() => {
     if (!['24', '12'].includes(settings.clockFormat)) settings.clockFormat = defaults.clockFormat;
     if (!['weekly', 'monthly', 'yearly', 'all'].includes(settings.historyRange)) settings.historyRange = defaults.historyRange;
     if (!['system', 'manrope', 'arial', 'trebuchet', 'georgia', 'courier', 'playpen-sans', 'nunito', 'comic-neue',
-      'itim', 'mali', 'delius', 'handlee', 'fredoka', 'sora', 'zodiak'].includes(settings.font)) settings.font = defaults.font;
+      'itim', 'mali', 'delius', 'handlee', 'fredoka', 'sora', 'times-new-roman', 'calibri'].includes(settings.font)) settings.font = defaults.font;
+    if (typeof settings.theme === 'string' && settings.theme.startsWith('wada-')) {
+      settings.theme = ['wada-indigo', 'wada-pine', 'wada-violet'].includes(settings.theme) ? 'amoled' : 'light';
+    }
     settings.avatar = oldAvatars.get(settings.avatar) ?? settings.avatar;
     if (!avatarOptions.some(([id]) => id === settings.avatar)) settings.avatar = defaults.avatar;
     if (typeof settings.profilePhoto !== 'string' || settings.profilePhoto.length > 200000 ||
@@ -652,7 +670,7 @@ const Storage = (() => {
       const index = historyCache?.daily ?? dailyIndex(history);
       return new Map(dates.map(date => [date, index.get(date)]));
     },
-    getSettings, saveSettings: value => write(keys.SETTINGS, normalizeSettings(value)),
+    getSettings, annualLeaveQuotas, saveSettings: value => write(keys.SETTINGS, normalizeSettings(value)),
     saveRecord, punchState, undoPunch,
     deleteRecord(id) { return write(keys.HISTORY, normalizeHistory(true, true).filter(item => item.id !== id)); },
     exportBackup() {

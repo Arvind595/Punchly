@@ -50,6 +50,35 @@ test('earned leave preserves quarter-day quotas through backup and balance calcu
   assert.equal(Object.fromEntries(rows)['Earned leave'], '0.75 remaining · 0.5 of 1.25 used or reserved')
 })
 
+test('a new leave year starts at six days, carries unused earned leave, and keeps the prior year', () => {
+  const { Storage, LeaveBalances } = browser()
+  Storage.saveSettings({ leaveQuotas: { 2026: { casual: 5, sick: 4, earned: 16.25 } } })
+  Storage.saveRecord({ kind: 'daily', date: '2026-12-18', mode: 'leave', leaveType: 'casual', leaveDays: 0.5 })
+  Storage.saveRecord({ kind: 'daily', date: '2026-12-21', mode: 'leave', leaveType: 'earned', leaveDays: 0.5 })
+  Storage.saveRecord({ kind: 'daily', date: '2026-12-22', mode: 'leave', leaveType: 'earned', leaveDays: 1 })
+  Storage.saveRecord({ kind: 'daily', date: '2026-12-20', mode: 'leave', leaveType: 'earned', leaveDays: 1 })
+  Storage.saveRecord({ kind: 'daily', date: '2027-01-04', mode: 'leave', leaveType: 'earned', leaveDays: 1 })
+  const { leaveQuotas } = Storage.getSettings({ leaveYear: '2027' })
+  assert.deepEqual(JSON.parse(JSON.stringify(leaveQuotas)), {
+    2026: { casual: 5, sick: 4, earned: 16.25 },
+    2027: { casual: 6, sick: 6, earned: 14.75 },
+  })
+  const past = LeaveBalances.summarize('2026', Storage.getHistory(), leaveQuotas[2026], () => false)
+  assert.equal(Object.fromEntries(past)['Casual leave'], '4.5 remaining · 0.5 of 5 used or reserved')
+  Storage.saveSettings({ leaveQuotas: { ...leaveQuotas, 2027: { casual: 0, sick: 7, earned: 17.5 } } })
+  assert.equal(Storage.getSettings({ leaveYear: '2027' }).leaveQuotas[2027].casual, 0)
+  assert.equal(Storage.exportBackup().settings.leaveQuotas[2027].earned, 17.5)
+})
+
+test('a partial new-year quota carries earned leave through skipped years and clamps overuse to zero', () => {
+  const { Storage } = browser()
+  Storage.saveSettings({ leaveQuotas: { 2026: { earned: 0.75 }, 2028: { casual: 4, sick: 6 } } })
+  Storage.saveRecord({ kind: 'daily', date: '2027-01-04', mode: 'leave', leaveType: 'earned', leaveDays: 1 })
+  const { leaveQuotas } = Storage.getSettings({ leaveYear: '2028' })
+  assert.deepEqual(JSON.parse(JSON.stringify(leaveQuotas[2028])), { casual: 4, sick: 6, earned: 0 })
+  assert.equal(Storage.getSettings({ leaveYear: '2028' }).leaveQuotas[2028].earned, 0)
+})
+
 test('old backups get the default Late entry cutoff and settings imports keep a valid custom cutoff', () => {
   const { Storage } = browser()
   Storage.importBackup(example, false)

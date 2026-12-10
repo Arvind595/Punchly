@@ -8,8 +8,8 @@ Open **Settings** in the desktop navigation or under **More** on mobile. On desk
 
 | Setting | What it controls |
 |---|---|
-| App theme | **Match device** follows the operating system’s light and dark preference. The light themes are Periwinkle, Ocean, Mint, Peach, Berry, Marigold, Champagne, and Lavender. The dark themes are Midnight, Lagoon, Ember, Graphite, AMOLED Black, and Forest. The default is Periwinkle. |
-| Font | Choose System, Manrope, Arial, Trebuchet MS, Georgia, Courier New, Playpen Sans, Nunito, Comic Neue, Itim, Mali, Delius, Handlee, Fredoka, Sora, or Zodiak. The packaged default comes from the [app configuration](../config/app-defaults.json). Bundled fonts work offline. Zodiak uses a locally installed copy or Fontshare’s webfont and falls back to Georgia if unavailable. |
+| App theme | **Match device** follows the operating system’s light and dark preference. The light themes are Periwinkle, Ocean, Mint, Peach, Berry, Marigold, Champagne, and Lavender. The dark themes are Midnight, Lagoon, Ember, Graphite, and Forest. The AMOLED section contains the pure-black themes. The default is Periwinkle. |
+| Font | Choose System, Manrope, Arial, Trebuchet MS, Georgia, Times New Roman, Calibri, Courier New, Playpen Sans, Nunito, Comic Neue, Itim, Mali, Delius, Handlee, Fredoka, or Sora. Times New Roman and Calibri use installed fonts. Bundled fonts work offline. The packaged default comes from the [app configuration](../config/app-defaults.json). |
 | Compact mode | On by default. Reduces secondary detail around Punch and Today, and shows only the attendance legend colors used in the selected month. Turn it off to see the full legend and expanded detail. Use **Show shift details** in Today to expand the editor while keeping Compact mode on. |
 | Mobile haptics | On by default. Uses short vibrations for presses on supported touch devices. Browser and device settings control vibration availability. |
 | Speaker icon | Mutes or unmutes sound effects for actions such as punching, saving, and errors. Christmas Day and New Year’s Day use different sound packs based on local time. Browsers generally require a tap or key press before allowing audio. Device alerts use separate permission. |
@@ -41,6 +41,7 @@ Open **Settings** in the desktop navigation or under **More** on mobile. On desk
 | Starting history range | The initial range for History and Statistics. Choose This week, This month, This year, or All time. The default is This week. Change the range on either page for a specific review. |
 | Default workdays | Monday through Saturday are selected by default. A selected Sunday is a normal workday unless it is a named holiday or recorded as leave or holiday. The first and third Saturdays stay scheduled holidays. Use **Work this holiday** on an off day to start a shift deliberately. Workdays also affect the missing-punch statistics and timed reminders. |
 | Save preferences | Applies these settings to the app. |
+| Yearly leave quotas | The current year starts with 6 casual days and 6 sick days unless you set your own amounts. Unused earned leave carries forward until you enter a new allowance. Enter 0 for no allowance in a category. Choose a past year to review or edit its quotas in Settings and view its usage in Dates. |
 
 ## Reminders and Android mini timer
 
@@ -50,7 +51,7 @@ Open **Settings** in the desktop navigation or under **More** on mobile. On desk
 | Lunch out and lunch return | Separate times for the two lunch punches on applicable shifts. Leave either blank to turn that reminder off. |
 | Punch out | A reminder to end an active shift. Leave it blank to turn it off. |
 | When the work target is reached | An alert when recorded work reaches the daily target. It is off by default. |
-| Show timer in notifications | On Android, shows the active shift in the system notification panel with the current state, estimated target out, and time remaining. It is off by default. The **Show timer in notifications** button on Punch can enable it and post an active shift again after dismissal. |
+| Show timer in notifications | On Android, shows the active shift in the system notification panel with the current state, morning punch time, and estimated target out. It is off by default. The **Show timer in notifications** button on Punch can enable it and post an active shift again after dismissal. |
 | Target-out reminder | On by default for the Android timer. Alerts once when the active shift reaches the target. |
 | Overtime notification | Off by default. Alerts once when the Android timer enters overtime. |
 | Enable device alerts | Requests browser notification permission. If blocked, allow Punchly through the browser’s site settings and Android’s notification settings. On Android, tapping a timer notification returns to Punch. The system can keep the notification visible when minimized, and updates can pause if the browser suspends the app. |
@@ -64,6 +65,8 @@ Open **Settings** in the desktop navigation or under **More** on mobile. On desk
 | Opacity | Sets the timer display from 50% to 100%. The default is 100%. Use **Save opacity** to apply the change. |
 
 Open **Mini timer** in the desktop toolbar. Both the floating and in-app timer follow the app’s font and theme and respect your device’s reduced-motion setting. They show the current shift state, worked time, target out, and countdown or overtime. Click the timer heading to return to Punch.
+
+On Windows, the browser assigns the taskbar entry for the Picture-in-Picture window. A timer opened from a browser tab or local preview can show the browser’s icon. Opening it from the installed Punchly app lets supported browsers use Punchly’s app identity. Turn off **Always on top** to keep the timer inside the current Punchly window.
 
 ## Data and backups
 
@@ -97,9 +100,9 @@ Visit the [Punchly repository](https://github.com/Arvind595/Punchly) for the ful
 
 Add an optional month and day in **Profile** for a birthday scene on Punch. February 29 birthdays appear on February 28 in non-leap years. When [birthday artwork](../assets/day_theme_assets/birthday/README.md) is available for the current time of day, Punch uses it even if the date is also a holiday. Punchly saves the month and day with your preferences. Profile exports for timesheets exclude it.
 
-The **Sanzo Wada collection** under Appearance contains three light and three dark themes inspired by the color combinations in Wada’s 1933–34 `Haishoku Sōkan`. The colors are adapted for screen contrast. [Original color study](https://hdl.huntington.org/digital/collection/p16003coll14/id/21678/)
+**AMOLED Lavender**, formerly AMOLED Black, shares the AMOLED section with Blue, Teal, Rose, Amber, and Silver. Saved light Sanzo Wada themes switch to Periwinkle, and saved dark Sanzo Wada themes switch to AMOLED Lavender.
 
-Set casual, sick, and earned leave quotas for the current year during setup, or use **Tracking defaults** to enter or change them for any year. Leave a field blank to leave that quota unset. The earned-leave quota accepts quarter-day amounts such as 1.25. Today and Dates support full-day and half-day leave. Half-day leave deducts 0.5 days and uses the daily record for that date. Older leave without a category appears as Uncategorized. Calendar holidays are unavailable for new reservations and are excluded from quota use. Older reservations on holidays can still be canceled.
+Set casual, sick, and earned leave quotas for the current year during setup, or use **Tracking defaults** to edit them for any year. Blank fields in the current year use the annual defaults and any unused earned balance. Blank fields for other years leave the quota unset. The earned-leave quota accepts quarter-day amounts such as 1.25. Today and Dates support full-day and half-day leave. Half-day leave deducts 0.5 days. Older leave without a category appears as Uncategorized. Calendar holidays are unavailable for new reservations and are excluded from quota use. Older reservations on holidays can still be canceled.
 
 A completed holiday shift earns 0.5 comp-off days at half the saved full-day work target and 1 day at the full target. Credits carry forward and are used oldest first. Set **Comp-off expiry (days)** to expire each credit that many calendar days after the holiday shift. The default of 0 keeps credits available until they are used. Dates uses the displayed year and Statistics uses the selected period’s end year.
 

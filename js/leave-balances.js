@@ -27,6 +27,40 @@ const LeaveBalances = (() => {
   }
 
   /** @param {RecordDay} record */
+  const leaveDuration = record => record.leaveDays === 0.5 ? 0.5 : 1;
+
+  /** @param {RecordDay[]} records @param {string} fromYear @param {string} toYear
+   * @param {(date: string) => unknown} isHoliday */
+  function usedEarnedLeave(records, fromYear, toYear, isHoliday) {
+    const start = `${fromYear}-01-01`;
+    const end = `${toYear}-01-01`;
+    return records.reduce((used, record) => {
+      if (record.kind !== 'daily' || record.mode !== 'leave' || record.leaveType !== 'earned' ||
+          record.date < start || record.date >= end || isHoliday(record.date)) return used;
+      return used + leaveDuration(record);
+    }, 0);
+  }
+
+  /** @param {Record<string, Record<string, number>>} quotas @param {string} year
+   * @param {(fromYear: string, toYear: string) => number | undefined} usedEarned */
+  function withAnnualQuotas(quotas, year, usedEarned) {
+    const current = quotas[year];
+    let earned = current?.earned;
+    if (earned == null) {
+      const previousYear = Object.keys(quotas).filter(key => key < year && quotas[key].earned != null).sort().at(-1);
+      if (previousYear) {
+        const used = usedEarned(previousYear, year);
+        if (used != null) earned = Math.max(0, quotas[previousYear].earned - used);
+      }
+    }
+    if (current?.casual != null && current.sick != null && current.earned === earned) return quotas;
+    /** @type {Record<string, number>} */
+    const annual = { casual: 6, sick: 6, ...current };
+    if (earned != null) annual.earned = earned;
+    return { ...quotas, [year]: annual };
+  }
+
+  /** @param {RecordDay} record */
   function compCredit(record) {
     if (!(record.in || record.punches?.morningIn) || !/^\d\d:\d\d$/.test(record.out || record.punches?.eveningOut || '')) return 0;
     const target = record.baseTargetMinutes ?? (record.targetMinutes ?? 0) * (record.mode === 'half' ? 2 : 1);
@@ -55,7 +89,7 @@ const LeaveBalances = (() => {
       const date = Date.parse(record.date);
       if (record.mode === 'leave') {
         if (holiday) continue;
-        const duration = record.leaveDays === 0.5 ? 0.5 : 1;
+        const duration = leaveDuration(record);
         if (inYear) {
           if (record.leaveType && Object.hasOwn(used, record.leaveType)) used[/** @type {keyof typeof used} */ (record.leaveType)] += duration;
           else unclassified += duration;
@@ -103,5 +137,5 @@ const LeaveBalances = (() => {
     }));
   }
 
-  return { labels, categoryLabel, durationLabel, quotaTypes, normalizeQuotas, summarize, render };
+  return { labels, categoryLabel, durationLabel, quotaTypes, normalizeQuotas, withAnnualQuotas, usedEarnedLeave, summarize, render };
 })();

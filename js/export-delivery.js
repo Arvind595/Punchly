@@ -35,6 +35,8 @@ const ExportDelivery = (() => {
       if (progressStatus.textContent !== message) progressStatus.textContent = message;
     }
     const modal = AppTools.modal('exportDialog', () => {
+      // A native close event can arrive after the format chooser has reopened.
+      if (dialog.hasAttribute('open')) return;
       discardReport();
       settle(closeValue);
       closeValue = null;
@@ -164,7 +166,10 @@ const ExportDelivery = (() => {
     return {
       offer,
       openReports() {
-        if (!dialog.hasAttribute('open')) show('format');
+        if (dialog.hasAttribute('open')) return;
+        discardReport();
+        settle(null);
+        show('format');
       },
       prepareReport,
       chooseEncryption(available) {

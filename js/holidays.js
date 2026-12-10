@@ -81,7 +81,7 @@ const Holidays = (() => {
     }
 
     try { apply(localStorage.getItem(cacheKey)); } catch {}
-    if (!current && location.protocol === 'file:') {
+    if (!current) {
       try { apply(document.getElementById('bundledHolidayCalendar')?.textContent); } catch {}
     }
 

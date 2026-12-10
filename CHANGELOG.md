@@ -2,6 +2,19 @@
 
 See the [developer changelog](docs/developer-changelog/README.md) for implementation history, commit diffs, and code references from v0 onward.
 
+## Unreleased
+
+- Add Times New Roman and Calibri to Appearance. Use Fredoka at regular width and weight 300, lighten its headings and controls on mobile and desktop, and use Sora at weight 200 for body text.
+- Group AMOLED Lavender, formerly AMOLED Black, with the new blue, teal, rose, amber, and silver AMOLED themes.
+- Use Times New Roman for Excel and as the preferred font for PDF and PNG reports. Open the export dialog directly from filtered History.
+- Start new years with six days each of casual and sick leave. Carry forward unused earned leave and retain prior years’ quotas and records.
+- Use the original clock-only artwork for the installed app and show last week’s time card below the current week.
+- Display the morning punch time in the Android mini timer notification.
+- Give the desktop mini timer the Punchly clock icon in its panel and floating page.
+- Remove Zodiak from Appearance and switch saved selections to the packaged default font.
+- Version the Excel worker and its dependencies by content, and bundle release highlights for the five most recent versions.
+- Produce sharper A4 PDF timesheets with a dedicated profile and filter summary page, numbered footers, and leave category codes.
+
 ## v43
 
 - Choose a report format in an animated export dialog, then download the finished file or send it to the system share sheet on supported devices.

@@ -29,9 +29,11 @@ async function walk(directory) {
   return result
 }
 const scripts = (await readdir(join(root, 'js'))).filter(name => name.endsWith('.js')).map(name => `js/${name}`)
-const workerScripts = ['js/export-xlsx-worker.js', 'js/export-workbook.js']
-const versioned = ['css/style.css', 'manifest.webmanifest', 'vendor/punchly-sounds.js', ...scripts.filter(file => !workerScripts.includes(file))]
-const assets = [...new Set([...versioned, ...workerScripts, 'analytics-frame.html', 'vendor/xlsx-0.20.3.mini.js', 'LICENSE', ...await walk('assets')])].sort()
+const excelWorkerPath = 'js/export-xlsx-worker.js'
+const workbookPath = 'js/export-workbook.js'
+const sheetJsPath = 'vendor/xlsx-0.20.3.mini.js'
+const versioned = ['css/style.css', 'manifest.webmanifest', 'vendor/punchly-sounds.js', sheetJsPath, ...scripts]
+const assets = [...new Set([...versioned, 'analytics-frame.html', 'LICENSE', ...await walk('assets')])].sort()
 const entries = {}
 const policyTag = /(<meta http-equiv="Content-Security-Policy" content=")[^"]*(">)/;
 function applyPolicy(html, directives) {
@@ -58,6 +60,11 @@ for (const [file, limit] of Object.entries(config.assetBudgets || {})) {
   if (!entries[file] || entries[file].bytes > limit) throw new Error(`Asset is missing or exceeds its size budget: ${file}`)
 }
 const urlFor = file => `./${file}${versioned.includes(file) ? `?v=${entries[file].sha256.slice(0, 12)}` : ''}`
+const workerImports = /^importScripts\([^\n]*\);/m
+const workerSource = (await readAsset(excelWorkerPath)).toString('utf8')
+if (!workerImports.test(workerSource)) throw new Error('Excel worker imports are missing')
+const excelWorker = workerSource.replace(workerImports, `importScripts('../${urlFor(sheetJsPath).slice(2)}', '${urlFor(workbookPath).replace('./js/', './')}');`)
+entries[excelWorkerPath] = { sha256: hash(Buffer.from(excelWorker)), bytes: Buffer.byteLength(excelWorker) }
 const sceneFiles = assets.filter(file => holidayScenePath.test(file))
 const sceneUrls = sceneFiles.map(file => `./${file}?v=${entries[file].sha256.slice(0, 12)}`)
 const scenes = {}
@@ -83,7 +90,10 @@ for (const line of (await readFile(join(root, 'CHANGELOG.md'), 'utf8')).split(/\
   if (/^#{1,3} /.test(line)) release = /^#{2,3} v(\d+)$/.exec(line.trim())?.[1]
   else if (release && line.startsWith('- ')) (highlights[release] ??= []).push(line.slice(2).replace(/[`*]/g, ''))
 }
-for (const [id, data] of Object.entries({ bundledHolidayCalendar: holidayCalendar, bundledReleaseHighlights: highlights, bundledHolidayScenes: scenes })) {
+const latestVersions = Object.keys(highlights).filter(key => /^\d+$/.test(key) && Number(key) <= config.version)
+  .sort((a, b) => Number(b) - Number(a)).slice(0, 5)
+const bundledHighlights = Object.fromEntries([...latestVersions, 'roadmap'].map(key => [key, highlights[key]]))
+for (const [id, data] of Object.entries({ bundledHolidayCalendar: holidayCalendar, bundledReleaseHighlights: bundledHighlights, bundledHolidayScenes: scenes })) {
   const tag = new RegExp(`(<script type="application/json" id="${id}">)[\\s\\S]*?(</script>)`)
   if (!tag.test(html)) throw new Error(`Missing bundled data: ${id}`)
   html = html.replace(tag, (_, start, end) => `${start}${JSON.stringify(data).replace(/</g, '\\u003c')}${end}`)
@@ -94,12 +104,12 @@ if (trafficUrl && (trafficUrl.protocol !== 'https:' || trafficUrl.username || tr
     trafficUrl.pathname !== '/stats' || trafficUrl.search || trafficUrl.hash)) throw new Error('Invalid traffic endpoint')
 html = applyPolicy(html, scriptHash => [
   "default-src 'self'", `script-src 'self' ${scriptHash}`,
-  "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' https://cdn.fontshare.com",
+  "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'",
   `connect-src 'self' https://cloudflareinsights.com/cdn-cgi/rum${trafficUrl ? ` ${trafficUrl.href}` : ''}`,
   "frame-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'"
 ])
 html = html.replace(/(<meta name="punchly-release" content=")\d+("\s*>)/, `$1${config.version}$2`)
-html = html.replace(/((?:src|href)=")(js\/[^"?]+|css\/style\.css|manifest\.webmanifest|vendor\/punchly-sounds\.js)(?:\?[^" ]*)?("\s*)/g,
+html = html.replace(/((?:src|href|data-xlsx-worker|data-sheet-js)=")(js\/[^"?]+|css\/style\.css|manifest\.webmanifest|vendor\/(?:punchly-sounds\.js|xlsx-0\.20\.3\.mini\.js))(?:\?[^" ]*)?("\s*)/g,
   (all, prefix, file, suffix) => {
     if (!entries[file]) throw new Error(`Missing asset: ${file}`)
     return `${prefix}${urlFor(file).slice(2)}${suffix}`
@@ -117,7 +127,7 @@ const versionFile = JSON.stringify({ version: config.version }) + '\n'
 entries['version.json'] = { sha256: hash(Buffer.from(versionFile)), bytes: Buffer.byteLength(versionFile) }
 const manifest = JSON.stringify({ version: config.version, cache: `punchly-static-v${config.version}-${cacheDigest}`,
   assets: entries, mutableAssets: ['config/holidays.json', 'config/traffic.json'] }, null, 2) + '\n'
-const outputs = [['js/storage.js', storageCode], ['index.html', html], ['analytics-frame.html', frame], ['service-worker.js', worker],
+const outputs = [['js/storage.js', storageCode], [excelWorkerPath, excelWorker], ['index.html', html], ['analytics-frame.html', frame], ['service-worker.js', worker],
   ['version.json', versionFile], ['deployment-manifest.json', manifest]]
 let different = false
 for (const [file, output] of outputs) {

@@ -3,6 +3,8 @@
   const header = ['Date', 'Type', 'Title', 'Total minutes', 'Status', 'Morning in', 'Lunch out', 'Lunch return', 'Evening out', 'Notes', 'Schedule', 'Day type', 'Work target (minutes)', 'Lunch (minutes)', 'Lunch deducted (minutes)', 'Extra worked (minutes)', 'Leave type', 'Leave duration'];
   const auditHeader = [...punchFields.map(field => Audit.labels[field] + ' recorded (UTC)'), 'First logged (UTC)', 'Last changed (UTC)'];
   const includeChangeLogs = () => document.getElementById('exportChangeLogs').checked;
+  const reportFont = '"Times New Roman", "Liberation Serif", "Noto Serif", serif';
+  const exportAssets = document.currentScript?.dataset;
   const employeeFields = [
     ['employeeId', 'Employee ID'], ['employeeEmail', 'Employee email'], ['role', 'Role'], ['department', 'Department']
   ];
@@ -62,17 +64,17 @@
     ctx.fillStyle = '#213858';
     ctx.fillRect(0, 0, canvas.width, 88);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 30px sans-serif';
+    ctx.font = `bold 30px ${reportFont}`;
     ctx.fillText(`Punchly · ${year} holiday calendar`, 32, 53);
     ctx.fillStyle = '#213858';
-    ctx.font = '17px sans-serif';
+    ctx.font = `17px ${reportFont}`;
     ctx.fillText(`Approved by: ${approval?.by ?? 'Approval not recorded'}`, 32, 116, canvas.width - 64);
     ctx.fillText(`Approval date: ${approval ? Holidays.displayDate(approval.date) : '—'}`, 32, 140);
     rows.forEach(({ heading, date, name }, index) => {
       const x = 32 + columnWidth * Math.floor(index / maxRows);
       const y = 171 + 32 * (index % maxRows);
       ctx.fillStyle = heading ? '#213858' : '#273447';
-      ctx.font = heading ? 'bold 19px sans-serif' : '16px sans-serif';
+      ctx.font = `${heading ? 'bold 19px' : '16px'} ${reportFont}`;
       if (date) {
         ctx.fillText(Holidays.displayDate(date), x, y);
         ctx.fillText(Holidays.weekday(date), x + 110, y, 100);
@@ -93,8 +95,9 @@
     if (/^[\s]*[=+@\-]/.test(text)) text = `'${text}`;
     return `"${text.replace(/"/g, '""')}"`;
   }
-  function visibleRecords(pdf = false) {
-    const records = (pdf ? window.getPdfExportRecords?.() : undefined) ?? window.getExportRecords?.() ?? window.getVisibleHistory?.() ?? [];
+  function visibleRecords(pdf = false, selection) {
+    const records = (pdf ? selection?.pdfRecords ?? window.getPdfExportRecords?.() : selection?.records)
+      ?? window.getExportRecords?.() ?? window.getVisibleHistory?.() ?? [];
     if (!records.length) window.showPunchlyToast?.('There are no records in this date range to export.', 'export.empty');
     return records;
   }
@@ -176,14 +179,14 @@
         record.audit?.createdAt || '', record.audit?.updatedAt || ''] : [])
     ]);
   }
-  window.exportVisibleCSV = async (deliver = deliverFile, signal, progress = noProgress) => {
+  window.exportVisibleCSV = async (deliver = deliverFile, signal, progress = noProgress, selection) => {
     const includeLogs = includeChangeLogs();
     const profile = await chooseProfile();
     if (!profile) return;
     const respond = UiSounds.feedback();
     try {
       await progress(5, 'Collecting records…');
-      const records = visibleRecords();
+      const records = visibleRecords(false, selection);
       if (!records.length) return;
       const { workdays } = Storage.getSettings();
       const meta = metaValues(metadata(profile));
@@ -218,7 +221,7 @@
     if (!sheetJs) {
       sheetJs = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'vendor/xlsx-0.20.3.mini.js';
+        script.src = exportAssets.sheetJs;
         const timeout = setTimeout(fail, 8000);
         function fail() {
           clearTimeout(timeout);
@@ -246,7 +249,7 @@
   function writeWorkbookInWorker(data, signal) {
     if (!window.Worker || window.location.protocol === 'file:' || signal?.aborted) return null;
     let worker;
-    try { worker = new Worker('js/export-xlsx-worker.js'); }
+    try { worker = new Worker(exportAssets.xlsxWorker); }
     catch { return null; }
     return new Promise((resolve, reject) => {
       function finish(callback, value) {
@@ -266,7 +269,7 @@
     });
   }
 
-  window.exportVisibleExcel = async (deliver = deliverFile, signal, progress = noProgress) => {
+  window.exportVisibleExcel = async (deliver = deliverFile, signal, progress = noProgress, selection) => {
     const includeLogs = includeChangeLogs();
     const profile = await chooseProfile();
     if (!profile || signal?.aborted) return;
@@ -278,7 +281,7 @@
     let bytes;
     try {
       await progress(5, 'Collecting records…');
-      const records = visibleRecords();
+      const records = visibleRecords(false, selection);
       if (!records.length) return;
       const { workdays } = Storage.getSettings();
       const columns = [...header, ...(includeLogs ? auditHeader : [])];
@@ -350,18 +353,19 @@
     return new Blob([png.subarray(0, png.length - 12), chunk, png.subarray(png.length - 12)], { type: 'image/png' });
   }
 
-  window.exportChartPNG = async (deliver = deliverFile, signal, progress = noProgress) => {
+  window.exportChartPNG = async (deliver = deliverFile, signal, progress = noProgress, selection) => {
     const includeLogs = includeChangeLogs();
     const profile = await chooseProfile();
     if (!profile) return;
     const respond = UiSounds.feedback();
     try {
       await progress(5, 'Collecting records…');
-      const records = visibleRecords();
+      const records = visibleRecords(false, selection);
       if (!records.length) return;
       const meta = metadata(profile);
       await progress(20, 'Drawing the chart…');
-      const canvas = Charts.exportChart(window.getExportChartData?.(records) ?? records, window.getExportChartKind?.() || 'bar', [stamp(meta), ...employeeLines(meta)]);
+      const canvas = Charts.exportChart(window.getExportChartData?.(records, selection?.range) ?? records,
+        window.getExportChartKind?.() || 'bar', [stamp(meta), ...employeeLines(meta)], reportFont);
       const changeLog = includeLogs ? records.filter(record => record.audit).map(({ date, kind, title, audit }) => ({ date, kind, title, audit })) : undefined;
       await progress(55, 'Encoding the chart image…');
       const blob = await pngWithMetadata(canvas, { ...meta, ...(includeLogs ? { changeLog } : {}) }, progress);
@@ -381,7 +385,7 @@
     function write(part) {
       const bytes = typeof part === 'string' ? encoder.encode(part) : part;
       parts.push(bytes);
-      length += bytes.length;
+      length += bytes.size ?? bytes.length;
     }
     function object(id, ...contents) {
       offsets[id] = length;
@@ -393,18 +397,44 @@
     object(1, '<< /Type /Catalog /Pages 2 0 R >>');
     const pages = images.map((_, i) => 3 + i * 3);
     object(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map(id => `${id} 0 R`).join(' ')}] >>`);
-    for (const [index, jpeg] of images.entries()) {
+    for (const [index, { data, filter }] of images.entries()) {
       const page = pages[index];
       const drawing = 'q 595 0 0 842 0 0 cm /Im0 Do Q\n';
       object(page, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${page + 2} 0 R >> >> /Contents ${page + 1} 0 R >>`);
       object(page + 1, `<< /Length ${drawing.length} >>\nstream\n${drawing}endstream`);
-      object(page + 2, `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream');
+      object(page + 2, `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 ${filter} /Length ${data.size} >>\nstream\n`, data, '\nendstream');
     }
     const xref = length;
     write(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
     offsets.slice(1).forEach(offset => write(`${String(offset).padStart(10, '0')} 00000 n \n`));
     write(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
     return new Blob(parts, { type: 'application/pdf' });
+  }
+
+  async function pdfPageImage(canvas) {
+    const encode = (format, quality) => new Promise(resolve => canvas.toBlob(resolve, format, quality));
+    const png = await encode('image/png');
+    if (png) {
+      const bytes = new Uint8Array(await png.arrayBuffer());
+      const chunks = new DataView(bytes.buffer);
+      // Opaque RGB PNG rows can go directly into a PDF Flate stream with the PNG predictor.
+      if (bytes[24] === 8 && bytes[25] === 2 && bytes[28] === 0 &&
+          chunks.getUint32(16) === canvas.width && chunks.getUint32(20) === canvas.height) {
+        const data = [];
+        for (let offset = 8; offset + 12 <= bytes.length;) {
+          const length = chunks.getUint32(offset);
+          if (chunks.getUint32(offset + 4) === 0x49444154) data.push(bytes.subarray(offset + 8, offset + 8 + length));
+          offset += length + 12;
+        }
+        if (data.length) return {
+          data: new Blob(data),
+          filter: `/Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns ${canvas.width} >>`
+        };
+      }
+    }
+    const jpeg = await encode('image/jpeg', .98);
+    if (!jpeg) throw new Error('PDF page unavailable');
+    return { data: jpeg, filter: '/Filter /DCTDecode' };
   }
 
   function pdfStatuses(record, prefs, hasPunches, complete) {
@@ -426,117 +456,250 @@
     return labels;
   }
 
-  async function pdfTimesheet(records, meta, includeLogs, progress) {
+
+  const leaveCodes = new Map([['casual', 'CL'], ['sick', 'SL'], ['earned', 'EL'], ['comp', 'CM'], ['', 'NA']]);
+
+  async function pdfTimesheet(records, meta, includeLogs, progress, scope) {
     const canvas = document.createElement('canvas');
-    canvas.width = 1000;
-    canvas.height = 1415;
-    const ctx = canvas.getContext('2d');
-    const margin = 48;
-    const lineWidth = canvas.width - margin * 2;
+    const pageWidth = 595;
+    const pageHeight = 842;
+    canvas.width = 2480;
+    canvas.height = 3508;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('PDF canvas unavailable');
+    ctx.scale(canvas.width / pageWidth, canvas.height / pageHeight);
+    const margin = 50;
+    const lineWidth = pageWidth - 2 * margin;
     const pages = [];
+    const ink = '#26243d';
+    const muted = '#46465b';
+    const accent = '#4938a5';
     const prefs = Storage.getSettings();
-    let y;
-    function startPage() {
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#26243d'; ctx.font = 'bold 36px sans-serif';
-      ctx.fillText('Punchly timesheet', margin, 75);
-      ctx.font = '19px sans-serif';
-      ctx.fillText(`Page ${pages.length + 1}  ·  ${records.length} ${records.length === 1 ? 'record' : 'records'}`, margin, 108);
-      ctx.fillText(stamp(meta), margin, 138, lineWidth);
-      y = 182;
-      const employee = employeeLines(meta);
-      employee.forEach((detail, index) => ctx.fillText(detail, margin, 166 + index * 24, lineWidth));
-      y += employee.length * 24;
-    }
-    function finishPage() {
-      const bytes = atob(canvas.toDataURL('image/jpeg', .88).split(',')[1]);
-      pages.push(Uint8Array.from(bytes, char => char.charCodeAt(0)));
-    }
-    function ensureRoom(height) {
-      if (y + height < canvas.height - 42) return;
-      finishPage();
-      startPage();
-    }
-    function line(text, bold = false) {
-      ensureRoom(28);
-      ctx.fillStyle = bold ? '#26243d' : '#46465b';
-      ctx.font = bold ? 'bold 21px sans-serif' : '19px sans-serif';
-      ctx.fillText(text, margin, y, lineWidth);
-      y += 28;
-    }
-    function notes(text) {
-      ctx.font = '19px sans-serif';
-      for (const paragraph of String(text).split(/\r?\n/)) {
-        let row = '';
-        for (const word of paragraph.split(/\s+/)) {
-          const next = row ? `${row} ${word}` : word;
-          if (row && ctx.measureText(next).width > lineWidth) { line(row); row = word; }
-          else row = next;
-        }
-        if (row) line(row);
-      }
-    }
-    function statuses(labels) {
-      ensureRoom(28);
-      ctx.font = 'bold 19px sans-serif';
-      let x = margin;
-      for (const [label, color = '#46465b'] of labels) {
-        const width = ctx.measureText(label).width;
-        if (x > margin && x + width > margin + lineWidth) {
-          y += 28;
-          ensureRoom(28);
-          x = margin;
-          ctx.font = 'bold 19px sans-serif';
-        }
-        ctx.fillStyle = color;
-        ctx.fillText(label, x, y, margin + lineWidth - x);
-        x += width + 28;
-      }
-      y += 28;
-    }
-    startPage();
-    const duration = minutes => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-    await progress(12, 'Laying out timesheet pages…');
-    for (const [index, record] of records.entries()) {
-      ensureRoom(108);
+    const duration = minutes => Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm';
+    const font = (size, bold) => (bold ? 'bold ' : '') + size + 'px ' + reportFont;
+
+    const rows = records.map(record => {
       const { morningIn = record.in, lunchOut, lunchReturn, eveningOut = record.out } = record.punches ?? {};
       const start = Shift.parseTime(morningIn) === null ? '' : morningIn;
       const end = Shift.parseTime(eveningOut) === null ? '' : eveningOut;
-      line(`${record.date}  ·  ${record.title || (record.kind === 'weekly' ? 'Weekly report' : Shift.label(record.mode))}`, true);
-      const punches = [start && `In ${start}`, lunchOut && `Lunch out ${lunchOut}`, lunchReturn && `Lunch return ${lunchReturn}`, end && `Out ${end}`].filter(Boolean);
-      statuses(pdfStatuses(record, prefs, punches.length > 0, Boolean(start && end && record.entryStatus !== 'Draft · Check punches')));
-      if (punches.length || record.kind === 'weekly') line([`Worked ${duration(Math.max(0, record.totalMinutes || 0))}`, ...punches].join('  ·  '));
-      for (const row of record.schedule || []) {
-        if (row.from || row.to) line(`${row.day}: ${row.from || '—'} to ${row.to || '—'}${row.break || row.breakDeduction ? ` · Break ${row.break || row.breakDeduction}` : ''}`);
-      }
-      if (record.notes) notes(`User notes: ${record.notes}`);
-      if (includeLogs && record.audit?.events.length) {
-        line('Change log', true);
-        for (const [eventIndex, event] of record.audit.events.entries()) {
-          notes(`${Audit.format(event.at)} · ${event.changes.map(Audit.describe).join(' · ')}`);
-          if ((eventIndex + 1) % 16 === 0) await progress(12 + 80 * index / records.length, 'Laying out timesheet pages…');
-        }
-      }
-      y += 18;
-      if ((index + 1) % 8 === 0 || index + 1 === records.length) {
-        await progress(12 + 80 * (index + 1) / records.length, 'Laying out timesheet pages…');
+      const punches = [start && 'In ' + start, lunchOut && 'Lunch out ' + lunchOut,
+        lunchReturn && 'Lunch return ' + lunchReturn, end && 'Out ' + end].filter(Boolean);
+      const complete = Boolean(start && end && record.entryStatus !== 'Draft · Check punches');
+      const leave = record.kind === 'daily' && record.mode === 'leave';
+      const labels = pdfStatuses(record, prefs, punches.length > 0, complete);
+      const code = leaveCodes.get(record.leaveType) ?? 'NA';
+      if (leave) labels.push([code, '#693291']);
+      return { record, punches, complete, labels, leave, code };
+    });
+    const leaveDays = new Map([...leaveCodes.values()].map(code => [code, 0]));
+    let worked = 0, overtime = 0, completed = 0, unpunched = 0, incomplete = 0, holidays = 0, weekly = 0;
+    let firstDate = records[0].date, lastDate = records[0].date;
+    for (const { record, punches, complete, leave, code } of rows) {
+      if (record.date < firstDate) firstDate = record.date;
+      if (record.date > lastDate) lastDate = record.date;
+      if (record.kind === 'weekly') weekly++;
+      else if (leave) leaveDays.set(code, leaveDays.get(code) + (record.leaveDays === 0.5 ? 0.5 : 1));
+      else if (record.mode === 'holiday' || (Shift.isSaturday(record.mode) && !punches.length)) holidays++;
+      else if (!punches.length) unpunched++;
+      else if (!complete) incomplete++;
+      else {
+        completed++;
+        worked += Math.max(0, record.totalMinutes || 0);
+        overtime += Math.max(0, record.extraMinutes || 0);
       }
     }
-    finishPage();
+
+    let page, y;
+    let continuedDate;
+    function text(value, x, baseline, { size = 11, bold = false, color = muted, align = 'left' } = {}) {
+      page.push(() => {
+        ctx.font = font(size, bold);
+        ctx.fillStyle = color;
+        ctx.textAlign = align;
+        ctx.fillText(String(value), x, baseline);
+      });
+    }
+    function rectangle(x, top, width, height, color) {
+      page.push(() => {
+        ctx.fillStyle = color;
+        ctx.fillRect(x, top, width, height);
+      });
+    }
+    function wrap(value, width, { size = 11, bold = false } = {}) {
+      ctx.font = font(size, bold);
+      const lines = [];
+      for (const paragraph of String(value).split(/\r?\n/)) {
+        let row = '';
+        for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+          const next = row ? row + ' ' + word : word;
+          if (ctx.measureText(next).width <= width) { row = next; continue; }
+          if (row) lines.push(row);
+          row = '';
+          for (const char of word) {
+            if (row && ctx.measureText(row + char).width > width) { lines.push(row); row = ''; }
+            row += char;
+          }
+        }
+        lines.push(row);
+      }
+      return lines;
+    }
+    function startPage(title, top, size) {
+      page = [];
+      pages.push(page);
+      text(title, pageWidth / 2, top, { size, bold: true, color: ink, align: 'center' });
+      rectangle(margin, top + 13, lineWidth, 1, accent);
+      y = top + 35;
+    }
+    function recordLine(value, options = {}) {
+      for (const row of wrap(value, lineWidth, options)) {
+        ensureRoom(18);
+        text(row, margin, y, options);
+        y += 17;
+      }
+    }
+    function ensureRoom(height) {
+      if (y + height <= 775) return;
+      startPage('Attendance details', 64, 23);
+      if (continuedDate) recordLine(continuedDate + ' · continued', { bold: true, color: ink });
+    }
+    function statusLine(labels) {
+      ctx.font = font(11, true);
+      let x = margin;
+      for (const [label, color] of labels) {
+        const width = ctx.measureText(label).width;
+        if (x + width > pageWidth - margin) { y += 17; x = margin; }
+        ensureRoom(18);
+        text(label, x, y, { bold: true, color });
+        x += width + 13;
+      }
+      y += 17;
+    }
+    function labeledValue(label, value) {
+      text(label, margin, y, { bold: true, color: ink });
+      for (const row of wrap(value || '—', lineWidth - 100)) {
+        text(row, margin + 100, y);
+        y += 16;
+      }
+    }
+    function section(label) {
+      text(label, margin, y, { size: 14, bold: true, color: accent });
+      y += 21;
+    }
+
+    await progress(12, 'Laying out timesheet pages…');
+    startPage('Punchly Timesheet', 119, 29);
+    page.push(() => {
+      const center = pageWidth / 2;
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(center, 69, 19, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(center, 69, 11, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(center, 63);
+      ctx.lineTo(center, 69);
+      ctx.lineTo(center + 4, 73);
+      ctx.stroke();
+    });
+    section('Profile details');
+    labeledValue('Name', meta.profileName);
+    for (const [field, label] of employeeFields) labeledValue(label, meta[field]);
+
+    y += 16;
+    section('Report selection');
+    if (scope) labeledValue('Filters', scope);
+    labeledValue('Dates included', firstDate === lastDate ? firstDate : firstDate + ' to ' + lastDate);
+    labeledValue('Exported', Audit.format(meta.exportedAt) + ' (' + meta.timeZone + ')');
+
+    y += 16;
+    section('Attendance summary');
+    const totals = [
+      ['Total worked', duration(worked)], ['Overtime', duration(overtime)], ['Completed shifts', completed],
+      ['Incomplete shifts', incomplete], ['No punch', unpunched], ['Holidays', holidays]
+    ];
+    const column = lineWidth / 3;
+    totals.forEach(([label, value], index) => {
+      const x = margin + (index % 3) * column;
+      const top = y + Math.floor(index / 3) * 51;
+      rectangle(x, top, column - 7, 44, '#f1eef9');
+      text(label, x + 10, top + 14);
+      text(value, x + 10, top + 34, { size: 17, bold: true, color: ink });
+    });
+    y += 113;
+    text(records.length + ' records in this export' + (weekly ? ' · ' + weekly + ' archived weekly reports' : ''), margin, y);
+    text('Work and overtime totals cover completed daily shifts.', margin, y + 16);
+    y += 47;
+    section('Leave in this selection');
+    for (const [type, code] of leaveCodes) {
+      const days = leaveDays.get(code);
+      labeledValue(code, LeaveBalances.categoryLabel(type) + ' · ' + days + (days === 1 ? ' day' : ' days'));
+    }
+
+    startPage('Attendance details', 64, 23);
+    for (const [index, { record, punches, labels }] of rows.entries()) {
+      continuedDate = undefined;
+      ensureRoom(85);
+      const title = record.title || (record.kind === 'weekly' ? 'Weekly report' : Shift.label(record.mode));
+      recordLine(record.date + '  ·  ' + title, { size: 13, bold: true, color: ink });
+      continuedDate = record.date;
+      statusLine(labels);
+      if (punches.length || record.kind === 'weekly') {
+        recordLine(['Worked ' + duration(Math.max(0, record.totalMinutes || 0)), ...punches].join('  ·  '));
+      }
+      for (const row of record.schedule || []) {
+        if (row.from || row.to) {
+          const pause = row.break || row.breakDeduction;
+          recordLine(row.day + ': ' + (row.from || '—') + ' to ' + (row.to || '—') + (pause ? ' · Break ' + pause : ''));
+        }
+      }
+      if (record.notes) recordLine('User notes: ' + record.notes);
+      if (includeLogs && record.audit?.events.length) {
+        recordLine('Change log', { bold: true, color: ink });
+        for (const [eventIndex, event] of record.audit.events.entries()) {
+          recordLine(Audit.format(event.at) + ' · ' + event.changes.map(Audit.describe).join(' · '));
+          if ((eventIndex + 1) % 16 === 0) await progress(12 + 52 * index / records.length, 'Laying out timesheet pages…');
+        }
+      }
+      rectangle(margin, y - 3, lineWidth, .5, '#e1ddeb');
+      y += 17;
+      if ((index + 1) % 8 === 0 || index + 1 === records.length) {
+        await progress(12 + 52 * (index + 1) / records.length, 'Laying out timesheet pages…');
+      }
+    }
+
+    const images = [];
+    for (const [index, content] of pages.entries()) {
+      page = content;
+      rectangle(margin, 788, lineWidth, .5, accent);
+      text('Punchly v' + meta.appVersion, margin, 805, { size: 9 });
+      text('Page ' + (index + 1) + ' of ' + pages.length, pageWidth - margin, 805, { size: 9, align: 'right' });
+      text(meta.reportSource, margin, 818, { size: 9 });
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, pageWidth, pageHeight);
+      content.forEach(draw => draw());
+      images.push(await pdfPageImage(canvas));
+      await progress(64 + 31 * (index + 1) / pages.length, 'Rendering high-resolution pages…');
+    }
     await progress(96, 'Assembling the PDF…');
-    return pdfBlob(pages, canvas.width, canvas.height);
+    return pdfBlob(images, canvas.width, canvas.height);
   }
 
-  window.exportVisiblePDF = async (deliver = deliverFile, signal, progress = noProgress) => {
+  window.exportVisiblePDF = async (deliver = deliverFile, signal, progress = noProgress, selection) => {
     const includeLogs = includeChangeLogs();
     const profile = await chooseProfile();
     if (!profile) return;
     const respond = UiSounds.feedback();
     try {
       await progress(5, 'Collecting records and unpunched workdays…');
-      const records = visibleRecords(true);
+      const records = visibleRecords(true, selection);
       if (!records.length) return;
-      const pdf = await pdfTimesheet(records, metadata(profile), includeLogs, progress);
+      const pdf = await pdfTimesheet(records, metadata(profile), includeLogs, progress, selection?.scope);
       if (!await deliver(pdf, filename('timesheet', 'pdf'), 'application/pdf')) return;
     } catch {
       if (!signal?.aborted) exportOutcome(respond, 'pdf', 'The PDF could not be created.');

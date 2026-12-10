@@ -4,7 +4,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 
 const source = readFileSync('js/mobile-timer.js', 'utf8')
-const shift = { active: true, shift: '2026-11-25:09:00', updatedAt: 60000, worked: '7h 05m', target: '6:05 PM', status: 'Working' }
+const shift = { active: true, shift: '2026-11-25:09:00', updatedAt: 60000, morningIn: '9:00 AM', target: '6:05 PM', status: 'Working' }
 
 function android(memory) {
   const calls = []
@@ -66,7 +66,9 @@ test('the Android timer can be posted again explicitly after dismissal', async (
   app.notification.permission = 'granted'
   const snapshot = { ...shift, counter: '1h 00m left' }
   assert.equal(await app.timer.update(snapshot), true)
-  assert.match(app.calls[0].body, /1h 00m left/)
+  assert.equal(app.calls[0].body, 'Working · Morning in 9:00 AM · Target out 6:05 PM')
+  assert.equal(await app.timer.update({ ...snapshot, counter: '59m left' }), true)
+  assert.equal(app.calls.length, 1)
   app.current().close()
   assert.equal(await app.timer.update(snapshot), false)
   assert.equal(app.calls.length, 1)

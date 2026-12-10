@@ -16,6 +16,47 @@ test('the rollback archive includes the generated version marker', () => {
   assert.equal(marker.version, config.version)
 })
 
+test('the Excel worker and its imports use the deployed content hashes', () => {
+  const { scratch, dispose } = previewFixture()
+  try {
+    const path = 'js/export-workbook.js'
+    const original = readFileSync(join(scratch, path), 'utf8')
+    const htmlBefore = readFileSync(join(scratch, 'index.html'), 'utf8')
+    writeFileSync(join(scratch, path), original + '\n// Changed workbook implementation.\n')
+    const sync = spawnSync(process.execPath, ['scripts/release.mjs'], { cwd: scratch, encoding: 'utf8' })
+    assert.equal(sync.status, 0, sync.error ?? sync.stderr)
+    const manifest = JSON.parse(readFileSync(join(scratch, 'deployment-manifest.json'), 'utf8'))
+    const url = file => file + '?v=' + manifest.assets[file].sha256.slice(0, 12)
+    const html = readFileSync(join(scratch, 'index.html'), 'utf8')
+    const excelWorker = 'js/export-xlsx-worker.js'
+    const sheetJs = 'vendor/xlsx-0.20.3.mini.js'
+    assert.ok(html.includes(`src="${url(path)}"`))
+    assert.ok(html.includes(`data-xlsx-worker="${url(excelWorker)}"`))
+    assert.ok(html.includes(`data-sheet-js="${url(sheetJs)}"`))
+    assert.ok(!htmlBefore.includes(`data-xlsx-worker="${url(excelWorker)}"`))
+    const imports = readFileSync(join(scratch, excelWorker), 'utf8')
+    assert.ok(imports.includes(`importScripts('../${url(sheetJs)}', './${url(path).slice(3)}');`))
+    const serviceWorker = readFileSync(join(scratch, 'service-worker.js'), 'utf8')
+    for (const file of [path, excelWorker, sheetJs]) assert.ok(serviceWorker.includes(`"./${url(file)}"`))
+  } finally {
+    dispose()
+  }
+})
+
+test('the app shell ships five release highlights and only loads local fonts', () => {
+  const html = readFileSync('index.html', 'utf8')
+  const highlights = JSON.parse(/id="bundledReleaseHighlights">(.*?)<\/script>/.exec(html)[1])
+  const { version, roadmap } = JSON.parse(readFileSync('release.json', 'utf8'))
+  const history = readFileSync('CHANGELOG.md', 'utf8')
+  const expected = [...history.matchAll(/^## v(\d+)\s*$/gm)].map(([, number]) => Number(number))
+    .filter(number => number <= version).sort((a, b) => b - a).slice(0, 5)
+  const bundled = Object.keys(highlights).filter(key => /^\d+$/.test(key)).map(Number).sort((a, b) => b - a)
+  assert.deepEqual(bundled, expected)
+  assert.deepEqual(highlights.roadmap, roadmap)
+  assert.match(html, /font-src 'self';/)
+  assert.doesNotMatch(readFileSync('css/style.css', 'utf8'), /cdn\.fontshare\.com/)
+})
+
 function previewFixture() {
   const manifest = JSON.parse(readFileSync('deployment-manifest.json', 'utf8'))
   const parent = realpathSync(tmpdir())

@@ -11,15 +11,8 @@
 @font-face { font-family: Mali; src: url('../assets/fonts/mali-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 @font-face { font-family: Delius; src: url('../assets/fonts/delius-regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: Handlee; src: url('../assets/fonts/handlee-regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: Fredoka; src: url('../assets/fonts/fredoka-variable.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: Fredoka; src: url('../assets/fonts/fredoka-variable.woff2') format('woff2'); font-weight: 300 700; font-stretch: 75% 125%; font-display: swap; }
 @font-face { font-family: Sora; src: url('../assets/fonts/sora-variable.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
-@font-face {
-  font-family: Zodiak;
-  src: local('Zodiak Variable'), local('Zodiak-Variable'), url('https://cdn.fontshare.com/wf/UDGW4K5KDO2WNP2256GU5CP7HQDVADLQ/LML445TYWQT7TRPDYZPCIVB3BJWX7NTD/2O5TXCJMYUDHI5FO6N4PXN6WNROSBHNU.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
-
 :root {
   color-scheme: light;
   --bg-color: #f7f7ff;
@@ -50,7 +43,7 @@
   --shadow: 0 10px 32px rgb(0 0 0 / 18%);
 }
 
-[data-theme="amoled"] {
+:is([data-theme="amoled"], [data-theme^="amoled-"]) {
   --surface-color: #000;
   --text-primary: #faf8ff;
   --text-secondary: #c6c2d1;
@@ -58,8 +51,8 @@
   --input-bg: #111015;
   --shadow: none;
 }
-[data-theme="amoled"] .calculation-panel {
-  background: linear-gradient(135deg, #000, #100919);
+:is([data-theme="amoled"], [data-theme^="amoled-"]) .calculation-panel {
+  background: linear-gradient(135deg, #000, color-mix(in srgb, var(--secondary-color) 18%, black));
   border: 1px solid var(--border-color);
 }
 [data-theme="champagne"] {
@@ -93,6 +86,15 @@ body {
   font-family: var(--app-font);
   color: var(--text-primary);
   background: var(--bg-color);
+}
+[data-font="fredoka"] body { font-stretch: 100%; font-weight: 300; }
+[data-font="sora"] body { font-weight: 200; }
+[data-font="fredoka"] :is(h1, h2, h3, h4) {
+  font-weight: 450;
+  letter-spacing: -.01em;
+}
+[data-font="fredoka"] :is(.tab-btn, .btn-primary, .btn-secondary, .btn-now, .btn-text, .field, .inline-field, .toggle-field, .settings-fold > summary) {
+  font-weight: 450;
 }
 h1, h2, h3, p { margin: 0; }
 h2 { font-size: clamp(1.65rem, 4vw, 2.25rem); letter-spacing: -.045em; line-height: 1.15; }
@@ -494,7 +496,8 @@ textarea { resize: vertical; }
 .action-cell { white-space: nowrap; }
 .history-notes { margin-top: .25rem; color: var(--text-secondary); font-size: .83rem; font-weight: 400; white-space: pre-wrap; }
 .history-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
-.history-controls h2 { flex: 1 0 100%; margin-bottom: .25rem; }
+.history-heading { display: flex; align-items: center; justify-content: space-between; gap: .65rem; margin-bottom: .65rem; }
+.week-logged-card + .week-logged-card { margin-top: 1rem; }
 .history-search { min-width: 0; flex-wrap: wrap; }
 .history-search input { width: auto; max-width: 100%; }
 .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; margin: 1rem 0; }
@@ -607,10 +610,12 @@ textarea { resize: vertical; }
 .mini-timer-heading, .mini-timer dl { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .mini-timer h2 { font-size: 1rem; }
 #miniTimerOpen { font-size: inherit; font-weight: 750; padding-inline-start: 0; }
+.mini-timer-icon { flex: none; }
 #miniTimerStatus { margin: 0; color: var(--accent-color); font-size: .82rem; font-weight: 750; }
 .mini-timer dl { margin: .25rem 0 .55rem; flex-wrap: wrap; }
 .mini-timer dt { color: var(--text-secondary); font-size: .8rem; }
 .mini-timer dd { margin: .1rem 0 0; font-size: 1rem; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+[data-font="fredoka"] :is(#miniTimerOpen, #miniTimerStatus, .mini-timer dd) { font-weight: 450; }
 .mini-timer p:empty { display: none; }
 [data-mini-timer-window] body { min-height: 0; padding: .5rem; font-size: .875rem; line-height: 1.35; }
 [data-mini-timer-window] .mini-timer { position: static; width: 100%; padding: .5rem .65rem; box-shadow: none; }
@@ -880,6 +885,7 @@ dialog.app-dialog[open] { position: fixed; inset: 0; margin: auto; max-height: 9
 .export-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .6rem; margin-top: .45rem; }
 .export-options > button { text-align: start; justify-content: flex-start; }
 .export-options > .btn-secondary .ui-icon { color: var(--accent-color); }
+.export-log-option { grid-column: 1 / -1; }
 .export-filename { border: 1px solid var(--border-color); border-radius: .65rem; background: var(--input-bg); padding: .65rem .75rem; font-size: .85rem; }
 .export-complete { text-align: center; }
 .export-check { inline-size: 2rem; block-size: 2rem; color: var(--accent-color); fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -1201,9 +1207,6 @@ dialog.app-dialog[open] { position: fixed; inset: 0; margin: auto; max-height: 9
     radial-gradient(circle at 72% 65%, color-mix(in srgb, var(--secondary-color) 24%, transparent), transparent 70%);
 }
 [data-birthday] .punch-scenery:not([data-birthday-art])::before { opacity: .32; }
-[data-theme^="wada-"] { --input-bg: color-mix(in srgb, var(--bg-color) 80%, var(--surface-color)); }
-[data-theme^="wada-"][data-color-mode="light"] { --surface-color: color-mix(in srgb, var(--bg-color) 25%, white); }
-[data-theme^="wada-"][data-color-mode="dark"] { --surface-color: color-mix(in srgb, var(--bg-color) 92%, white); }
 @media (prefers-reduced-motion: reduce) {
   .progress-bar, .toast { transition: none; }
   .weekday-option span, .weekday-option span::before { transition: none; }

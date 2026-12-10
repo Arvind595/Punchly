@@ -27,17 +27,25 @@ function environment() {
   const values = new Map()
   const blobs = []
   const lines = []
+  const pdfPages = []
+  let pageStart = 0
   const statusColors = new Map()
   const nodes = { exportChangeLogs: { checked: true }, exportExcel: { setAttribute() {}, removeAttribute() {} }, exportStatus: {} }
   const png = readFileSync('assets/icon-192.png').toString('base64')
   const jpeg = readFileSync('assets/punch-countryside.jpg').toString('base64')
-  const canvas = { getContext: () => ({ fillRect() {}, fillText(text) { lines.push(text); statusColors.set(text, this.fillStyle) }, measureText: value => ({ width: value.length * 7 }) }),
-    toDataURL: type => `data:${type};base64,${type === 'image/jpeg' ? jpeg : png}`,
-    toBlob: (done, type) => done(new Blob([Buffer.from(png, 'base64')], { type })),
+  const canvas = { getContext: () => ({ scale() {}, fillRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {},
+    fillText(text) { lines.push(text); statusColors.set(text, this.fillStyle) }, measureText: value => ({ width: value.length * 7 }) }),
+    toBlob(done, type, quality) {
+      if (type === 'image/jpeg') {
+        pdfPages.push({ lines: lines.slice(pageStart), width: this.width, height: this.height, quality })
+        pageStart = lines.length
+      }
+      done(new Blob([Buffer.from(type === 'image/jpeg' ? jpeg : png, 'base64')], { type }))
+    },
   }
   const context = {
     localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key) },
-    console, Blob, TextEncoder, Uint8Array, DataView, atob, Intl, Event, setTimeout() {},
+    console, Blob, TextEncoder, TextDecoder, Uint8Array, DataView, atob, Intl, Event, setTimeout() {},
     URL: { createObjectURL: blob => { blobs.push(blob); return 'blob:report' }, revokeObjectURL() {} },
     document: { getElementById: id => nodes[id], querySelector: () => ({ content: '30' }),
       createElement: type => type === 'canvas' ? canvas : { click() {} } },
@@ -51,12 +59,12 @@ function environment() {
     UiSounds: { feedback: () => () => {}, startLoading: () => () => {}, play() {} },
     Setup: { isDeviceProfile: async () => false }, Charts: { exportChart: () => canvas },
   }
-  for (const name of ['shift', 'holidays', 'audit', 'storage', 'export-workbook']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), context)
+  for (const name of ['shift', 'holidays', 'audit', 'leave-balances', 'storage', 'export-workbook']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), context)
   runInNewContext('this.Storage = Storage', context)
   context.Storage.importBackup(backup, false)
   context.window.getExportRecords = () => context.Storage.getHistory().slice(0, 2)
   runInNewContext(readFileSync('js/export.js', 'utf8'), context)
-  return { context, blobs, lines, statusColors }
+  return { context, blobs, lines, statusColors, pdfPages }
 }
 
 test('the holiday PNG prints weekdays and day-month-year dates', async () => {
@@ -78,7 +86,11 @@ test('CSV and Excel reports can be read back with their records and change logs'
   assert.ok(rows[1][rows[0].indexOf('Notes')].includes(backup.history[0].notes))
   assert.equal(JSON.parse(rows[1][rows[0].indexOf('Change log (JSON)')])[0].at, backup.history[0].audit.events[0].at)
   await e.context.window.exportVisibleExcel()
-  const book = XLSX.read(await e.blobs.at(-1).arrayBuffer(), { type: 'array', cellDates: true })
+  const bytes = new Uint8Array(await e.blobs.at(-1).arrayBuffer())
+  const zip = XLSX.CFB.read(bytes, { type: 'array' })
+  const styles = new TextDecoder().decode(XLSX.CFB.find(zip, '/xl/styles.xml').content)
+  assert.match(styles, /<name val="Times New Roman"\/>/)
+  const book = XLSX.read(bytes, { type: 'array', cellDates: true })
   assert.deepEqual(book.SheetNames, ['Timesheet', 'Change log'])
   const timesheet = book.Sheets.Timesheet
   const raw = XLSX.utils.sheet_to_json(timesheet, { header: 1, defval: '' })
@@ -163,6 +175,30 @@ test('PDF includes unpunched working days and prints attendance statuses in thei
     'Incomplete shift': '#ad2538', 'No punch': '#46465b', 'Leave taken': '#693291', Holiday: '#1b52ad',
   })
   assert.ok(e.lines.some(line => line.startsWith('2026-12-16')))
+})
+
+test('PDF reserves its cover for the scoped summary and profile and codes every leave category', async () => {
+  const e = environment()
+  const { context } = e
+  context.Storage.saveSettings({ displayName: 'PDF QA Profile', employeeId: 'QA-EID-10' })
+  const types = ['casual', 'sick', 'earned', 'comp', undefined]
+  const records = types.map((leaveType, index) => ({
+    kind: 'daily', mode: 'leave', date: '2026-12-' + (14 + index), leaveType, leaveDays: index === 0 ? 0.5 : 1,
+  }))
+  context.window.getPdfExportRecords = () => assert.fail('The PDF must use the filter snapshot')
+  await context.window.exportVisiblePDF(undefined, undefined, undefined, { records, pdfRecords: records, scope: 'This month · Leave' })
+  const [cover, details] = e.pdfPages
+  assert.equal(e.pdfPages.length, 2)
+  assert.deepEqual([cover.width, cover.height, cover.quality], [2480, 3508, .98])
+  for (const value of ['PDF QA Profile', 'QA-EID-10', 'This month · Leave', '5 records in this export', 'Casual leave · 0.5 days', 'Page 1 of 2']) {
+    assert.ok(cover.lines.includes(value), value)
+  }
+  assert.ok(!cover.lines.includes('Half-day leave'))
+  assert.ok(!details.lines.includes('PDF QA Profile'))
+  assert.ok(!details.lines.includes('QA-EID-10'))
+  for (const value of ['CL', 'SL', 'EL', 'CM', 'NA', 'Half-day leave', 'Page 2 of 2']) {
+    assert.ok(details.lines.includes(value), value)
+  }
 })
 
 test('canceling encryption choice or delivery does not record a backup export', async () => {

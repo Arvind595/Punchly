@@ -15,7 +15,7 @@ const Charts = (() => {
     points.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill(); });
   }
 
-  function draw(canvas, model, kind, width, height, exportImage = false, selected = -1) {
+  function draw(canvas, model, kind, width, height, exportImage = false, selected = -1, fontFamily) {
     if (!width || !height) return null;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
@@ -25,7 +25,7 @@ const Charts = (() => {
     const muted = color('--text-secondary');
     const accent = color('--accent-color');
     const trend = color('--trend-color');
-    const font = color('--app-font') || 'Arial, sans-serif';
+    const font = fontFamily || color('--app-font') || 'Arial, sans-serif';
     const ratio = exportImage ? 1.5 : window.devicePixelRatio || 1;
     canvas.width = width * ratio;
     canvas.height = height * ratio;
@@ -178,9 +178,9 @@ const Charts = (() => {
     document.getElementById('chartLegend').replaceChildren(...legend);
   }
 
-  function exportChart(model, kind, details) {
+  function exportChart(model, kind, details, font) {
     const chart = document.createElement('canvas');
-    draw(chart, model, kind, 860, 430, true);
+    draw(chart, model, kind, 860, 430, true, -1, font);
     const canvas = document.createElement('canvas');
     canvas.width = chart.width;
     canvas.height = chart.height + 42 + (details.length - 1) * 21;
@@ -189,7 +189,7 @@ const Charts = (() => {
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(chart, 0, 0);
     context.fillStyle = '#46465b';
-    context.font = '15px sans-serif';
+    context.font = `15px ${font}`;
     details.forEach((line, index) => context.fillText(line, 18, chart.height + 25 + index * 21, canvas.width - 36));
     return canvas;
   }

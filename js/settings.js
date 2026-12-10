@@ -15,28 +15,29 @@ const Preferences = (() => {
     { id: 'lagoon', name: 'Lagoon', dark: true, colors: ['#102321', '#79dbc8', '#12665b', '#235a86'] },
     { id: 'ember', name: 'Ember', dark: true, colors: ['#281b20', '#ffa594', '#90343e', '#944421'] },
     { id: 'graphite', name: 'Graphite', dark: true, colors: ['#1b1c20', '#d4d8e4', '#424a64', '#545768'] },
-    { id: 'amoled', name: 'AMOLED Black', dark: true, colors: ['#000000', '#cabaff', '#352090', '#581f78'] },
     { id: 'forest', name: 'Forest', dark: true, colors: ['#101e15', '#a9dda5', '#235437', '#39714b'] }
   ];
-  const wadaThemes = [
-    { id: 'wada-tea', name: 'Tea & ochre', colors: ['#f5eddb', '#495923', '#3d4d24', '#78511d'] },
-    { id: 'wada-ink', name: 'Ink & vermilion', colors: ['#f5ebe4', '#9a3828', '#8a3022', '#243e54'] },
-    { id: 'wada-plum', name: 'Plum & celadon', colors: ['#edf2e6', '#6b3869', '#5a3159', '#355f4d'] },
-    { id: 'wada-indigo', name: 'Indigo & persimmon', dark: true, colors: ['#171e2e', '#ffbe87', '#7d422b', '#405283'] },
-    { id: 'wada-pine', name: 'Pine & rose', dark: true, colors: ['#192922', '#f1aab3', '#793a57', '#325d47'] },
-    { id: 'wada-violet', name: 'Violet & citron', dark: true, colors: ['#251f34', '#e1dfa2', '#585428', '#60497d'] }
+  const amoledVariants = [
+    { id: 'amoled', name: 'AMOLED Lavender', dark: true, colors: ['#000000', '#cabaff', '#352090', '#581f78'] },
+    { id: 'amoled-blue', name: 'AMOLED Blue', dark: true, colors: ['#000000', '#98cfff', '#114778', '#234d90'] },
+    { id: 'amoled-teal', name: 'AMOLED Teal', dark: true, colors: ['#000000', '#7de6d0', '#145c51', '#205776'] },
+    { id: 'amoled-rose', name: 'AMOLED Rose', dark: true, colors: ['#000000', '#ffadcb', '#792949', '#672655'] },
+    { id: 'amoled-amber', name: 'AMOLED Amber', dark: true, colors: ['#000000', '#ffd18b', '#754417', '#7a3428'] },
+    { id: 'amoled-silver', name: 'AMOLED Silver', dark: true, colors: ['#000000', '#dce2ef', '#41495a', '#50495f'] }
   ];
   const themeGroups = [
     ['Device appearance', [deviceTheme]], ['Light themes', lightThemes], ['Dark themes', darkThemes],
-    ['Sanzo Wada collection', wadaThemes]
+    ['AMOLED themes', amoledVariants]
   ];
-  const themes = [deviceTheme, ...lightThemes, ...darkThemes, ...wadaThemes];
+  const themes = themeGroups.flatMap(([, group]) => group);
   const fonts = [
     ['system', 'System', 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif'],
     ['manrope', 'Manrope', 'Manrope, "Segoe UI", Arial, sans-serif'],
     ['arial', 'Arial', 'Arial, Helvetica, sans-serif'],
     ['trebuchet', 'Trebuchet MS', '"Trebuchet MS", Arial, sans-serif'],
     ['georgia', 'Georgia', 'Georgia, "Times New Roman", serif'],
+    ['times-new-roman', 'Times New Roman', '"Times New Roman", "Liberation Serif", "Noto Serif", serif'],
+    ['calibri', 'Calibri', 'Calibri, Carlito, "Segoe UI", Arial, sans-serif'],
     ['courier', 'Courier New', '"Courier New", Courier, monospace'],
     ['playpen-sans', 'Playpen Sans', '"Playpen Sans", "Segoe UI", Arial, sans-serif'],
     ['nunito', 'Nunito', 'Nunito, "Segoe UI", Arial, sans-serif'],
@@ -46,8 +47,7 @@ const Preferences = (() => {
     ['delius', 'Delius', 'Delius, "Segoe UI", Arial, sans-serif'],
     ['handlee', 'Handlee', 'Handlee, "Segoe UI", Arial, sans-serif'],
     ['fredoka', 'Fredoka', 'Fredoka, "Segoe UI", Arial, sans-serif'],
-    ['sora', 'Sora', 'Sora, "Segoe UI", Arial, sans-serif'],
-    ['zodiak', 'Zodiak', 'Zodiak, Georgia, "Times New Roman", serif']
+    ['sora', 'Sora', 'Sora, "Segoe UI", Arial, sans-serif']
   ];
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -161,10 +161,13 @@ const Preferences = (() => {
       const year = quotaYear.value;
       if (!/^[1-9]\d{3}$/.test(year)) return;
       const entries = quotaInputs.filter(([, input]) => input.value !== '').map(([type, input]) => [type, input.valueAsNumber]);
-      const leaveQuotas = { ...settings.leaveQuotas };
-      if (entries.length) leaveQuotas[year] = Object.fromEntries(entries);
+      let leaveQuotas = { ...settings.leaveQuotas };
+      const isCurrentYear = year === String(new Date().getFullYear());
+      if (isCurrentYear || entries.length) leaveQuotas[year] = Object.fromEntries(entries);
       else delete leaveQuotas[year];
+      if (isCurrentYear) leaveQuotas = Storage.annualLeaveQuotas(leaveQuotas, year, settings.workdays);
       save({ leaveQuotas, compOffExpiryDays: compOffExpiry.valueAsNumber || 0 }, 'leave', 'Leave quotas saved.', 'settings.leave.save');
+      refreshQuotas();
     });
     for (const [id, name, stack] of fonts) {
       const option = document.createElement('option');
@@ -400,7 +403,11 @@ const Preferences = (() => {
       }, 'tracking', 'Tracking preferences saved.', 'settings.tracking.save');
     });
     refresh();
-    return { refresh, previewTheme };
+    function advanceQuotaYear(previousYear, year) {
+      if (quotaYear.value === previousYear) quotaYear.value = year;
+      refreshQuotas();
+    }
+    return { refresh, previewTheme, advanceQuotaYear };
   }
 
   return { days, themeGroups, fonts, resolveTheme, connect, applyBirthday, isBirthday };

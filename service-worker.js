@@ -1,6 +1,6 @@
 // BEGIN GENERATED ASSETS
 const RELEASE = 43;
-const CACHE_NAME = 'punchly-static-v43-e7b414f1aeb4';
+const CACHE_NAME = 'punchly-static-v43-70709bc0a397';
 const APP_ASSETS = [
   "./LICENSE",
   "./analytics-frame.html",
@@ -38,39 +38,39 @@ const APP_ASSETS = [
   "./assets/punchly-install-maskable-192.png",
   "./assets/punchly-install-maskable-512.png",
   "./assets/punchly-neon.svg",
-  "./css/style.css?v=7b404c040409",
+  "./css/style.css?v=c882ef552fb9",
   "./js/app-tools.js?v=61a3e32024d8",
-  "./js/app.js?v=6732c350d804",
+  "./js/app.js?v=b3525e610f34",
   "./js/attendance.js?v=ba6e73af5471",
   "./js/audit.js?v=e05731d35e15",
   "./js/backup-crypto.js?v=00305fc4a79f",
   "./js/calendar-file.js?v=0df3c1bd0e50",
-  "./js/charts.js?v=8c8da8e5878f",
-  "./js/export-delivery.js?v=c489c67c9dc7",
-  "./js/export-workbook.js",
-  "./js/export-xlsx-worker.js",
-  "./js/export.js?v=2dd42d89eda2",
+  "./js/charts.js?v=80200b7b7e61",
+  "./js/export-delivery.js?v=eac3d97b6ac5",
+  "./js/export-workbook.js?v=4c99475fa260",
+  "./js/export-xlsx-worker.js?v=2c51d86bd98b",
+  "./js/export.js?v=6ce1f893522e",
   "./js/folder-backups.js?v=bf4f896186e1",
   "./js/guided-punch.js?v=f95976f75f55",
   "./js/history-view.js?v=6e2faccc70b5",
-  "./js/holidays.js?v=c2601db4692c",
+  "./js/holidays.js?v=f0a48c8c0278",
   "./js/icons.js?v=ce5859528ce9",
-  "./js/leave-balances.js?v=aa5b014e630c",
-  "./js/mini-timer.js?v=1f370f52212e",
-  "./js/mobile-timer.js?v=ef5138fb4094",
+  "./js/leave-balances.js?v=29a984e7c43d",
+  "./js/mini-timer.js?v=a486d80bec48",
+  "./js/mobile-timer.js?v=5d16e43b88d3",
   "./js/reminders.js?v=ce5471246ff2",
   "./js/settings-layout.js?v=7e52d795a7a4",
-  "./js/settings.js?v=2cbe95b8db76",
-  "./js/setup.js?v=682da59aa4e6",
+  "./js/settings.js?v=be058cc6352d",
+  "./js/setup.js?v=e455638efc44",
   "./js/shift.js?v=a75e34b0684c",
   "./js/statistics.js?v=6164a658786f",
   "./js/stats-view.js?v=303dc10067b9",
-  "./js/storage.js?v=6d07865ed918",
+  "./js/storage.js?v=88857e27d0ee",
   "./js/today-form.js?v=6a77fa0d330e",
   "./js/web-traffic.js?v=1edd3bea8e4f",
-  "./manifest.webmanifest?v=41ef0fb3396d",
+  "./manifest.webmanifest?v=3df73cfcd132",
   "./vendor/punchly-sounds.js?v=dc98fda2ce38",
-  "./vendor/xlsx-0.20.3.mini.js"
+  "./vendor/xlsx-0.20.3.mini.js?v=0cb353f830d7"
 ]
   .map(path => new URL(path, self.registration.scope).href);
 const HOLIDAY_SCENES = [

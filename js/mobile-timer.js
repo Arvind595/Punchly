@@ -36,13 +36,14 @@ const MobileTimerNotifications = (() => {
       const target = settings.mobileTimerTarget && data.targetReached && !sent.target;
       const overtime = settings.mobileTimerOvertime && data.status === 'Overtime' && !sent.overtime;
       const alert = overtime || target;
-      const key = JSON.stringify([data.shift, data.status, data.worked, data.target, data.counter]);
+      const key = JSON.stringify([data.shift, data.status, data.morningIn, data.target]);
       if (!force && !alert && postedShift === data.shift) {
         const visible = (await registration.getNotifications({ tag })).length > 0;
         if (!visible || key === previousKey) return visible;
       }
       const title = overtime ? 'Punchly · Overtime started' : target ? 'Punchly · Target out reached' : 'Punchly mini timer';
-      const body = [data.status, data.counter || `Worked ${data.worked}`, data.target !== '—' && `Target out ${data.target}`].filter(Boolean).join(' · ');
+      const body = [data.status, data.morningIn && `Morning in ${data.morningIn}`,
+        data.target !== '—' && `Target out ${data.target}`].filter(Boolean).join(' · ');
       await registration.showNotification(title, {
         body, tag, icon: 'assets/icon-192.png', timestamp: data.updatedAt, requireInteraction: true,
         silent: !alert, renotify: alert, data: { openMiniTimer: true }

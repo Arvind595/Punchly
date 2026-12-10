@@ -87,6 +87,9 @@ const MiniTimer = (() => {
       page.title = 'Punchly mini timer';
       page.documentElement.dataset.miniTimerWindow = '';
       syncAppearance(page);
+      const icon = page.createElement('link');
+      icon.rel = 'icon';
+      icon.href = document.getElementById('appIcon').href;
       const stylesheet = page.createElement('link');
       stylesheet.rel = 'stylesheet';
       stylesheet.href = document.getElementById('appStyles').href;
@@ -94,7 +97,7 @@ const MiniTimer = (() => {
       stylesheet.addEventListener('error', () => {
         if (popup === pip) { dock(); refresh(); }
       }, { once: true });
-      page.head.append(stylesheet);
+      page.head.append(icon, stylesheet);
       page.body.append(panel);
       pip.addEventListener('pagehide', () => {
         if (popup !== pip) return;

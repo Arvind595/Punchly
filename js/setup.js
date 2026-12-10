@@ -199,7 +199,8 @@ const Setup = (() => {
       }
       const values = Object.fromEntries(fields.map(field => [field, form.elements[field].value]));
       const quotas = quotaFields.filter(([, field]) => field.value !== '').map(([type, field]) => [type, Number(field.value)]);
-      const leaveQuotas = LeaveBalances.normalizeQuotas({ ...settings.leaveQuotas, [quotaYear]: Object.fromEntries(quotas) });
+      const annualQuotas = { ...settings.leaveQuotas, [quotaYear]: Object.fromEntries(quotas) };
+      const leaveQuotas = LeaveBalances.normalizeQuotas(Storage.annualLeaveQuotas(annualQuotas, String(quotaYear), settings.workdays));
       finish({
         ...Storage.profileDetails(values),
         clockFormat: values.clockFormat,

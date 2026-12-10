@@ -110,6 +110,7 @@ test('setup previews themes, prefills imported settings, and saves the final cho
   const previews = []
   const Storage = {
     profileDetails: value => ({ displayName: value.displayName || '' }),
+    annualLeaveQuotas: (quotas, year) => runInNewContext('LeaveBalances.withAnnualQuotas', context)(quotas, year, () => 0.5),
     needsSetup: () => true,
     finishSetup: value => { saved = value; return true },
   }
@@ -121,7 +122,7 @@ test('setup previews themes, prefills imported settings, and saves the final cho
     window: { importBackupFile: async () => {
       settings.theme = 'ocean'
       settings.minimumLunch = false
-      settings.leaveQuotas = { [year - 1]: { sick: 4 }, [year]: { casual: 3, sick: 2, earned: 1.25 } }
+      settings.leaveQuotas = { [year - 1]: { sick: 4, earned: 3.75 }, [year]: { casual: 3, sick: 2, earned: 1.25 } }
       return true
     } },
   }
@@ -147,6 +148,7 @@ test('setup previews themes, prefills imported settings, and saves the final cho
   nodes.setupForm.elements.minimumLunch.checked = true
   nodes.setupForm.elements.casual.value = '0'
   nodes.setupForm.elements.sick.value = ''
+  nodes.setupForm.elements.earned.value = ''
   theme.value = 'dark'
   theme.handlers.change()
   assert.equal(previews.at(-1), 'dark')
@@ -155,7 +157,7 @@ test('setup previews themes, prefills imported settings, and saves the final cho
   assert.equal(previews.at(-1), undefined)
   assert.equal(saved.minimumLunch, true)
   assert.equal(saved.lunchLimit, 45)
-  assert.deepEqual(JSON.parse(JSON.stringify(saved.leaveQuotas)), { [year - 1]: { sick: 4 }, [year]: { casual: 0, earned: 1.25 } })
+  assert.deepEqual(JSON.parse(JSON.stringify(saved.leaveQuotas)), { [year - 1]: { sick: 4, earned: 3.75 }, [year]: { casual: 0, sick: 6, earned: 3.25 } })
   assert.equal(nodes.setupComplete.hidden, false)
   assert.equal(nodes.setupHeading.textContent, "You're all set!")
 })

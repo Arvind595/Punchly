@@ -18,5 +18,13 @@ function writePunchlyWorkbook(xlsx, { timesheetHeader, columns, rows, log }) {
     auditSheet['!cols'] = [14, 14, 24, 26, 20, 40, 40].map(wch => ({ wch }));
     xlsx.utils.book_append_sheet(workbook, auditSheet, 'Change log');
   }
-  return xlsx.write(workbook, { bookType: 'xlsx', type: 'array' });
+  const data = xlsx.write(workbook, { bookType: 'xlsx', type: 'array' });
+  // SheetJS CE writes its own default font. Both worksheets reference that font in styles.xml.
+  const zip = xlsx.CFB.read(new Uint8Array(data), { type: 'array' });
+  const styles = xlsx.CFB.find(zip, '/xl/styles.xml');
+  const xml = new TextDecoder().decode(styles.content);
+  const font = '<font><sz val="12"/><color theme="1"/><name val="Times New Roman"/><family val="1"/></font>';
+  styles.content = new TextEncoder().encode(xml.replace(/<font>[^]*?<\/font>/, font));
+  styles.size = styles.content.length;
+  return xlsx.CFB.write(zip, { fileType: 'zip', type: 'array', compression: true });
 }

@@ -60,6 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateHistory();
     updateStatistics();
   });
+  settings.leaveQuotas = Storage.getSettings({ leaveYear: todayKey.slice(0, 4) }).leaveQuotas;
   const version = document.querySelector('meta[name="punchly-release"]').content;
   document.getElementById('appVersion').textContent = `v${version}`;
   document.title = `Punchly v${version} | Time Tracker`;
@@ -85,7 +86,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   AppTools.connectReset({
     onProfileDeleted() {
-      Object.assign(settings, Storage.getSettings());
+      Object.assign(settings, Storage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
       preferences.refresh();
       toast('Profile deleted.');
     },
@@ -154,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (event.key === Storage.keys.SETTINGS) {
       const wasWorkingSunday = settings.workdays.includes(0);
-      Object.assign(settings, Storage.getSettings());
+      Object.assign(settings, Storage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
       preferences.refresh();
       if (wasWorkingSunday !== settings.workdays.includes(0)) refreshScheduledDay();
       updateHistory();
@@ -506,21 +507,57 @@ document.addEventListener('DOMContentLoaded', () => {
   window.getExportRecords = exportRecords;
   window.getPdfExportRecords = () => exportRecords(undefined, true);
   window.getExportChartKind = stats.chartKind;
-  window.getExportChartData = records => {
+  window.getExportChartData = (records, range = reportRange()) => {
     const now = new Date();
     const today = localDateKey(now);
     const daily = records.filter(record => record.kind === 'daily');
     const first = daily.reduce((oldest, record) => record.date < oldest ? record.date : oldest, today);
-    const range = exportRange.value === 'history' ? historyRange.value : exportRange.value;
     const period = range === 'custom' ? customExportPeriod : Statistics.period(range, today, first);
     const days = daily.map(record => logEntry(record.date, record, null, now))
       .map(entry => ({ ...entry, state: Statistics.classify(entry, settings.workdays) }));
     return range === 'custom' ? Statistics.buckets(period, days) : statisticsChart(period, days, now);
   };
-  document.getElementById('exportStart').addEventListener('click', ExportDelivery.openReports);
-  for (const [id, make] of Object.entries({ exportExcel: window.exportVisibleExcel, exportCSV: window.exportVisibleCSV,
-    exportChartPNG: window.exportChartPNG, exportPDF: window.exportVisiblePDF })) {
-    document.getElementById(id).addEventListener('click', () => ExportDelivery.prepareReport(make).catch(() => toast('The file could not be prepared.', 'error')));
+
+  function reportRange() {
+    return exportRange.value === 'history' ? historyRange.value : exportRange.value;
+  }
+  const reportFormats = {
+    exportExcel: window.exportVisibleExcel, exportCSV: window.exportVisibleCSV,
+    exportChartPNG: window.exportChartPNG, exportPDF: window.exportVisiblePDF
+  };
+  let reportSelection;
+  function openReportDialog(fromHistory) {
+    const records = fromHistory ? filteredHistory(new Date()) : exportRecords();
+    const canExportPdf = records.length > 0 || (!fromHistory && exportRecords(undefined, true).length > 0);
+    if (!canExportPdf) {
+      toast('There are no records in this date range to export.', 'export.empty');
+      return;
+    }
+    const usesHistory = fromHistory || exportRange.value === 'history';
+    const range = fromHistory ? historyRange.value : reportRange();
+    const rangeControl = usesHistory ? historyRange : exportRange;
+    const scope = [range === 'custom' && customExportPeriod ? `${customExportPeriod.start} to ${customExportPeriod.end}`
+      : rangeControl.selectedOptions[0]?.textContent];
+    if (usesHistory) {
+      const type = document.getElementById('historyFilter');
+      if (type.value !== 'all') scope.push(type.selectedOptions[0]?.textContent);
+      const query = document.getElementById('historySearch').value.trim();
+      if (query) scope.push(`Search: ${query.length > 120 ? query.slice(0, 120) + '…' : query}`);
+    }
+    reportSelection = { records, pdfRecords: fromHistory ? records : undefined, range, scope: scope.filter(Boolean).join(' · ') };
+    for (const id of Object.keys(reportFormats)) {
+      document.getElementById(id).disabled = id === 'exportPDF' ? !canExportPdf : !records.length;
+    }
+    ExportDelivery.openReports();
+  }
+  document.getElementById('exportStart').addEventListener('click', () => openReportDialog(false));
+  document.getElementById('exportFilteredHistory').addEventListener('click', () => openReportDialog(true));
+  for (const [id, make] of Object.entries(reportFormats)) {
+    document.getElementById(id).addEventListener('click', () => {
+      const selection = reportSelection;
+      ExportDelivery.prepareReport((deliver, signal, progress) => make(deliver, signal, progress, selection))
+        .catch(() => toast('The file could not be prepared.', 'error'));
+    });
   }
   document.getElementById('backupExport').addEventListener('click', () => window.downloadBackup().catch(() => {}));
   document.getElementById('settingsExport').addEventListener('click', () => window.downloadPunchlySettings?.());
@@ -561,7 +598,7 @@ document.addEventListener('DOMContentLoaded', () => {
     preferences.refresh();
   });
   window.addEventListener('punchly:backup-imported', () => {
-    Object.assign(settings, Storage.getSettings());
+    Object.assign(settings, Storage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
     preferences.refresh();
     historyRange.value = settings.historyRange;
     stats.setRange(settings.historyRange);
@@ -569,7 +606,7 @@ document.addEventListener('DOMContentLoaded', () => {
     reminders.checkBackup(new Date());
   });
   window.addEventListener('punchly:settings-imported', () => {
-    Object.assign(settings, Storage.getSettings());
+    Object.assign(settings, Storage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
     preferences.refresh();
     applyPreferences('tracking');
     stats.setRange(settings.historyRange);
@@ -642,6 +679,12 @@ document.addEventListener('DOMContentLoaded', () => {
     reminders.checkBackup(now);
     const nextDay = localDateKey(now);
     if (nextDay !== todayKey) {
+      const previousYear = todayKey.slice(0, 4);
+      const year = nextDay.slice(0, 4);
+      if (year !== previousYear) {
+        settings.leaveQuotas = Storage.getSettings({ leaveYear: year }).leaveQuotas;
+        preferences.advanceQuotaYear(previousYear, year);
+      }
       const wasToday = workDate.value === todayKey;
       const [, , , end] = dayInputs;
       const active = !Shift.isDayOff(shiftMode.value) && dayInputs[0].value && !end.value;
@@ -865,15 +908,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.getElementById('weekly-view').hidden) return;
     const today = localDateKey(now);
     const length = (now.getDay() + 6) % 7 + 1;
-    const dates = Array.from({ length }, (_, index) => offsetDate(today, index + 1 - length));
-    const week = readDayEntries(dates, now);
-    const key = JSON.stringify([week, settings.clockFormat]);
+    const dates = Array.from({ length: 7 + length }, (_, index) => offsetDate(today, index - 6 - length));
+    const entries = readDayEntries(dates, now);
+    const key = JSON.stringify([entries, settings.clockFormat]);
     if (key === lastDayLogs) return;
     lastDayLogs = key;
-    drawDayLog(document.getElementById('weekLogRows'), week, today);
-    setText(document.getElementById('weekLogRange'), `${formatDate(week[0].date)} – ${formatDate(today)}`);
+    drawWeekLog('weekLog', entries.slice(7), today);
+    drawWeekLog('lastWeekLog', entries.slice(0, 7), today);
+  }
+
+  function drawWeekLog(id, week, today) {
+    drawDayLog(document.getElementById(id + 'Rows'), week, today);
+    setText(document.getElementById(id + 'Range'), `${formatDate(week[0].date)} – ${formatDate(week.at(-1).date)}`);
     const total = week.reduce((minutes, entry) => minutes + (entry.total || 0), 0);
-    setText(document.getElementById('weekLogTotal'), formatDuration(total));
+    setText(document.getElementById(id + 'Total'), formatDuration(total));
   }
 
   function describePunches(entry) {
@@ -1060,12 +1108,10 @@ document.addEventListener('DOMContentLoaded', () => {
       shift: `${shift.date}:${shift.punches.morningIn}`,
       updatedAt: now.getTime(),
       targetReached: result.target > 0 && result.total >= result.target && !result.lunchOpen,
-      worked: formatDuration(result.total),
+      morningIn: result.started ? displayClock(Shift.parseTime(shift.punches.morningIn)) : '',
       target: result.targetOut === null ? '—' : `${displayClock(result.targetOut)}${nextDay}`,
       ...timing,
-      counter: timing.status === 'Overtime' ? `+${formatDuration(result.extra)} overtime` :
-        timing.status === 'Working' && result.targetOut !== null && elapsed !== null
-          ? `${formatDuration(result.targetOut - elapsed)} left` : '',
+      worked: formatDuration(result.total),
       note: result.error || (Shift.isDayOff(shift.mode) ? Shift.label(shift.mode) :
         shift.date !== today ? `Overnight shift · ${formatDate(shift.date)}` : '')
     };
@@ -1337,11 +1383,11 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
     const count = exportRecords(visibleHistory).length;
+    if (Array.isArray(visibleHistory)) document.getElementById('exportFilteredHistory').disabled = !visibleHistory.length;
     const pdfOnly = !count && exportRecords(undefined, true).length > 0;
     setText(document.getElementById('exportCount'), pdfOnly ? 'Unpunched workdays are available in the PDF timesheet.' :
       `${count} ${count === 1 ? 'record' : 'records'} ready to export.`);
     document.getElementById('exportStart').disabled = !count && !pdfOnly;
-    for (const id of ['exportChartPNG', 'exportExcel', 'exportCSV']) document.getElementById(id).disabled = !count;
   }
 
   function refreshAfterHistoryDelete(record) {

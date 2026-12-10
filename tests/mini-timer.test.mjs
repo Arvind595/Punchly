@@ -22,13 +22,14 @@ test('mini timer uses the app stylesheet and follows live appearance changes in 
   }]))
   nodes.miniTimer.parentNode = { append() {} }
   nodes.appStyles = { href: 'https://punchly.test/css/style.css?v=current' }
+  nodes.appIcon = { href: 'https://punchly.test/assets/favicon-32.png' }
   const appTheme = { '--app-font': 'Manrope, sans-serif', '--accent-color': '#5546cc' }
   const appRoot = { dataset: { theme: 'light', colorMode: 'light', font: 'manrope' }, style: { getPropertyValue: key => appTheme[key] ?? '' } }
   const makePopup = () => ({
     closed: false,
     document: { documentElement: { dataset: {}, style: { setProperty(key, value) { this[key] = value } } },
       createElement: tag => ({ tag, handlers: {}, setAttribute() {}, addEventListener(name, fn) { this.handlers[name] = fn } }),
-      head: { append(sheet) { this.sheet = sheet } }, body: { append() {} } },
+      head: { append(icon, sheet) { this.icon = icon; this.sheet = sheet } }, body: { append() {} } },
     addEventListener() {}, close() { this.closed = true },
   })
   const windows = []
@@ -53,6 +54,8 @@ test('mini timer uses the app stylesheet and follows live appearance changes in 
   await nodes.miniTimerToggle.handlers.click()
   assert.equal(nodes.miniTimerCountdown.textContent, '1h 00m 00s')
   const floating = windows[0].document
+  assert.equal(floating.head.icon.rel, 'icon')
+  assert.equal(floating.head.icon.href, nodes.appIcon.href)
   assert.equal(floating.head.sheet.tag, 'link')
   assert.equal(floating.head.sheet.rel, 'stylesheet')
   assert.equal(floating.head.sheet.href, nodes.appStyles.href)

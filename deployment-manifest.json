@@ -1,6 +1,6 @@
 {
   "version": 43,
-  "cache": "punchly-static-v43-e7b414f1aeb4",
+  "cache": "punchly-static-v43-70709bc0a397",
   "assets": {
     "LICENSE": {
       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -227,16 +227,16 @@
       "bytes": 10300
     },
     "css/style.css": {
-      "sha256": "7b404c040409b23dbbf5bbb2d29ccb53c7f106addf25b9f5bba3d3e752b08ab5",
-      "bytes": 72050
+      "sha256": "c882ef552fb905e295b58fac91130ddec84ffec2ec107c2db41a66e7e8fe1786",
+      "bytes": 72224
     },
     "js/app-tools.js": {
       "sha256": "61a3e32024d8dc9d4b301c80744459efb010cb0c7709833f95645b9adb1f0f14",
       "bytes": 23516
     },
     "js/app.js": {
-      "sha256": "6732c350d804b6073c9a4263c7401ef0cc505de87172ca38f9889998a65b1762",
-      "bytes": 68627
+      "sha256": "b3525e610f34f62a9a8e94c245b511f75b5820ffb5a3b857d6984c9c0a685643",
+      "bytes": 70953
     },
     "js/attendance.js": {
       "sha256": "ba6e73af5471682a1c08abf2b29afa599eb6bcc8023dc0d3db10142b3e7ae008",
@@ -255,24 +255,24 @@
       "bytes": 3217
     },
     "js/charts.js": {
-      "sha256": "8c8da8e5878fc735717ec666753948b95e7c37c6afa890f4fcce7e2b55507400",
-      "bytes": 9304
+      "sha256": "80200b7b7e61843fa33252db3845f09f167c13e785e766f92f35361e380c0caa",
+      "bytes": 9343
     },
     "js/export-delivery.js": {
-      "sha256": "c489c67c9dc7a02006f250ad6411d0100d26cbd5bc2156edc4051552f654e796",
-      "bytes": 7377
+      "sha256": "eac3d97b6ac537403baff3e24c4bb7752ce28ddaf8d8c10400a886f4adb230a2",
+      "bytes": 7566
     },
     "js/export-workbook.js": {
-      "sha256": "15929427eacb0d8568d194d6a7a9a9b07c384a749b34a0a416863b908addbdb9",
-      "bytes": 1167
+      "sha256": "4c99475fa260de3640332a1cc46b62a6b570d144cd7bdf735a67b75b14ac1137",
+      "bytes": 1771
     },
     "js/export-xlsx-worker.js": {
-      "sha256": "ac8a887e2e58168d26cd8ed81f714ed955de8fc53dfe73c7f473bee40bd477a0",
-      "bytes": 300
+      "sha256": "2c51d86bd98b679ba4de25f80e51a409e22c1c3a3b51cd32ec8a9c7b236edeca",
+      "bytes": 410
     },
     "js/export.js": {
-      "sha256": "2dd42d89eda2a207de63a0800148412bf5ae438e13eb2b287fb0a37598c00dda",
-      "bytes": 37711
+      "sha256": "6ce1f893522eab083e6d7c4eda8f3d07fbb24847195d05dd54eb907943d42ee7",
+      "bytes": 44644
     },
     "js/folder-backups.js": {
       "sha256": "bf4f896186e1128396311381db85f5ba0a9cdacff6f6af3c460d4cc8b9990c6f",
@@ -287,24 +287,24 @@
       "bytes": 6966
     },
     "js/holidays.js": {
-      "sha256": "c2601db4692c2efa7671e5f693699838dece837d38280800c46afa6f453810c2",
-      "bytes": 5229
+      "sha256": "f0a48c8c0278dd6c58dfa3935bda5a0887b418aec41138eb9c5780d1e8ab83d2",
+      "bytes": 5196
     },
     "js/icons.js": {
       "sha256": "ce5859528ce9e681dcccd23cd1814b1bb1319991d82d331faf578254bfbe0861",
       "bytes": 22794
     },
     "js/leave-balances.js": {
-      "sha256": "aa5b014e630c5ded919d6e0495f8e984c5cdcec3b27c9f662ba9b03ac7f50ee8",
-      "bytes": 5574
+      "sha256": "29a984e7c43d9a6a137978b2e5b823b18bf349f780e924f78280af764f04e460",
+      "bytes": 7178
     },
     "js/mini-timer.js": {
-      "sha256": "1f370f52212e2bbecfd59bf26998c57f5c5b4c63911735755b97fc5b125e67fc",
-      "bytes": 6348
+      "sha256": "a486d80bec48d28bd694f2ea10bda437d75b57327eeba0bfc686145c43a7d8d8",
+      "bytes": 6485
     },
     "js/mobile-timer.js": {
-      "sha256": "ef5138fb40947d0966efa7ff465a6cb8cb13796a05c2f43f49ea7e8bfa84f727",
-      "bytes": 3739
+      "sha256": "5d16e43b88d3ac1459b6c01a1f333981d174d06496180d8ff4be4cacbd50a8a6",
+      "bytes": 3745
     },
     "js/reminders.js": {
       "sha256": "ce5471246ff26d90168e6aea60c7d0e45a3e41930a3ce8b7fe89ece9bb534089",
@@ -315,12 +315,12 @@
       "bytes": 2797
     },
     "js/settings.js": {
-      "sha256": "2cbe95b8db769de7ab5dbc3bc0481c505d84697eb0355533bd46b669b7aba3c9",
-      "bytes": 21280
+      "sha256": "be058cc6352df172bebee8d432564051855f08863bdfe317660421d4a9934206",
+      "bytes": 21679
     },
     "js/setup.js": {
-      "sha256": "682da59aa4e67e90350efebbe31da7504fa02df1c8683f70024c4247ef248c7a",
-      "bytes": 9511
+      "sha256": "e455638efc440fed76e19a146e6b7b2946b41e8b59140ae447db22216bcf0a48",
+      "bytes": 9617
     },
     "js/shift.js": {
       "sha256": "a75e34b0684c0b85e6c0cf5663ce5ac09a8ae630f1b6e38bf41e5e830a287c5f",
@@ -335,8 +335,8 @@
       "bytes": 8771
     },
     "js/storage.js": {
-      "sha256": "6d07865ed918a79f11162a222b87c1a5011111ca821f6948f10bd9de5e594f66",
-      "bytes": 35956
+      "sha256": "88857e27d0eec0323c84dff9ff677c1eca08d69422ad4b0e531480dab5f291ef",
+      "bytes": 36892
     },
     "js/today-form.js": {
       "sha256": "6a77fa0d330e40a68f01d4d3ca42349f2d238992f6d67904ae3c4e30930e121a",
@@ -347,8 +347,8 @@
       "bytes": 4720
     },
     "manifest.webmanifest": {
-      "sha256": "41ef0fb3396dc2d843ec026e0fe390a159f601650951c653fc422a7927c483e4",
-      "bytes": 786
+      "sha256": "3df73cfcd1326756872483db8d040547b982f6383066f31aad661f0ac552392b",
+      "bytes": 724
     },
     "vendor/punchly-sounds.js": {
       "sha256": "dc98fda2ce38928edb38cd057b236ae5cbbbeea133c41f5231b347ef0caf608a",
@@ -359,12 +359,12 @@
       "bytes": 279523
     },
     "index.html": {
-      "sha256": "16aa66fa3ca6cf98f42b1009b000ccd49950d2b0c97fb0e53b7060329913e7b0",
-      "bytes": 107686
+      "sha256": "bcaded3152f5b0a680b528811ce746ea21c99109c6ddd5412f7f0edc69a92888",
+      "bytes": 101621
     },
     "service-worker.js": {
-      "sha256": "d52fb4c0774cbb1fdb00d28d8a8a99d849adafbe48ab0f8dd7549116e6311b35",
-      "bytes": 9288
+      "sha256": "7f8b3112df16b49e6754a5f326a531f5753ff8c05c46aaa06feffcc1926f9e6b",
+      "bytes": 9333
     },
     "version.json": {
       "sha256": "223cfcbeffdd2d4728684618aa02b70fbe899af922081aea96af4b2f73ab9fa6",
