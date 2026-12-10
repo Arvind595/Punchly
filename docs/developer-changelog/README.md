@@ -1,6 +1,6 @@
 # Punchly developer changelog
 
-Technical release history from v0 through v34. Each chapter connects changes to Git diffs, code at fixed commits, storage and UI contracts, and tests where available. The [product changelog](../../CHANGELOG.md) summarizes user-facing changes. The [maintainer handoff](../HANDOFF.md) describes how to work on the current app.
+Technical release history from v0 through v44. Each chapter connects changes to Git diffs, code at fixed commits, storage and UI contracts, and tests where available. The [product changelog](../../CHANGELOG.md) summarizes user-facing changes. The [maintainer handoff](../HANDOFF.md) describes how to work on the current app.
 
 | Releases | Developer history |
 | --- | --- |
@@ -9,6 +9,7 @@ Technical release history from v0 through v34. Each chapter connects changes to 
 | [v19–v25](v19-v25.md) | Future leave, employee export fields, calendar picker, first-run setup, UISFX, and Compact defaults |
 | [v26–v31](v26-v31.md) | Minimum lunch deduction, report privacy, share link, export naming, countdown, and recoverable backup imports |
 | [v32–v34](v32-v34.md) | Release and offline verification, history indexing, punch undo, period statistics, timer settings, and Custom dates |
+| [v35–v44](v35-v44.md) | Holiday feeds, safer imports, updates, leave balances, report delivery, A4 timesheets, and storage and device diagnostics |
 
 ## How to read the evidence
 
@@ -16,13 +17,13 @@ Technical release history from v0 through v34. Each chapter connects changes to 
 - An **archived note** attributes behavior to an app version. Its source link can point to a later commit containing several app versions. A comparison link shows the entire committed change between the named snapshots.
 - The v0–v3 sequence and v14–v16 changes are documented in groups. The v13 boundary is unresolved. The v11 timestamp behavior is documented by the historical v12 guide and v12 implementation.
 
-This reconstruction uses the main-branch history through [`31e6fef`](https://github.com/Arvind595/Punchly/commit/31e6fef08208ae49b08bf227eab3d7e416dff983). The early-version table, initial product changelog additions, and original handoff were added in separate documentation commits. [`5538330`](https://github.com/Arvind595/Punchly/commit/5538330a294e794803c1accc80131913bc89a98e) · [`db77940`](https://github.com/Arvind595/Punchly/commit/db77940c74ad927828ef924d8163b71c3d459826) · [`7cf6001`](https://github.com/Arvind595/Punchly/commit/7cf600163c7e383c7b783fc81038e05d3c02e51d)
+The early-version table, initial product changelog additions, and original handoff were added in separate documentation commits. The [v35–v44 chapter](v35-v44.md) follows each subsequent main-branch release marker through v44. [`5538330`](https://github.com/Arvind595/Punchly/commit/5538330a294e794803c1accc80131913bc89a98e) · [`db77940`](https://github.com/Arvind595/Punchly/commit/db77940c74ad927828ef924d8163b71c3d459826) · [`7cf6001`](https://github.com/Arvind595/Punchly/commit/7cf600163c7e383c7b783fc81038e05d3c02e51d)
 
 ## Code map by feature
 
-The code links below are pinned to the v34 release tree. Use each chapter's snapshot links when investigating earlier behavior.
+The code links below are pinned to the v34 release tree. The [v44 implementation links](v35-v44.md#v44) cover the latest PDF and usage diagnostics.
 
-| Feature | Read the current release code | Verification |
+| Feature | Read the v34 release code | Verification |
 | --- | --- | --- |
 | Punch, overnight, and lunch | [Guided save](https://github.com/Arvind595/Punchly/blob/31e6fef08208ae49b08bf227eab3d7e416dff983/js/app.js#L634) · [Shift math](https://github.com/Arvind595/Punchly/blob/31e6fef08208ae49b08bf227eab3d7e416dff983/js/shift.js#L101) · [Saved lunch policy](https://github.com/Arvind595/Punchly/blob/31e6fef08208ae49b08bf227eab3d7e416dff983/js/app.js#L688) | [`lunch-policy.test.mjs`](https://github.com/Arvind595/Punchly/blob/31e6fef08208ae49b08bf227eab3d7e416dff983/tests/lunch-policy.test.mjs) |
 | Undo and audit | [Undo feedback](https://github.com/Arvind595/Punchly/blob/31e6fef08208ae49b08bf227eab3d7e416dff983/js/app.js#L1503) · [Saved-state comparison](https://github.com/Arvind595/Punchly/blob/31e6fef08208ae49b08bf227eab3d7e416dff983/js/storage.js#L294) · [Field edits](https://github.com/Arvind595/Punchly/blob/31e6fef08208ae49b08bf227eab3d7e416dff983/js/audit.js#L8) | [Checkout undo and storage tests](https://github.com/Arvind595/Punchly/blob/31e6fef08208ae49b08bf227eab3d7e416dff983/tests/storage-recovery.test.mjs#L27) |
