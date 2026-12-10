@@ -475,6 +475,7 @@
     const muted = '#46465b';
     const accent = '#4938a5';
     const prefs = Storage.getSettings();
+    const marginTextSize = 9;
     const duration = minutes => Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm';
     const font = (size, bold) => (bold ? 'bold ' : '') + size + 'px ' + reportFont;
 
@@ -548,8 +549,12 @@
       page = [];
       pages.push(page);
       text(title, pageWidth / 2, top, { size, bold: true, color: ink, align: 'center' });
-      rectangle(margin, top + 13, lineWidth, 1, accent);
-      y = top + 35;
+      const divider = top + (meta.employeeId ? 24 : 13);
+      if (meta.employeeId) {
+        text('Employee ID: ' + meta.employeeId, pageWidth - margin, top + 16, { size: marginTextSize, align: 'right' });
+      }
+      rectangle(margin, divider, lineWidth, 1, accent);
+      y = divider + 22;
     }
     function recordLine(value, options = {}) {
       for (const row of wrap(value, lineWidth, options)) {
@@ -588,28 +593,12 @@
     }
 
     await progress(12, 'Laying out timesheet pages…');
-    startPage('Punchly Timesheet', 119, 29);
-    page.push(() => {
-      const center = pageWidth / 2;
-      ctx.fillStyle = accent;
-      ctx.beginPath();
-      ctx.arc(center, 69, 19, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.8;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(center, 69, 11, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(center, 63);
-      ctx.lineTo(center, 69);
-      ctx.lineTo(center + 4, 73);
-      ctx.stroke();
-    });
+    startPage('Punchly Timesheet', 65, 20);
     section('Profile details');
     labeledValue('Name', meta.profileName);
-    for (const [field, label] of employeeFields) labeledValue(label, meta[field]);
+    for (const [field, label] of employeeFields) {
+      if (field !== 'employeeId') labeledValue(label, meta[field]);
+    }
 
     y += 16;
     section('Report selection');
@@ -677,9 +666,9 @@
     for (const [index, content] of pages.entries()) {
       page = content;
       rectangle(margin, 788, lineWidth, .5, accent);
-      text('Punchly v' + meta.appVersion, margin, 805, { size: 9 });
-      text('Page ' + (index + 1) + ' of ' + pages.length, pageWidth - margin, 805, { size: 9, align: 'right' });
-      text(meta.reportSource, margin, 818, { size: 9 });
+      text('Punchly v' + meta.appVersion, margin, 805, { size: marginTextSize });
+      text('Page ' + (index + 1) + ' of ' + pages.length, pageWidth - margin, 805, { size: marginTextSize, align: 'right' });
+      text(meta.reportSource, margin, 818, { size: marginTextSize });
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, pageWidth, pageHeight);
       content.forEach(draw => draw());

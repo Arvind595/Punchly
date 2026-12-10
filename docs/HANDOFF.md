@@ -1,6 +1,6 @@
 # Punchly maintainer handoff
 
-This guide describes the app through v43. Use the [README](../README.md#how-to-use) for the user workflow, the [Settings guide](SETTINGS.md) for preferences, and the [changelog](../CHANGELOG.md) for release details.
+This guide describes the app through v44. Use the [README](../README.md#how-to-use) for the user workflow, the [Settings guide](SETTINGS.md) for preferences, and the [changelog](../CHANGELOG.md) for release details.
 
 ## Runtime and entry points
 
@@ -20,6 +20,7 @@ Punchly is a static time tracker and attendance PWA hosted on [GitHub Pages](htt
 | App tools | [`js/app-tools.js`](../js/app-tools.js) handles startup and update checks, confirmation dialogs, profile photo cropping, reset, the install-link invite, and help and support. [`js/icons.js`](../js/icons.js) renders bundled Material Symbols. |
 | Timer, reminders, and sound | [`js/mini-timer.js`](../js/mini-timer.js) updates the desktop timer every second and uses Document Picture-in-Picture where supported, with an in-app fallback. [`js/reminders.js`](../js/reminders.js) checks scheduled punches and the work target while Punchly is open. [`src/ui-sounds.ts`](../src/ui-sounds.ts) bundles [`config/ui-sounds.ts`](../config/ui-sounds.ts) into [`vendor/punchly-sounds.js`](../vendor/punchly-sounds.js). See the [sound customization guide](UI-SOUNDS.md). |
 | Install and offline | [`manifest.webmanifest`](../manifest.webmanifest) configures standalone launch. [`service-worker.js`](../service-worker.js) owns the versioned app cache. The install button in [`js/app.js`](../js/app.js) uses the browser prompt when available and opens the hosted app when the user is running a local file. |
+| Usage diagnostics | [`js/usage-diagnostics.js`](../js/usage-diagnostics.js) shows local storage measurements and foreground session estimates in Settings. It keeps memory samples and long-task totals in memory and pauses sampling while the page is hidden. |
 
 ## How a shift becomes a record
 

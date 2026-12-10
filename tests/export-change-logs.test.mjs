@@ -35,7 +35,7 @@ function environment(includeLogs, initialSettings = { displayName: 'Demo', profi
     write(book, options) { workbook = book; return XLSX.write(book, options) },
   }
   const ctx = {
-    scale() {}, fillRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {},
+    scale() {}, fillRect() {},
     fillText(text) { drawn.push(text) }, measureText: text => ({ width: text.length * 8 }),
   }
   const canvas = { getContext: () => ctx, toDataURL: () => 'data:image/png;base64,AAAAAAAAAAAAAAAA',

@@ -211,6 +211,21 @@ const Storage = (() => {
     }
     return settings;
   }
+  function localUsageBytes() {
+    try {
+      const encoder = new TextEncoder();
+      let size = 0;
+      for (let index = 0; index < localStorage.length; index++) {
+        const key = localStorage.key(index);
+        if (key?.startsWith('punchly_') || key === legacyWeekKey) {
+          size += encoder.encode(key).length + encoder.encode(localStorage.getItem(key) ?? '').length;
+        }
+      }
+      return size;
+    } catch {
+      return null;
+    }
+  }
   function normalizeSettings(value) {
     const settings = Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, value?.[key] ?? fallback]));
     if (Shift.parseTime(settings.lateEntryTime) === null) settings.lateEntryTime = defaults.lateEntryTime;
@@ -670,7 +685,7 @@ const Storage = (() => {
       const index = historyCache?.daily ?? dailyIndex(history);
       return new Map(dates.map(date => [date, index.get(date)]));
     },
-    getSettings, annualLeaveQuotas, saveSettings: value => write(keys.SETTINGS, normalizeSettings(value)),
+    getSettings, annualLeaveQuotas, localUsageBytes, saveSettings: value => write(keys.SETTINGS, normalizeSettings(value)),
     saveRecord, punchState, undoPunch,
     deleteRecord(id) { return write(keys.HISTORY, normalizeHistory(true, true).filter(item => item.id !== id)); },
     exportBackup() {

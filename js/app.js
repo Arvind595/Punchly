@@ -1471,6 +1471,7 @@ document.addEventListener('DOMContentLoaded', () => {
   AppTools.finishStartup();
   requestAnimationFrame(() => {
     window.setTimeout(() => AppTools.connectUpdates(version, toast), 0);
+    window.setTimeout(() => UsageDiagnostics.connect(), 0);
   });
   const returning = !Storage.needsSetup();
   AppTools.showReleaseNotice(version, returning);

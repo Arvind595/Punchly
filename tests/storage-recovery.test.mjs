@@ -12,6 +12,8 @@ function browser(initial = {}) {
   let fail = () => false
   let discard = () => false
   const localStorage = {
+    get length() { return data.size },
+    key: index => [...data.keys()][index] ?? null,
     getItem: key => data.get(key) ?? null,
     setItem(key, value) {
       if (fail(key, value)) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' })
@@ -23,7 +25,7 @@ function browser(initial = {}) {
   const ctx = { localStorage, window: {
     dispatchEvent: event => events.push(event),
     addEventListener: (type, listener) => { if (type === 'storage') storageEvent = listener },
-  }, CustomEvent, console: { warn() {}, error() {} } }
+  }, CustomEvent, TextEncoder, console: { warn() {}, error() {} } }
   for (const name of ['shift', 'audit', 'leave-balances', 'storage']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), ctx)
   runInNewContext('this.Storage = Storage; this.Audit = Audit; this.LeaveBalances = LeaveBalances', ctx)
   return { Storage: ctx.Storage, Audit: ctx.Audit, LeaveBalances: ctx.LeaveBalances, data, events,
@@ -31,6 +33,17 @@ function browser(initial = {}) {
     externalChange(key, value) { data.set(key, value); storageEvent({ key }) },
   }
 }
+
+test('storage usage counts Punchly data and excludes other apps on the same site', () => {
+  const settings = '{"displayName":"Ánanya"}'
+  const weekly = '[]'
+  const { Storage } = browser({
+    punchly_settings: settings,
+    timecard_calculator_history_v1: weekly,
+    other_app: 'An unrelated app',
+  })
+  assert.equal(Storage.localUsageBytes(), Buffer.byteLength('punchly_settings' + settings + 'timecard_calculator_history_v1' + weekly))
+})
 
 test('earned leave preserves quarter-day quotas through backup and balance calculation', () => {
   const { Storage } = browser()

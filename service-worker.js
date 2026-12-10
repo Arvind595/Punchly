@@ -1,6 +1,6 @@
 // BEGIN GENERATED ASSETS
-const RELEASE = 43;
-const CACHE_NAME = 'punchly-static-v43-70709bc0a397';
+const RELEASE = 44;
+const CACHE_NAME = 'punchly-static-v44-b6824ec712cd';
 const APP_ASSETS = [
   "./LICENSE",
   "./analytics-frame.html",
@@ -38,9 +38,9 @@ const APP_ASSETS = [
   "./assets/punchly-install-maskable-192.png",
   "./assets/punchly-install-maskable-512.png",
   "./assets/punchly-neon.svg",
-  "./css/style.css?v=c882ef552fb9",
+  "./css/style.css?v=f65065ee6a4c",
   "./js/app-tools.js?v=61a3e32024d8",
-  "./js/app.js?v=b3525e610f34",
+  "./js/app.js?v=64f453501e85",
   "./js/attendance.js?v=ba6e73af5471",
   "./js/audit.js?v=e05731d35e15",
   "./js/backup-crypto.js?v=00305fc4a79f",
@@ -49,7 +49,7 @@ const APP_ASSETS = [
   "./js/export-delivery.js?v=eac3d97b6ac5",
   "./js/export-workbook.js?v=4c99475fa260",
   "./js/export-xlsx-worker.js?v=2c51d86bd98b",
-  "./js/export.js?v=6ce1f893522e",
+  "./js/export.js?v=708f55cc002d",
   "./js/folder-backups.js?v=bf4f896186e1",
   "./js/guided-punch.js?v=f95976f75f55",
   "./js/history-view.js?v=6e2faccc70b5",
@@ -61,12 +61,13 @@ const APP_ASSETS = [
   "./js/reminders.js?v=ce5471246ff2",
   "./js/settings-layout.js?v=7e52d795a7a4",
   "./js/settings.js?v=be058cc6352d",
-  "./js/setup.js?v=e455638efc44",
+  "./js/setup.js?v=f13f002fab96",
   "./js/shift.js?v=a75e34b0684c",
   "./js/statistics.js?v=6164a658786f",
   "./js/stats-view.js?v=303dc10067b9",
-  "./js/storage.js?v=88857e27d0ee",
+  "./js/storage.js?v=c9cd8726249f",
   "./js/today-form.js?v=6a77fa0d330e",
+  "./js/usage-diagnostics.js?v=624122fb9c1c",
   "./js/web-traffic.js?v=1edd3bea8e4f",
   "./manifest.webmanifest?v=3df73cfcd132",
   "./vendor/punchly-sounds.js?v=dc98fda2ce38",

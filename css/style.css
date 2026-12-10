@@ -539,6 +539,7 @@ textarea { resize: vertical; }
 .stats-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin: .25rem 0 .75rem; font-size: .87rem; }
 .stats-list :is(dt, dd) { margin: 0; padding: .45rem 0; border-bottom: 1px solid var(--border-color); }
 .stats-list dd { text-align: end; font-weight: 650; padding-inline-start: .4rem; }
+.settings-diagnostics dd { overflow-wrap: anywhere; }
 #statsLog .minimal-table { min-width: 0; }
 .empty-state { padding: 1rem; text-align: center; color: var(--text-secondary); }
 .scene-empty-state::before {

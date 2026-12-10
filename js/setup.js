@@ -222,5 +222,5 @@ const Setup = (() => {
     };
   }
 
-  return { connect, isDeviceProfile };
+  return { connect, defaultProfileName, isDeviceProfile };
 })();

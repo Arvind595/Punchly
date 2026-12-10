@@ -70,6 +70,8 @@ On Windows, the browser assigns the taskbar entry for the Picture-in-Picture win
 
 ## Data and backups
 
+**Storage usage** shows the encoded size of Punchly’s saved browser data and the browser’s separate estimate for the site. The site estimate can include offline files and data from other apps on the same origin. Downloads and backups stored in a folder are outside these measurements.
+
 | Action | What it does |
 |---|---|
 | Export backup | Asks whether to use password protection, then prepares JSON with attendance, drafts, change logs, and preferences. Choose **Download locally** or use the system share sheet if supported. The timestamp records when the file was handed off. Keep the password for restore. |
@@ -84,6 +86,8 @@ On Windows, the browser assigns the taskbar entry for the Picture-in-Picture win
 Punchly reminds you about backups after a week with no recent backup or reminder. Clearing browser storage or switching profiles can make local records unavailable. Attendance is stored on the device and does not sync automatically.
 
 ## Install, updates, and support
+
+**About & help** shows the device name available to the browser and foreground session averages. The RAM estimate covers JavaScript heap samples and can include memory shared with other tabs. The CPU proxy measures time in this page’s main-thread tasks of 50 ms or longer. Browsers that lack a measurement show it as unavailable.
 
 | Setting or action | What it does |
 |---|---|

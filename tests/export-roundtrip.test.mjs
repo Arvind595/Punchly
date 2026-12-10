@@ -33,7 +33,7 @@ function environment() {
   const nodes = { exportChangeLogs: { checked: true }, exportExcel: { setAttribute() {}, removeAttribute() {} }, exportStatus: {} }
   const png = readFileSync('assets/icon-192.png').toString('base64')
   const jpeg = readFileSync('assets/punch-countryside.jpg').toString('base64')
-  const canvas = { getContext: () => ({ scale() {}, fillRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {},
+  const canvas = { getContext: () => ({ scale() {}, fillRect() {},
     fillText(text) { lines.push(text); statusColors.set(text, this.fillStyle) }, measureText: value => ({ width: value.length * 7 }) }),
     toBlob(done, type, quality) {
       if (type === 'image/jpeg') {
@@ -190,12 +190,14 @@ test('PDF reserves its cover for the scoped summary and profile and codes every 
   const [cover, details] = e.pdfPages
   assert.equal(e.pdfPages.length, 2)
   assert.deepEqual([cover.width, cover.height, cover.quality], [2480, 3508, .98])
-  for (const value of ['PDF QA Profile', 'QA-EID-10', 'This month · Leave', '5 records in this export', 'Casual leave · 0.5 days', 'Page 1 of 2']) {
+  for (const value of ['PDF QA Profile', 'Employee ID: QA-EID-10', 'This month · Leave', '5 records in this export', 'Casual leave · 0.5 days', 'Page 1 of 2']) {
     assert.ok(cover.lines.includes(value), value)
   }
   assert.ok(!cover.lines.includes('Half-day leave'))
   assert.ok(!details.lines.includes('PDF QA Profile'))
-  assert.ok(!details.lines.includes('QA-EID-10'))
+  for (const page of e.pdfPages) {
+    assert.deepEqual(page.lines.filter(line => line.includes('QA-EID-10')), ['Employee ID: QA-EID-10'])
+  }
   for (const value of ['CL', 'SL', 'EL', 'CM', 'NA', 'Half-day leave', 'Page 2 of 2']) {
     assert.ok(details.lines.includes(value), value)
   }
