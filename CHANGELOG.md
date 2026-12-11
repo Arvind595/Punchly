@@ -4,6 +4,7 @@ See the [developer changelog](docs/developer-changelog/README.md) for implementa
 
 ## v44
 
+- Keep punch Undo available when switching app tabs during the 12-second undo window, including on mobile.
 - Produce sharper A4 PDF timesheets with a dedicated profile and filter summary page, an employee ID header on every page, numbered footers, and leave category codes.
 - Show saved data and site storage estimates in Data & backups. About & help shows the device and foreground session estimates for memory and main-thread activity.
 - Add Times New Roman and Calibri to Appearance. Use Fredoka at regular width and weight 300, lighten its headings and controls on mobile and desktop, and use Sora at weight 200 for body text.

@@ -238,10 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   function activateTab(tab, updateLocation = true, keepMenu = false, withSound = updateLocation) {
     const changed = tab.getAttribute('aria-selected') !== 'true';
-    if (changed) {
-      UiSounds.leaveView();
-      if (!document.getElementById('toastUndo').hidden) dismissToast();
-    }
+    if (changed) UiSounds.leaveView();
     tabs.forEach(item => { const active = item === tab; item.classList.toggle('active', active); item.setAttribute('aria-selected', String(active)); });
     if (keepMenu) updateTabFocus(); else setTabMenu(false);
     document.querySelectorAll('.tab-pane').forEach(pane => { const active = pane.id === tab.dataset.target; pane.classList.toggle('active', active); pane.hidden = !active; });
@@ -1430,7 +1427,12 @@ document.addEventListener('DOMContentLoaded', () => {
       miniTimer.refresh();
       syncMobileTimer();
       toast(`${Audit.labels[field]} undone.`);
-      if (!focus.closest('[hidden]')) focus.focus();
+      if (!focus.disabled && !focus.closest('[hidden]')) {
+        focus.focus();
+      } else {
+        const activeTab = visibleTabs().find(tab => tab.getAttribute('aria-selected') === 'true');
+        (activeTab || moreTabs).focus();
+      }
     });
   }
 

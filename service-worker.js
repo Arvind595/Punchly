@@ -1,6 +1,6 @@
 // BEGIN GENERATED ASSETS
 const RELEASE = 44;
-const CACHE_NAME = 'punchly-static-v44-b6824ec712cd';
+const CACHE_NAME = 'punchly-static-v44-a07e2b893ee4';
 const APP_ASSETS = [
   "./LICENSE",
   "./analytics-frame.html",
@@ -40,7 +40,7 @@ const APP_ASSETS = [
   "./assets/punchly-neon.svg",
   "./css/style.css?v=f65065ee6a4c",
   "./js/app-tools.js?v=61a3e32024d8",
-  "./js/app.js?v=64f453501e85",
+  "./js/app.js?v=1f0b11d11caa",
   "./js/attendance.js?v=ba6e73af5471",
   "./js/audit.js?v=e05731d35e15",
   "./js/backup-crypto.js?v=00305fc4a79f",

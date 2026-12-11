@@ -1,6 +1,6 @@
 {
   "version": 44,
-  "cache": "punchly-static-v44-b6824ec712cd",
+  "cache": "punchly-static-v44-a07e2b893ee4",
   "assets": {
     "LICENSE": {
       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -235,8 +235,8 @@
       "bytes": 23516
     },
     "js/app.js": {
-      "sha256": "64f453501e85d749d49748c1342cbaf911396e3af1535bcb298b49c868ece64b",
-      "bytes": 71013
+      "sha256": "1f0b11d11caa9d27bcacf1f7d3fbf3fc64b30574f679875cd04e4756fc2c2d48",
+      "bytes": 71119
     },
     "js/attendance.js": {
       "sha256": "ba6e73af5471682a1c08abf2b29afa599eb6bcc8023dc0d3db10142b3e7ae008",
@@ -363,11 +363,11 @@
       "bytes": 279523
     },
     "index.html": {
-      "sha256": "066648c6ad73cc4df4b06142f1c324a7cdadbc289b5031740427271b36d4afce",
-      "bytes": 102732
+      "sha256": "cc6771635614f585a4dd49037d18d43655e3f1cb94ab7d74be62ce5b66af5125",
+      "bytes": 102839
     },
     "service-worker.js": {
-      "sha256": "8b639bb62b0ec14ab2bc35f9bf5f6cd7039112e65da2eb47d3ef72a601f21957",
+      "sha256": "f75f9b46285c0ea8ce2aed8a12d2945fb668f3c7da8e9ff9c2a2cf3389ec939c",
       "bytes": 9379
     },
     "version.json": {
