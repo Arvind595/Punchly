@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   const dayFields = Shift.fields;
-  const dayInputs = dayFields.map(id => document.getElementById(id));
-  const settings = Storage.getSettings();
+  const dayInputs = dayFields.map(id => /** @type {HTMLInputElement} */ (document.getElementById(id)));
+  const settings = PunchlyStorage.getSettings();
   UiSounds.connect(settings);
   const manualPunchSounds = new Map();
   const workDate = document.getElementById('workDate');
@@ -35,6 +35,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let miniTimer;
   let pendingFirstPunch;
   let customExportPeriod;
+  let undoUntil = 0;
+  let pendingToast;
+  let toastTimer;
 
   const { renderDay, renderDayHeading, loadDayFields, syncSaturdayNote } = TodayForm.connect({
     todayView, currentDay: () => todayKey, dayInputs, selectedDay, shiftMode, dayLeaveType, dayLeaveDays, shiftTarget, dayNotes,
@@ -50,7 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const holidayFeed = Holidays.connect(() => {
     const date = selectedDay();
-    if (!Storage.getDaily(date) && !Storage.getDraft(date) && !Shift.hasPunches(readPunches())) {
+    if (!PunchlyStorage.getDaily(date) && !PunchlyStorage.getDraft(date) && !Shift.hasPunches(readPunches())) {
       restoreToday();
       renderDay();
     }
@@ -60,7 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateHistory();
     updateStatistics();
   });
-  settings.leaveQuotas = Storage.getSettings({ leaveYear: todayKey.slice(0, 4) }).leaveQuotas;
+  settings.leaveQuotas = PunchlyStorage.getSettings({ leaveYear: todayKey.slice(0, 4) }).leaveQuotas;
   const version = document.querySelector('meta[name="punchly-release"]').content;
   document.getElementById('appVersion').textContent = `v${version}`;
   document.title = `Punchly v${version} | Time Tracker`;
@@ -81,19 +84,17 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const preferences = Preferences.connect(settings, { notify: toast, onChange: applyPreferences });
   const folderBackups = FolderBackups.connect(window.createFolderBackup, window.requestFolderBackupPassword, () => {
-    Storage.markBackup();
+    PunchlyStorage.markBackup();
     window.dispatchEvent(new Event('punchly:backup-exported'));
   });
   AppTools.connectReset({
     onProfileDeleted() {
-      Object.assign(settings, Storage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
+      Object.assign(settings, PunchlyStorage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
       preferences.refresh();
       toast('Profile deleted.');
     },
-    onReset() {
-      folderBackups.clear().catch(() => toast('Could not disconnect the backup folder.', 'error'));
-      reopenAfterReset();
-    }
+    disconnectFolder: folderBackups.clear,
+    onReset: reopenAfterReset
   });
   const reminders = Reminders.connect(settings);
   const mobileTimerNotifications = MobileTimerNotifications.connect(settings);
@@ -149,21 +150,21 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('pageshow', refreshAfterResume);
   window.addEventListener('focus', refreshAfterResume);
   window.addEventListener('storage', event => {
-    if (event.key === Storage.resetKey && event.newValue) {
+    if (event.key === PunchlyStorage.resetKey && event.newValue) {
       reopenAfterReset();
       return;
     }
-    if (event.key === Storage.keys.SETTINGS) {
+    if (event.key === PunchlyStorage.keys.SETTINGS) {
       const wasWorkingSunday = settings.workdays.includes(0);
-      Object.assign(settings, Storage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
+      Object.assign(settings, PunchlyStorage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
       preferences.refresh();
       if (wasWorkingSunday !== settings.workdays.includes(0)) refreshScheduledDay();
       updateHistory();
       updateStatistics();
       syncMobileTimer();
     }
-    if (!event.key || Object.values(Storage.keys).includes(event.key)) refreshStorageStatus();
-    if (!event.key || [Storage.keys.DRAFTS, Storage.keys.HISTORY, Storage.keys.TODAY].includes(event.key)) {
+    if (!event.key || Object.values(PunchlyStorage.keys).includes(event.key)) refreshStorageStatus();
+    if (!event.key || [PunchlyStorage.keys.DRAFTS, PunchlyStorage.keys.HISTORY, PunchlyStorage.keys.TODAY].includes(event.key)) {
       refreshGuided();
       updateStatistics();
       syncMobileTimer();
@@ -228,7 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (open) (extraTabs.querySelector('[aria-selected="true"]') || extraTabs.querySelector('button')).focus();
   });
   document.addEventListener('click', event => {
-    if (!tabDock.contains(event.target) && moreTabs.getAttribute('aria-expanded') === 'true') setTabMenu(false);
+    if (event.target instanceof Node && !tabDock.contains(event.target) && moreTabs.getAttribute('aria-expanded') === 'true') setTabMenu(false);
   });
   tabDock.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || moreTabs.getAttribute('aria-expanded') !== 'true') return;
@@ -277,8 +278,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       if (!settings.mobileTimerEnabled) {
-        if (!Storage.saveSettings({ ...Storage.getSettings(), mobileTimerEnabled: true })) {
-          toast(Storage.lastError() || 'Could not save the timer setting.', 'androidTimer.error');
+        if (!PunchlyStorage.saveSettings({ ...PunchlyStorage.getSettings(), mobileTimerEnabled: true })) {
+          toast(PunchlyStorage.lastError() || 'Could not save the timer setting.', 'androidTimer.error');
           return;
         }
         settings.mobileTimerEnabled = true;
@@ -317,7 +318,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('click', event => {
       if (!settings.mobileHaptics || !handheld.matches || typeof navigator.vibrate !== 'function' ||
           (event.pointerType !== 'touch' && !touch.matches)) return;
-      if (event.target.closest('.tab-btn, .btn-now, .btn-primary, .calendar-day')) navigator.vibrate(12);
+      if (event.target instanceof Element && event.target.closest('.tab-btn, .btn-now, .btn-primary, .calendar-day')) navigator.vibrate(12);
     });
   }
 
@@ -360,10 +361,10 @@ document.addEventListener('DOMContentLoaded', () => {
       toast('This punch is unavailable for the selected day type.', 'blocked');
       return;
     }
-    const input = document.getElementById(field);
+    const input = /** @type {HTMLInputElement} */ (document.getElementById(field));
     const previous = input.value;
     const date = selectedDay();
-    const before = Storage.punchState(date, true);
+    const before = PunchlyStorage.punchState(date, true);
     input.value = formatClock(now.getHours() * 60 + now.getMinutes());
     manualPunchSounds.delete(input);
     if (!updateDayDraft(now)) { restoreToday(); renderDay(now); UiSounds.play('punch.error'); return; }
@@ -403,7 +404,7 @@ document.addEventListener('DOMContentLoaded', () => {
     compactDetails.setAttribute('aria-expanded', String(expanded));
     compactDetailsLabel.textContent = expanded ? 'Hide shift details' : 'Show shift details';
   });
-  dayInputs.forEach(input => {
+  dayInputs.forEach((input, index) => {
     input.addEventListener('input', () => {
       const now = new Date();
       if (input.id === 'morningIn' && readPunchShift(selectedDay(), now).firstPunch) {
@@ -421,7 +422,7 @@ document.addEventListener('DOMContentLoaded', () => {
           requestFirstPunch(selectedDay(), new Date(), input.value)) return;
       const pending = manualPunchSounds.get(input);
       if (pending?.value === input.value) {
-        if (pending.valid) UiSounds.punch(input.id, Shift.dayPeriod(new Date()));
+        if (pending.valid) UiSounds.punch(dayFields[index], Shift.dayPeriod(new Date()));
         else UiSounds.play('punch.error');
       }
       manualPunchSounds.delete(input);
@@ -543,7 +544,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     reportSelection = { records, pdfRecords: fromHistory ? records : undefined, range, scope: scope.filter(Boolean).join(' · ') };
     for (const id of Object.keys(reportFormats)) {
-      document.getElementById(id).disabled = id === 'exportPDF' ? !canExportPdf : !records.length;
+      /** @type {HTMLButtonElement} */ (document.getElementById(id)).disabled = id === 'exportPDF' ? !canExportPdf : !records.length;
     }
     ExportDelivery.openReports();
   }
@@ -559,9 +560,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('backupExport').addEventListener('click', () => window.downloadBackup().catch(() => {}));
   document.getElementById('settingsExport').addEventListener('click', () => window.downloadPunchlySettings?.());
   document.getElementById('backupImportBtn').addEventListener('click', () => document.getElementById('backupImport').click());
-  document.getElementById('backupImport').addEventListener('change', event => window.importBackupFile?.(event.target));
+  document.getElementById('backupImport').addEventListener('change', () => window.importBackupFile?.(document.getElementById('backupImport')));
   function refreshStorageStatus() {
-    const state = Storage.diagnostics();
+    const state = PunchlyStorage.diagnostics();
     const show = state.issues.length > 0 || state.recovery;
     document.getElementById('storageAlert').hidden = !show;
     document.getElementById('storageDiagnostics').hidden = !show;
@@ -571,7 +572,7 @@ document.addEventListener('DOMContentLoaded', () => {
       state.recovery ? 'A pre-import recovery copy is available. Download it before restoring if you need another copy.' : '',
       state.issues.length ? 'The original stored data has been preserved. Download recovery data before making changes.' : ''
     ].filter(Boolean).join(' ');
-    const timestamp = Storage.lastBackup();
+    const timestamp = PunchlyStorage.lastBackup();
     document.getElementById('lastBackupStatus').textContent = timestamp && Number.isFinite(Date.parse(timestamp))
       ? `Last backup export recorded: ${new Date(timestamp).toLocaleString()}. Check your backup location for the file.`
       : 'No backup export recorded on this device.';
@@ -580,7 +581,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('restoreRecovery').addEventListener('click', () => {
     if (!confirm('Restore the saved pre-import data? Current records and settings will be replaced.')) return;
     try {
-      Storage.recoverPrevious();
+      PunchlyStorage.recoverPrevious();
       window.dispatchEvent(new Event('punchly:backup-imported'));
       toast('Recovery copy restored.');
     } catch (error) { toast(error.message, 'error'); }
@@ -591,11 +592,11 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('punchly:storage-error', event => toast(event.detail, 'error'));
   refreshStorageStatus();
   window.addEventListener('punchly:profile-updated', () => {
-    Object.assign(settings, Storage.getSettings());
+    Object.assign(settings, PunchlyStorage.getSettings());
     preferences.refresh();
   });
   window.addEventListener('punchly:backup-imported', () => {
-    Object.assign(settings, Storage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
+    Object.assign(settings, PunchlyStorage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
     preferences.refresh();
     historyRange.value = settings.historyRange;
     stats.setRange(settings.historyRange);
@@ -603,14 +604,14 @@ document.addEventListener('DOMContentLoaded', () => {
     reminders.checkBackup(new Date());
   });
   window.addEventListener('punchly:settings-imported', () => {
-    Object.assign(settings, Storage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
+    Object.assign(settings, PunchlyStorage.getSettings({ leaveYear: todayKey.slice(0, 4) }));
     preferences.refresh();
     applyPreferences('tracking');
     stats.setRange(settings.historyRange);
     updateStatistics();
   });
   function connectInstall() {
-    const buttons = ['installApp', 'setupInstall'].map(id => document.getElementById(id));
+    const buttons = [document.getElementById('installApp'), document.getElementById('setupInstall')];
     const notes = ['installNote', 'setupInstallNote'].map(id => document.getElementById(id));
     const needsHostedApp = location.protocol === 'file:' || !window.isSecureContext;
     const hostedApp = 'https://arvind595.github.io/Punchly/';
@@ -679,7 +680,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const previousYear = todayKey.slice(0, 4);
       const year = nextDay.slice(0, 4);
       if (year !== previousYear) {
-        settings.leaveQuotas = Storage.getSettings({ leaveYear: year }).leaveQuotas;
+        settings.leaveQuotas = PunchlyStorage.getSettings({ leaveYear: year }).leaveQuotas;
         preferences.advanceQuotaYear(previousYear, year);
       }
       const wasToday = workDate.value === todayKey;
@@ -716,8 +717,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function readPunchShift(date, now) {
-    const record = Storage.getDaily(date);
-    const draft = Storage.getDraft(date) || (!record && legacyDraftOn(date, Storage.getToday()));
+    const record = PunchlyStorage.getDaily(date);
+    const draft = PunchlyStorage.getDraft(date) || (!record && legacyDraftOn(date, PunchlyStorage.getToday()));
     const input = logInput(date, record, draft);
     const elapsed = nowMinutesForDay(now, date);
     const result = Shift.measure({ ...input, now: elapsed });
@@ -767,10 +768,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function recordGuidedPunch(date, field, now, mode, enteredTime) {
-    const before = Storage.punchState(date);
+    const before = PunchlyStorage.punchState(date);
     selectPunchDate(date);
     if (mode) shiftMode.value = mode;
-    const input = document.getElementById(field);
+    const input = /** @type {HTMLInputElement} */ (document.getElementById(field));
     if (input.value || Shift.isDayOff(shiftMode.value)) return;
     const elapsed = nowMinutesForDay(now, date);
     let last = null;
@@ -892,9 +893,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function readDayEntries(days, now = new Date()) {
-    const records = Storage.getDailyEntries(days);
-    const drafts = Storage.getDrafts();
-    const legacy = Storage.getToday();
+    const records = PunchlyStorage.getDailyEntries(days);
+    const drafts = PunchlyStorage.getDrafts();
+    const legacy = PunchlyStorage.getToday();
     return days.map(date => {
       const record = records.get(date);
       return logEntry(date, record, drafts[date] || (!record && legacyDraftOn(date, legacy)), now);
@@ -947,7 +948,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function leaveRecord(date) {
-    return Storage.getDaily(date);
+    return PunchlyStorage.getDaily(date);
   }
 
   function reserveLeave(date, notes, leaveType, leaveDays) {
@@ -958,7 +959,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return false;
     }
     const existing = leaveRecord(date);
-    if (Storage.getDraft(date) || (existing && existing.mode !== 'leave')) {
+    if (PunchlyStorage.getDraft(date) || (existing && existing.mode !== 'leave')) {
       toast('This date already has an entry.', 'blocked');
       return false;
     }
@@ -967,25 +968,25 @@ document.addEventListener('DOMContentLoaded', () => {
     notes = Shift.holidayNotes(notes, date);
     const audit = Audit.track(existing?.audit, { mode: before.mode, notes: before.notes, ...Audit.leaveFields(before) },
       { mode, notes, ...Audit.leaveFields({ mode, leaveType, leaveDays }) }, now);
-    const saved = Storage.saveRecord({
+    const saved = PunchlyStorage.saveRecord({
       id: existing?.id || `daily-${date}`, kind: 'daily', date, mode, notes, leaveType, leaveDays, audit,
       punches: {}, in: '', out: '', totalMinutes: 0, targetMinutes: 0, extraMinutes: 0, targetMet: false
     });
-    toast(saved ? 'Leave reservation saved.' : Storage.lastError() || 'Could not save the leave reservation.', saved ? 'leave.reserve' : 'error');
+    toast(saved ? 'Leave reservation saved.' : PunchlyStorage.lastError() || 'Could not save the leave reservation.', saved ? 'leave.reserve' : 'error');
     return saved;
   }
 
   function cancelLeave(date) {
     if (date <= localDateKey(new Date())) return false;
     const existing = leaveRecord(date);
-    if (existing?.mode !== 'leave' || Storage.getDraft(date)) return false;
-    const removed = Storage.deleteRecord(existing.id);
+    if (existing?.mode !== 'leave' || PunchlyStorage.getDraft(date)) return false;
+    const removed = PunchlyStorage.deleteRecord(existing.id);
     toast(removed ? 'Leave reservation canceled.' : 'Could not cancel the leave reservation.', removed ? 'leave.cancel' : 'error');
     return removed;
   }
 
   function drawDayLog(list, entries, today) {
-    const focusedDate = list.contains(document.activeElement) ? document.activeElement.dataset.date : null;
+    const focusedDate = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement.dataset.date : null;
     const fragment = document.createDocumentFragment();
     let toRefocus;
     for (const entry of entries) {
@@ -1039,9 +1040,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function restoreToday() {
     manualPunchSounds.clear();
     const date = selectedDay();
-    const { draft, record } = Storage.punchState(date);
+    const { draft, record } = PunchlyStorage.punchState(date);
     loadedDay = { date, record, draft };
-    hasShiftTarget = loadDayFields(draft || (!record && legacyDraftOn(date, Storage.getToday())), record);
+    hasShiftTarget = loadDayFields(draft || (!record && legacyDraftOn(date, PunchlyStorage.getToday())), record);
     renderDayHeading();
   }
 
@@ -1057,7 +1058,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function measureDay(now = new Date(), punches = readPunches()) {
-    const record = Storage.getDaily(selectedDay());
+    const record = PunchlyStorage.getDaily(selectedDay());
     return Shift.measure({
       mode: shiftMode.value, punches, baseTarget: toMinutes(shiftTarget.value),
       ...lunchPolicy(record), now: nowMinutesForDay(now, selectedDay())
@@ -1072,11 +1073,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function dayForReminder(date, stored = false) {
     if (!stored && date === selectedDay()) {
-      const record = Storage.getDaily(date);
+      const record = PunchlyStorage.getDaily(date);
       return { date, mode: shiftMode.value, punches: readPunches(), baseTarget: toMinutes(shiftTarget.value), ...lunchPolicy(record) };
     }
-    const record = Storage.getDaily(date);
-    const draft = Storage.getDraft(date) || (!record && legacyDraftOn(date, Storage.getToday()));
+    const record = PunchlyStorage.getDaily(date);
+    const draft = PunchlyStorage.getDraft(date) || (!record && legacyDraftOn(date, PunchlyStorage.getToday()));
     return { date, ...logInput(date, record, draft) };
   }
 
@@ -1135,7 +1136,7 @@ document.addEventListener('DOMContentLoaded', () => {
         elapsed - start >= 1440 || (completed && !includeCompleted)) {
       activeShift = null;
     } else {
-      activeShift.result = Shift.measure({ ...activeShift, now: elapsed });
+      Object.assign(activeShift, { result: Shift.measure({ ...activeShift, now: elapsed }) });
     }
     const mobileTarget = mobileTimerNotifications.supported && navigator.serviceWorker.controller &&
       settings.mobileTimerEnabled && settings.mobileTimerTarget && Notification.permission === 'granted';
@@ -1151,7 +1152,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!date || date > localDateKey(new Date())) return false;
     const draftTarget = (hasShiftTarget || Object.values(punches).some(Boolean)) && toMinutes(shiftTarget.value) > 0
       ? shiftTarget.value : '';
-    const { record, draft } = Storage.punchState(date, true);
+    const { record, draft } = PunchlyStorage.punchState(date, true);
     if (loadedDay?.date === date &&
         (JSON.stringify(record) !== JSON.stringify(loadedDay.record) || JSON.stringify(draft) !== JSON.stringify(loadedDay.draft))) {
       restoreToday();
@@ -1159,8 +1160,9 @@ document.addEventListener('DOMContentLoaded', () => {
       toast('This shift changed in another tab. The latest punches are shown. Try your edit again.', 'error');
       return false;
     }
-    const previous = draft || (!record && legacyDraftOn(date, Storage.getToday()));
+    const previous = draft || (!record && legacyDraftOn(date, PunchlyStorage.getToday()));
     const before = logInput(date, record, previous);
+    /** @type {{targetShift:string, mode:string, notes:string, workHoliday?:boolean, leaveType?:string, leaveDays?:number, audit?:ReturnType<typeof Audit.track>}} */
     const next = {
       ...punches, targetShift: draftTarget, mode: shiftMode.value, notes: dayNotes.value
     };
@@ -1173,8 +1175,8 @@ document.addEventListener('DOMContentLoaded', () => {
       mode: input.mode, target: input.baseTarget, notes: input.notes, ...Audit.leaveFields(input) });
     next.audit = Audit.track(previous?.audit ?? record?.audit, snapshot(before),
       snapshot(logInput(date, record, next)), now, editingNotes);
-    const ok = Storage.saveDraft(date, next);
-    if (!ok) toast(Storage.lastError() || 'Could not save the draft to browser storage.');
+    const ok = PunchlyStorage.saveDraft(date, next);
+    if (!ok) toast(PunchlyStorage.lastError() || 'Could not save the draft to browser storage.');
     else {
       loadedDay = { date, record, draft: next };
       refreshDayLogs(now);
@@ -1208,7 +1210,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const date = selectedDay();
-    const policy = lunchPolicy(Storage.getDaily(date));
+    const policy = lunchPolicy(PunchlyStorage.getDaily(date));
     if (!saveDayDraft(readPunches(), now)) { UiSounds.play('error'); return; }
     const record = {
       id: `daily-${date}`, kind: 'daily', date, mode, punches,
@@ -1216,14 +1218,14 @@ document.addEventListener('DOMContentLoaded', () => {
       baseTargetMinutes: toMinutes(shiftTarget.value), targetMinutes: result.target,
       totalMinutes: result.total, extraMinutes: result.extra, lunchMinutes: result.lunch, lunchDeductionMinutes: result.lunchDeduction,
       lunchLimitMinutes: policy.lunchLimit, minimumLunch: policy.minimumLunch,
-      targetMet: result.complete && result.total >= result.target, audit: Storage.getDraft(date)?.audit
+      targetMet: result.complete && result.total >= result.target, audit: PunchlyStorage.getDraft(date)?.audit
     };
     if (mode === 'leave') {
       record.leaveType = dayLeaveType.value;
       record.leaveDays = Number(dayLeaveDays.value);
     }
-    if (!Storage.saveRecord(record)) return toast(Storage.lastError() || 'Could not save. Browser storage may be full or unavailable.', 'error');
-    loadedDay = { date, ...Storage.punchState(date) };
+    if (!PunchlyStorage.saveRecord(record)) return toast(PunchlyStorage.lastError() || 'Could not save. Browser storage may be full or unavailable.', 'error');
+    loadedDay = { date, ...PunchlyStorage.punchState(date) };
     renderDay(now);
     updateHistory();
     refreshDayLogs(now);
@@ -1254,7 +1256,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function periodEntries(all, range, now) {
     const today = localDateKey(now);
-    const start = periodStart(range, now, all, Object.keys(Storage.getDrafts()));
+    const start = periodStart(range, now, all, Object.keys(PunchlyStorage.getDrafts()));
     const dates = [];
     for (let date = start; date <= today; date = offsetDate(date, 1)) dates.push(date);
     return readDayEntries(dates, now);
@@ -1310,7 +1312,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function showLeaveBalances(view, year) {
-    const rows = LeaveBalances.summarize(year, Storage.getHistory(), settings.leaveQuotas[year] ?? {},
+    const rows = LeaveBalances.summarize(year, PunchlyStorage.getHistory(), settings.leaveQuotas[year] ?? {},
       date => Shift.calendarHoliday(date, settings.workdays),
       { today: localDateKey(new Date()), expiryDays: settings.compOffExpiryDays });
     LeaveBalances.render(view, year, rows);
@@ -1320,7 +1322,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const now = new Date();
     if (exportRange.value === 'history') return !includeUnpunched && Array.isArray(visibleHistory) ? visibleHistory : filteredHistory(now, includeUnpunched);
     const range = exportRange.value;
-    const history = Storage.getHistory();
+    const history = PunchlyStorage.getHistory();
     const selection = range === 'custom' ? customExportPeriod : null;
     const records = selection ? history.filter(record => record.date >= selection.start && record.date <= selection.end) : inRange(history, range, now);
     const daily = withDailyEntries(records, range, now, selection);
@@ -1329,7 +1331,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function withUnpunchedWorkdays(records, range, now, selection) {
     const end = selection?.end ?? localDateKey(now);
-    const start = selection?.start ?? periodStart(range, now, records, Object.keys(Storage.getDrafts()));
+    const start = selection?.start ?? periodStart(range, now, records, Object.keys(PunchlyStorage.getDrafts()));
     const loggedDays = new Set(records.filter(record => record.kind === 'daily').map(record => record.date));
     const unpunched = [];
     for (let date = start; date <= end; date = offsetDate(date, 1)) {
@@ -1342,7 +1344,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function withDailyEntries(records, range, now, selection) {
     const through = selection?.end ?? localDateKey(now);
-    const draftDates = Object.keys(Storage.getDrafts());
+    const draftDates = Object.keys(PunchlyStorage.getDrafts());
     const start = selection?.start ?? periodStart(range, now, records, draftDates);
     const dates = new Set(draftDates.filter(date => date <= through && date >= start));
     records.filter(record => record.kind === 'daily' && !record.out && Shift.hasPunches(record.punches))
@@ -1389,9 +1391,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function refreshAfterHistoryDelete(record) {
     if (record.kind === 'daily') {
-      const draft = Storage.getDraft(record.date);
-      if (record.hasDraft || matchingDraft(record, draft)) Storage.deleteDraft(record.date);
-      if (matchingDraft(record, legacyDraftOn(record.date, Storage.getToday()))) Storage.saveToday(null);
+      const draft = PunchlyStorage.getDraft(record.date);
+      if (record.hasDraft || matchingDraft(record, draft)) PunchlyStorage.deleteDraft(record.date);
+      if (matchingDraft(record, legacyDraftOn(record.date, PunchlyStorage.getToday()))) PunchlyStorage.saveToday(null);
       if (selectedDay() === record.date) { restoreToday(); renderDay(); }
     }
     refreshDayLogs();
@@ -1406,10 +1408,10 @@ document.addEventListener('DOMContentLoaded', () => {
     toast(`Loaded ${formatDate(record.date)}. Save to update that record.`);
   }
   function offerPunchUndo(date, field, value, before, focus, message = '') {
-    const after = Storage.punchState(date);
+    const after = PunchlyStorage.punchState(date);
     toast(message || `${Audit.labels[field]} saved at ${displayClock(Shift.parseTime(value))}.`, null, () => {
       try {
-        if (!Storage.undoPunch(date, before, after)) {
+        if (!PunchlyStorage.undoPunch(date, before, after)) {
           toast('This shift changed after the punch. Review it in Today.', 'blocked');
           return;
         }
@@ -1437,24 +1439,40 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function toast(message, cue, undo) {
+    if (cue) UiSounds.play(cue);
+    if (!undo && Date.now() < undoUntil) {
+      // Coalesce routine messages while the punch is reversible.
+      pendingToast = message;
+      return;
+    }
+    pendingToast = null;
+    undoUntil = undo ? Date.now() + 12000 : 0;
     const el = document.getElementById('toast');
     const action = document.getElementById('toastUndo');
     setText(document.getElementById('toastMessage'), message);
     action.hidden = !undo;
-    action.onclick = undo || null;
+    action.onclick = undo ? () => {
+      const valid = Date.now() < undoUntil;
+      dismissToast();
+      if (valid) undo();
+    } : null;
     el.classList.toggle('has-action', Boolean(undo));
     el.classList.add('visible');
-    clearTimeout(toast.timer);
-    toast.timer = setTimeout(dismissToast, undo ? 12000 : 3200);
-    if (cue) UiSounds.play(cue);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(dismissToast, undo ? 12000 : 3200);
   }
   function dismissToast() {
-    clearTimeout(toast.timer);
+    clearTimeout(toastTimer);
+    undoUntil = 0;
     document.getElementById('toast').classList.remove('visible', 'has-action');
     const action = document.getElementById('toastUndo');
     action.hidden = true;
     action.onclick = null;
+    if (pendingToast) toast(pendingToast);
   }
+  document.addEventListener('visibilitychange', () => {
+    if (undoUntil && Date.now() >= undoUntil) dismissToast();
+  });
   window.showPunchlyToast = toast;
   function toMinutes(value) { return Shift.parseTime(value) ?? 0; }
   function formatClock(minutes) { minutes = ((minutes % 1440) + 1440) % 1440; return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`; }
@@ -1472,10 +1490,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('refreshPage').addEventListener('click', () => holidayFeed.refresh(true));
   AppTools.finishStartup();
   requestAnimationFrame(() => {
-    window.setTimeout(() => AppTools.connectUpdates(version, toast), 0);
+    window.setTimeout(() => AppTools.connectUpdates(version, toast, document.querySelector('meta[name="punchly-build"]').content), 0);
     window.setTimeout(() => UsageDiagnostics.connect(), 0);
   });
-  const returning = !Storage.needsSetup();
+  const returning = !PunchlyStorage.needsSetup();
   AppTools.showReleaseNotice(version, returning);
   if (!returning) setup.open();
 });

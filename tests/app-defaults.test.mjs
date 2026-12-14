@@ -10,7 +10,7 @@ test('packaged settings supply defaults for fresh and partial profiles', async (
     ['js/shift.js', 'js/leave-balances.js'].map(file => readFile(file, 'utf8')),
   )
   let saved = null
-  const Storage = runInNewContext([shift, leaveBalances, code, 'Storage'].join('\n'), {
+  const Storage = runInNewContext([shift, leaveBalances, code, 'PunchlyStorage'].join('\n'), {
     localStorage: { getItem: () => saved },
   })
   const snapshot = () => JSON.parse(JSON.stringify(Storage.getSettings()))

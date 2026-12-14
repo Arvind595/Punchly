@@ -67,9 +67,9 @@ const Setup = (() => {
       form.elements.theme.append(group);
     }
 
-    const fields = ['clockFormat', 'theme', 'targetShift', 'lunchLimit', ...Object.keys(Storage.profileDetails(settings))];
+    const fields = ['clockFormat', 'theme', 'targetShift', 'lunchLimit', ...Object.keys(PunchlyStorage.profileDetails(settings))];
     const quotaYear = new Date().getFullYear();
-    document.getElementById('setupLeaveYear').textContent = quotaYear;
+    document.getElementById('setupLeaveYear').textContent = String(quotaYear);
     const quotaFields = LeaveBalances.quotaTypes.map(type => [type, form.elements[type]]);
 
     function fill() {
@@ -108,12 +108,12 @@ const Setup = (() => {
       if (!chosen.displayName) {
         back.disabled = next.disabled = skip.disabled = restore.disabled = true;
         const name = await defaultProfileName();
-        chosen.displayName = Storage.profileDetails({ displayName: name }).displayName;
+        chosen.displayName = PunchlyStorage.profileDetails({ displayName: name }).displayName;
         chosen.profileNameSource = 'device';
       } else if (changes.displayName && changes.displayName !== settings.displayName) {
         chosen.profileNameSource = 'user';
       }
-      const saved = Storage.finishSetup(chosen);
+      const saved = PunchlyStorage.finishSetup(chosen);
       previewTheme();
       onDone(chosen, saved, respond);
       form.hidden = position.hidden = skipConfirmation.hidden = true;
@@ -200,9 +200,9 @@ const Setup = (() => {
       const values = Object.fromEntries(fields.map(field => [field, form.elements[field].value]));
       const quotas = quotaFields.filter(([, field]) => field.value !== '').map(([type, field]) => [type, Number(field.value)]);
       const annualQuotas = { ...settings.leaveQuotas, [quotaYear]: Object.fromEntries(quotas) };
-      const leaveQuotas = LeaveBalances.normalizeQuotas(Storage.annualLeaveQuotas(annualQuotas, String(quotaYear), settings.workdays));
+      const leaveQuotas = LeaveBalances.normalizeQuotas(PunchlyStorage.annualLeaveQuotas(annualQuotas, String(quotaYear), settings.workdays));
       finish({
-        ...Storage.profileDetails(values),
+        ...PunchlyStorage.profileDetails(values),
         clockFormat: values.clockFormat,
         theme: values.theme,
         targetShift: values.targetShift,
@@ -214,7 +214,7 @@ const Setup = (() => {
 
     return {
       open() {
-        if (!Storage.needsSetup()) return;
+        if (!PunchlyStorage.needsSetup()) return;
         fill();
         dialog.open();
         showStep();

@@ -1,8 +1,8 @@
 const AppTools = (() => {
-  const byId = id => document.getElementById(id);
+  const byId = /** @type {Document['getElementById']} */ (id => document.getElementById(id));
 
   function modal(id, onClose, sound = true) {
-    const dialog = byId(id);
+    const dialog = /** @type {HTMLDialogElement} */ (byId(id));
     let previous;
     function finish() {
       previous?.focus();
@@ -46,7 +46,7 @@ const AppTools = (() => {
     document.documentElement.removeAttribute('data-app-starting');
   }
 
-  function connectUpdates(version, notify) {
+  function connectUpdates(version, notify, build = '') {
     const status = byId('connectionStatus');
     const button = byId('refreshPage');
     const notice = byId('updateReady');
@@ -66,17 +66,18 @@ const AppTools = (() => {
       status.textContent = { checking: 'Checking connection…', online: 'Connected', offline: 'Offline' }[state];
     }
 
-    function workerRelease(controller) {
+    function workerMatches(controller, next) {
       return new Promise(resolve => {
         const channel = new MessageChannel();
         function finish(release) {
           clearTimeout(timeout);
           channel.port1.close();
-          resolve(release);
+          resolve(next.build ? release?.version === next.version && release.build === next.build :
+            release >= next.version);
         }
         const timeout = setTimeout(() => finish(null), 2000);
         channel.port1.onmessage = event => finish(event.data);
-        controller.postMessage({ type: 'punchly-release' }, [channel.port2]);
+        controller.postMessage({ type: next.build ? 'punchly-build' : 'punchly-release' }, [channel.port2]);
       });
     }
 
@@ -85,7 +86,7 @@ const AppTools = (() => {
       if (!manager?.controller) return true;
       if (!worker) return false;
       const controller = manager.controller;
-      if (await workerRelease(controller) >= next) return true;
+      if (await workerMatches(controller, next)) return true;
       let changed;
       let timeout;
       const ready = new Promise(resolve => {
@@ -97,7 +98,7 @@ const AppTools = (() => {
         await worker.update();
         if (manager.controller !== controller ||
             ((worker.installing || worker.waiting || worker.active !== controller) && await ready)) {
-          return await workerRelease(manager.controller) >= next;
+          return await workerMatches(manager.controller, next);
         }
         return false;
       } catch {
@@ -127,11 +128,13 @@ const AppTools = (() => {
       try {
         const response = await fetch('version.json', { cache: 'no-cache', signal: request.signal });
         if (!response.ok) throw new Error('Punchly could not reach the app.');
-        const { version: next } = await response.json();
+        const { version: next, build: digest } = await response.json();
+        if (digest !== undefined && (typeof digest !== 'string' || !/^[a-f0-9]{12}$/.test(digest))) throw new Error('Invalid build ID.');
         if (!Number.isSafeInteger(next) || next < 1) throw new Error('The response was not Punchly.');
         display('online');
-        available = next > Number(version) ? next : null;
-        if (available) message.textContent = `Punchly v${available} is ready.`;
+        const hotfix = next === Number(version) && digest && build && digest !== build;
+        available = next > Number(version) || hotfix ? { version: next, build: digest } : null;
+        if (available) message.textContent = `Punchly v${next} is ready.`;
         notice.hidden = !available;
         if (available) return 'ready';
         if (manual) notify('Punchly is up to date.');
@@ -163,7 +166,7 @@ const AppTools = (() => {
           notify('Finish the open dialog before reloading.');
           return;
         }
-        try { sessionStorage.setItem(`punchly-update-${version}`, String(next)); } catch { /* optional */ }
+        try { sessionStorage.setItem(`punchly-update-${version}`, String(next.version)); } catch { /* optional */ }
         location.reload();
       } catch {
         notify('Could not prepare the update. Try Reload again.');
@@ -323,8 +326,8 @@ const AppTools = (() => {
       byId(`${id}List`).replaceChildren(...items);
       byId(id).hidden = !items.length;
     }
-    byId('openHelp').addEventListener('click', help.open);
-    byId('settingsHelp').addEventListener('click', help.open);
+    byId('openHelp').addEventListener('click', () => help.open());
+    byId('settingsHelp').addEventListener('click', () => help.open());
     const support = modal('supportDialog');
     const heading = byId('reportHeading');
     const message = byId('reportMessage');
@@ -498,7 +501,7 @@ const AppTools = (() => {
     });
   }
 
-  function connectReset({ onProfileDeleted, onReset }) {
+  function connectReset({ onProfileDeleted, onReset, disconnectFolder }) {
     const confirmDialog = modal('resetDialog');
     const dialog = byId('resetDialog');
     const form = byId('resetForm');
@@ -512,10 +515,13 @@ const AppTools = (() => {
 
     function open(all) {
       resetAll = all;
+      const recovery = all && PunchlyStorage.diagnostics().recovery;
+      byId('resetBackupLabel').textContent = recovery ? 'Download recovery copy' : 'Export backup';
       const action = all ? 'Reset Punchly' : 'Delete profile';
       byId('resetHeading').textContent = action + '?';
       byId('resetDescription').textContent = all ?
-        'This erases your profile, preferences, punches, drafts, reports, and change logs from this browser.' :
+        'This erases your profile, preferences, punches, drafts, reports, and change logs from this browser.' +
+        (recovery ? ' Your pending recovery copy will also be erased. Download it first to keep it.' : '') :
         'This removes your name, employee details, and profile picture from this browser. Your punches, reports, and other preferences are kept.';
       byId('resetPhraseField').hidden = phrase.disabled = !all;
       phrase.value = '';
@@ -539,7 +545,9 @@ const AppTools = (() => {
     byId('resetApp').addEventListener('click', () => open(true));
     byId('resetBackup').addEventListener('click', async () => {
       try {
-        if (!await window.downloadBackup()) return;
+        const recovery = resetAll && PunchlyStorage.diagnostics().recovery;
+        const downloaded = await (recovery ? window.downloadRecoveryData() : window.downloadBackup());
+        if (!downloaded) return;
         status.textContent = 'Verify the backup is saved before continuing.';
       } catch (error) {
         status.textContent = 'The backup could not be exported.';
@@ -560,7 +568,7 @@ const AppTools = (() => {
         return;
       }
       confirm.disabled = true;
-      if (!Storage.deleteProfile()) { showWriteError(confirm); return; }
+      if (!PunchlyStorage.deleteProfile()) { showWriteError(confirm); return; }
       confirmDialog.close();
       onProfileDeleted();
       UiSounds.play('profile.delete');
@@ -569,10 +577,22 @@ const AppTools = (() => {
       confirmDialog.close();
       UiSounds.play('reset.cancel');
     });
-    apply.addEventListener('click', () => {
+    apply.addEventListener('click', async () => {
       if (!dialog.hasAttribute('open') || !resetAll || finalActions.hidden || phrase.value !== 'CONFIRM') return;
-      apply.disabled = true;
-      if (!Storage.reset()) { showWriteError(apply); return; }
+      if (apply.disabled) return;
+      apply.disabled = cancel.disabled = true;
+      try {
+        await disconnectFolder();
+      } catch {
+        status.textContent = 'Reset stopped. Could not disconnect the backup folder. Try again.';
+        status.hidden = false;
+        apply.disabled = false;
+        return;
+      } finally {
+        cancel.disabled = false;
+      }
+      if (!dialog.hasAttribute('open') || finalActions.hidden || phrase.value !== 'CONFIRM') return;
+      if (!PunchlyStorage.reset()) { showWriteError(apply); return; }
       confirmDialog.close();
       onReset();
     });

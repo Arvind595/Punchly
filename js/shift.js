@@ -1,6 +1,7 @@
 const Shift = (() => {
   const MINUTES_PER_DAY = 1440;
   const MAX_WORK_SEGMENT = 18 * 60;
+  /** @type {Array<"morningIn" | "lunchOut" | "lunchReturn" | "eveningOut">} */
   const fields = ['morningIn', 'lunchOut', 'lunchReturn', 'eveningOut'];
   const nationalHolidays = new Map([
     ['01-26', 'Republic Day'], ['08-15', 'Independence Day'], ['10-02', 'Gandhi Jayanti']

@@ -49,7 +49,7 @@ function environment(includeLogs, initialSettings = { displayName: 'Demo', profi
       createElement: type => type === 'canvas' ? canvas : { click() { names.push(this.download) } },
     },
     Audit: { labels: { morningIn: 'Morning in' }, punchedAt: audit => audit?.updatedAt || '', format: value => value, describe: () => 'Morning in changed' },
-    Storage: { getSettings: () => settings, saveSettings: value => { settings = value; return true },
+    PunchlyStorage: { getSettings: () => settings, saveSettings: value => { settings = value; return true },
       profileDetails: value => ({ displayName: value.displayName || '' }), exportBackup: () => ({ settings, history: [record] }),
       validateBackup() {}, markBackup: () => true },
     Setup: { isDeviceProfile: async value => !value.displayName || value.profileNameSource === 'device' },

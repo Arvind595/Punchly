@@ -56,7 +56,7 @@ const MiniTimer = (() => {
       counterLabel.textContent = data.countdown.startsWith('+') ? 'Overtime' : 'Time left';
       if (status.textContent !== data.status) status.textContent = data.status;
       note.textContent = popup ? data.note : [data.note, 'Floats inside Punchly.'].filter(Boolean).join(' ');
-      panel.style.opacity = settings.miniTimerOpacity / 100;
+      panel.style.opacity = String(settings.miniTimerOpacity / 100);
       if (popup) syncAppearance(popup.document);
     }
 
@@ -155,7 +155,7 @@ const MiniTimer = (() => {
 
     closeButton.addEventListener('click', () => { close(); if (desktop()) button.focus(); });
     document.getElementById('miniTimerOpen').addEventListener('click', openMain);
-    panel.addEventListener('click', event => { if (!event.target.closest('button')) openMain(); });
+    panel.addEventListener('click', event => { if (event.target instanceof Element && !event.target.closest('button')) openMain(); });
     window.addEventListener('pagehide', close);
     return { close, refresh, applyOnTop, show };
   }

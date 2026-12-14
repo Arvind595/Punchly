@@ -97,7 +97,7 @@ const GuidedPunch = (() => {
   }
 
   function connect({ getShift, isBirthday, recordPunch, save, edit, formatDate, displayTime, formatDuration }) {
-    const byId = id => document.getElementById(id);
+    const byId = /** @type {Document['getElementById']} */ (id => document.getElementById(id));
     const list = byId('guidedSteps');
     const primary = byId('guidedNext');
     const actionIcon = byId('guidedActionIcon');

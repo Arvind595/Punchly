@@ -62,7 +62,7 @@ test('mini timer uses the app stylesheet and follows live appearance changes in 
   assert.equal(floating.documentElement.dataset.font, 'manrope')
   assert.equal(floating.documentElement.style['--app-font'], 'Manrope, sans-serif')
   assert.equal(floating.documentElement.style['--accent-color'], '#5546cc')
-  assert.equal(nodes.miniTimer.style.opacity, .8)
+  assert.equal(nodes.miniTimer.style.opacity, '0.8')
   assert.equal(nodes.miniTimerStatus.textContent, 'Working')
   nodes.miniTimerOpen.handlers.click()
   assert.equal(returnedToPunch, true)

@@ -14,7 +14,7 @@ type Preferences = {
 type PunchField = 'morningIn' | 'lunchOut' | 'lunchReturn' | 'eveningOut'
 type Feedback = (event: SoundEvent, period?: DayPeriod) => PlayingSFX | null
 
-const quiet: Feedback = () => null
+const quiet = () => null
 let settings: Preferences | undefined
 let player: UISFXPlayer | undefined
 let context: AudioContext | undefined
@@ -153,7 +153,7 @@ export function feedback(): Feedback {
   return (event, period) => (startedIn === view ? play(event, period) : null)
 }
 
-export function startLoading(scope: HTMLElement) {
+export function startLoading(scope: HTMLElement): () => void {
   if (stopWait) return stopWait
   if (!ready()) return quiet
   let handle: PlayingSFX | null = null

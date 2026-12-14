@@ -176,7 +176,10 @@ const FolderBackups = (() => {
       }
     });
     async function clear() {
-      await lock(() => access('readwrite', store => store.delete(key)));
+      await lock(async () => {
+        await access('readwrite', store => store.delete(key));
+        if (await read()) throw new Error('The backup folder is still connected.');
+      });
       await tick();
     }
     stop.addEventListener('click', () => clear().catch(() => {

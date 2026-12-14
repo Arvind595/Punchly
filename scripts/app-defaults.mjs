@@ -54,7 +54,7 @@ export async function packageDefaults(project = root) {
   // END GENERATED DEFAULTS`)
 
   const Storage = runInNewContext(
-    [shift, leaveBalances, code, 'Storage'].join('\n'),
+    [shift, leaveBalances, code, 'PunchlyStorage'].join('\n'),
     { localStorage: { getItem: () => null } },
   )
   try {

@@ -1,7 +1,7 @@
 const Statistics = (() => {
   const date = key => new Date(`${key}T12:00:00Z`);
   const key = value => value.toISOString().slice(0, 10);
-  const daysInRange = (start, end) => (date(end) - date(start)) / 86400000 + 1;
+  const daysInRange = (start, end) => (date(end).getTime() - date(start).getTime()) / 86400000 + 1;
   const monthsInRange = (start, end) => (Number(end.slice(0, 4)) - Number(start.slice(0, 4))) * 12 +
     Number(end.slice(5, 7)) - Number(start.slice(5, 7)) + 1;
   const shiftDate = (value, days) => {

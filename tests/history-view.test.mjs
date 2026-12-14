@@ -31,7 +31,7 @@ test('the Late entry filter keeps its name and updates History and exports when 
   const context = {
     window: {},
     document: { getElementById: id => nodes[id], createElement: element },
-    Storage: { getHistory: () => records }, Icons: { make: element },
+    PunchlyStorage: { getHistory: () => records }, Icons: { make: element },
   }
   for (const name of ['shift', 'history-view']) {
     runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), context)

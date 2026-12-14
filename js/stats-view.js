@@ -113,7 +113,7 @@ const StatsView = (() => {
         }
       }
       const first = range === 'all' ? [
-        ...Storage.getHistory().filter(record => record.kind === 'daily').map(record => record.date), ...Object.keys(Storage.getDrafts())
+        ...PunchlyStorage.getHistory().filter(record => record.kind === 'daily').map(record => record.date), ...Object.keys(PunchlyStorage.getDrafts())
       ].filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today && Number.isFinite(Date.parse(date))).sort()[0] || today : today;
       const period = range === 'custom' ? customStatsPeriod : Statistics.period(range, today, first);
       const days = statisticsDays(period.start, period.through, now);

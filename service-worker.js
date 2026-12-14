@@ -1,6 +1,8 @@
+const sw = /** @type {ServiceWorkerGlobalScope & typeof globalThis} */ (self);
 // BEGIN GENERATED ASSETS
 const RELEASE = 44;
-const CACHE_NAME = 'punchly-static-v44-a07e2b893ee4';
+const BUILD = 'bdf635ee8297';
+const CACHE_NAME = 'punchly-static-v44-bdf635ee8297';
 const APP_ASSETS = [
   "./LICENSE",
   "./analytics-frame.html",
@@ -39,9 +41,9 @@ const APP_ASSETS = [
   "./assets/punchly-install-maskable-512.png",
   "./assets/punchly-neon.svg",
   "./css/style.css?v=f65065ee6a4c",
-  "./js/app-tools.js?v=61a3e32024d8",
-  "./js/app.js?v=1f0b11d11caa",
-  "./js/attendance.js?v=ba6e73af5471",
+  "./js/app-tools.js?v=69f00a76a643",
+  "./js/app.js?v=4f89429e51dd",
+  "./js/attendance.js?v=48f1fcc144f8",
   "./js/audit.js?v=e05731d35e15",
   "./js/backup-crypto.js?v=00305fc4a79f",
   "./js/calendar-file.js?v=0df3c1bd0e50",
@@ -49,31 +51,31 @@ const APP_ASSETS = [
   "./js/export-delivery.js?v=eac3d97b6ac5",
   "./js/export-workbook.js?v=4c99475fa260",
   "./js/export-xlsx-worker.js?v=2c51d86bd98b",
-  "./js/export.js?v=708f55cc002d",
-  "./js/folder-backups.js?v=bf4f896186e1",
-  "./js/guided-punch.js?v=f95976f75f55",
-  "./js/history-view.js?v=6e2faccc70b5",
+  "./js/export.js?v=3b8080eddc3e",
+  "./js/folder-backups.js?v=093168655550",
+  "./js/guided-punch.js?v=77c8c616aade",
+  "./js/history-view.js?v=9668624feb4a",
   "./js/holidays.js?v=f0a48c8c0278",
   "./js/icons.js?v=ce5859528ce9",
   "./js/leave-balances.js?v=29a984e7c43d",
-  "./js/mini-timer.js?v=a486d80bec48",
+  "./js/mini-timer.js?v=be3db11805f9",
   "./js/mobile-timer.js?v=5d16e43b88d3",
-  "./js/reminders.js?v=ce5471246ff2",
+  "./js/reminders.js?v=0445cf7d3d21",
   "./js/settings-layout.js?v=7e52d795a7a4",
-  "./js/settings.js?v=be058cc6352d",
-  "./js/setup.js?v=f13f002fab96",
-  "./js/shift.js?v=a75e34b0684c",
-  "./js/statistics.js?v=6164a658786f",
-  "./js/stats-view.js?v=303dc10067b9",
-  "./js/storage.js?v=c9cd8726249f",
-  "./js/today-form.js?v=6a77fa0d330e",
-  "./js/usage-diagnostics.js?v=624122fb9c1c",
-  "./js/web-traffic.js?v=1edd3bea8e4f",
+  "./js/settings.js?v=619a6e65064c",
+  "./js/setup.js?v=2d5acc2d972a",
+  "./js/shift.js?v=80c42842d3d1",
+  "./js/statistics.js?v=cb3c27fc2f7f",
+  "./js/stats-view.js?v=cb178d89740f",
+  "./js/storage.js?v=1daedbf49e00",
+  "./js/today-form.js?v=28595bccfa16",
+  "./js/usage-diagnostics.js?v=31cb26b17900",
+  "./js/web-traffic.js?v=3986ceff9436",
   "./manifest.webmanifest?v=3df73cfcd132",
   "./vendor/punchly-sounds.js?v=dc98fda2ce38",
   "./vendor/xlsx-0.20.3.mini.js?v=0cb353f830d7"
 ]
-  .map(path => new URL(path, self.registration.scope).href);
+  .map(path => new URL(path, sw.registration.scope).href);
 const HOLIDAY_SCENES = [
   "./assets/day_theme_assets/birthday/afternoon.webp?v=be6fe36c3c44",
   "./assets/day_theme_assets/birthday/evening.webp?v=aa7815f63e29",
@@ -96,16 +98,20 @@ const HOLIDAY_SCENES = [
   "./assets/day_theme_assets/sunday/morning.webp?v=c7fdf420a9e7",
   "./assets/day_theme_assets/sunday/night.webp?v=cf1e69099e57"
 ]
-  .map(path => new URL(path, self.registration.scope).href);
+  .map(path => new URL(path, sw.registration.scope).href);
 // END GENERATED ASSETS
-const entryUrl = new URL('./index.html', self.registration.scope).href;
-const holidayUrl = new URL('./config/holidays.json', self.registration.scope).href;
+const entryUrl = new URL('./index.html', sw.registration.scope).href;
+const holidayUrl = new URL('./config/holidays.json', sw.registration.scope).href;
 
-self.addEventListener('install', event => {
+function matchesBuild(html) {
+  return html.includes(`<meta name="punchly-release" content="${RELEASE}">`) &&
+    html.includes(`<meta name="punchly-build" content="${BUILD}">`);
+}
+
+sw.addEventListener('install', event => {
   event.waitUntil((async () => {
     const page = await fetch(entryUrl, { cache: 'reload' });
-    const releaseTag = `<meta name="punchly-release" content="${RELEASE}">`;
-    if (!page.ok || !(await page.clone().text()).includes(releaseTag)) {
+    if (!page.ok || !matchesBuild(await page.clone().text())) {
       throw new Error('The Punchly deployment is still updating.');
     }
     const cache = await caches.open(CACHE_NAME);
@@ -116,21 +122,21 @@ self.addEventListener('install', event => {
       await caches.delete(CACHE_NAME);
       throw error;
     }
-    await self.skipWaiting();
+    await sw.skipWaiting();
   })());
 });
-self.addEventListener('activate', event => {
+sw.addEventListener('activate', event => {
   event.waitUntil(caches.keys()
     .then(keys => keys.filter(key => key.startsWith('punchly-static-') && key !== CACHE_NAME))
     .then(previous => Promise.all(previous.slice(0, -1).map(key => caches.delete(key))))
-    .then(() => self.clients.claim()));
+    .then(() => sw.clients.claim()));
 });
-self.addEventListener('fetch', event => {
+sw.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   url.search = '';
   url.hash = '';
-  const appPage = event.request.mode === 'navigate' && (url.href === self.registration.scope || url.href === entryUrl);
+  const appPage = event.request.mode === 'navigate' && (url.href === sw.registration.scope || url.href === entryUrl);
   if (appPage) {
     event.respondWith(loadAppPage(event.request));
     return;
@@ -144,7 +150,7 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (!APP_ASSETS.includes(event.request.url)) {
-    if (url.origin === self.location.origin && event.request.url.includes('?v=')) {
+    if (url.origin === sw.location.origin && event.request.url.includes('?v=')) {
       event.respondWith((async () => {
         const previous = (await caches.keys()).filter(key => key.startsWith('punchly-static-')).reverse();
         for (const key of previous) {
@@ -193,9 +199,8 @@ async function loadAppPage(request) {
   try {
     const response = await fetch(request, { cache: 'no-cache', signal: controller.signal });
     if (!response.ok) return offlinePage || response;
-    const releaseTag = `<meta name="punchly-release" content="${RELEASE}">`;
     const html = await response.clone().text();
-    if (html.includes(releaseTag)) return response;
+    if (matchesBuild(html)) return response;
     if (local && !html.includes('<meta name="punchly-release"')) return response;
     return offlinePage || response;
   } catch (error) {
@@ -206,21 +211,22 @@ async function loadAppPage(request) {
   }
 }
 
-self.addEventListener('message', event => {
+sw.addEventListener('message', event => {
+  if (event.data?.type === 'punchly-build') event.ports[0]?.postMessage({ version: RELEASE, build: BUILD });
   if (event.data?.type === 'punchly-release') event.ports[0]?.postMessage(RELEASE);
 });
 
-self.addEventListener('notificationclick', event => {
+sw.addEventListener('notificationclick', event => {
   const miniTimer = event.notification.tag === 'punchly-mini-timer' && event.notification.data?.openMiniTimer === true;
   event.notification.close();
   event.waitUntil((async () => {
-    const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const page = pages.find(client => client.url.startsWith(self.registration.scope));
+    const pages = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const page = pages.find(client => client.url.startsWith(sw.registration.scope));
     if (page) {
       if (miniTimer) page.postMessage({ type: 'open-mini-timer' });
       await page.focus();
     } else {
-      await self.clients.openWindow(miniTimer ? `${entryUrl}#punch-view` : entryUrl);
+      await sw.clients.openWindow(miniTimer ? `${entryUrl}#punch-view` : entryUrl);
     }
   })());
 });

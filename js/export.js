@@ -28,7 +28,7 @@
         const { holidays } = Shift.holidaysForYear(year);
         const named = [...holidays].map(([date, name]) => ({ date, name, kind: 'holiday' }));
         const weekends = includeWeekends ? CalendarFile.weekends(year, !workdays.includes(0), holidays.keys()) : [];
-        const leave = Storage.getHistory().filter(record => record.kind === 'daily' && record.mode === 'leave' &&
+        const leave = PunchlyStorage.getHistory().filter(record => record.kind === 'daily' && record.mode === 'leave' &&
           record.date > today && record.date.startsWith(`${year}-`) && !Shift.calendarHoliday(record.date, workdays))
           .map(({ date, leaveDays }) => ({
             date, name: leaveDays === 0.5 ? 'Reserved half-day leave' : 'Reserved leave', kind: 'leave', halfDay: leaveDays === 0.5
@@ -43,6 +43,7 @@
   async function holidayImage(year, deliver, progress) {
     await progress(15, 'Drawing the holiday calendar…');
     const { approval, holidays, optionalLeaves } = Shift.holidaysForYear(year);
+    /** @type {{heading?:string, date?:string, name?:string}[]} */
     const rows = [
       { heading: 'Holidays' },
       ...Array.from(holidays, ([date, name]) => ({ date, name })),
@@ -112,9 +113,9 @@
     });
     form.addEventListener('submit', event => {
       event.preventDefault();
-      const profile = Storage.profileDetails(Object.fromEntries(new FormData(form)));
+      const profile = PunchlyStorage.profileDetails(Object.fromEntries(new FormData(form)));
       if (!profile.displayName) { window.showPunchlyToast?.('Enter a display name for exports.', 'error'); return; }
-      if (!Storage.saveSettings({ ...Storage.getSettings(), ...profile, profileNameSource: 'user' })) {
+      if (!PunchlyStorage.saveSettings({ ...PunchlyStorage.getSettings(), ...profile, profileNameSource: 'user' })) {
         window.showPunchlyToast?.('Could not save the profile. Check browser storage.', 'error');
         return;
       }
@@ -125,7 +126,7 @@
     return () => {
       if (resolve) return Promise.resolve(null);
       answer = null;
-      const profile = Storage.profileDetails(Storage.getSettings());
+      const profile = PunchlyStorage.profileDetails(PunchlyStorage.getSettings());
       for (const [field, value] of Object.entries(profile)) form.elements[field].value = value;
       form.elements.displayName.value = '';
       return new Promise(done => {
@@ -135,8 +136,8 @@
     };
   }
   async function chooseProfile() {
-    const settings = Storage.getSettings();
-    if (!await Setup.isDeviceProfile(settings)) return Storage.profileDetails(settings);
+    const settings = PunchlyStorage.getSettings();
+    if (!await Setup.isDeviceProfile(settings)) return PunchlyStorage.profileDetails(settings);
     if (!requestProfile) requestProfile = createProfilePrompt();
     return requestProfile();
   }
@@ -144,7 +145,7 @@
     if (failed) window.showPunchlyToast?.(failed);
     respond(`export.${format}.${failed ? 'error' : 'success'}`);
   }
-  function metadata(profile = Storage.profileDetails(Storage.getSettings())) {
+  function metadata(profile = PunchlyStorage.profileDetails(PunchlyStorage.getSettings())) {
     const { displayName, ...employee } = profile;
     const profileName = displayName || 'Unnamed profile';
     const appVersion = document.querySelector('meta[name="punchly-release"]').content;
@@ -188,7 +189,7 @@
       await progress(5, 'Collecting records…');
       const records = visibleRecords(false, selection);
       if (!records.length) return;
-      const { workdays } = Storage.getSettings();
+      const { workdays } = PunchlyStorage.getSettings();
       const meta = metaValues(metadata(profile));
       const lines = [[...header, ...(includeLogs ? [...auditHeader, 'Change log (JSON)'] : []), ...metaLabels].map(csvCell).join(',')];
       await reportBatches(records, progress, 12, 92, 'Writing CSV rows…', batch => {
@@ -283,7 +284,7 @@
       await progress(5, 'Collecting records…');
       const records = visibleRecords(false, selection);
       if (!records.length) return;
-      const { workdays } = Storage.getSettings();
+      const { workdays } = PunchlyStorage.getSettings();
       const columns = [...header, ...(includeLogs ? auditHeader : [])];
       const rows = [];
       const log = includeLogs ? [['Shift date', 'Record type', 'Record title', 'Recorded at (UTC)', 'Field', 'Previous value', 'New value']] : null;
@@ -474,7 +475,7 @@
     const ink = '#26243d';
     const muted = '#46465b';
     const accent = '#4938a5';
-    const prefs = Storage.getSettings();
+    const prefs = PunchlyStorage.getSettings();
     const marginTextSize = 9;
     const duration = minutes => Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm';
     const font = (size, bold) => (bold ? 'bold ' : '') + size + 'px ' + reportFont;
@@ -516,7 +517,7 @@
       page.push(() => {
         ctx.font = font(size, bold);
         ctx.fillStyle = color;
-        ctx.textAlign = align;
+        ctx.textAlign = /** @type {CanvasTextAlign} */ (align);
         ctx.fillText(String(value), x, baseline);
       });
     }
@@ -741,10 +742,14 @@
   }
   window.requestFolderBackupPassword = () => backupPassword(true, true);
   function backupContent(profile = {}) {
-    const backup = Storage.exportBackup();
+    const backup = PunchlyStorage.exportBackup();
     const data = { ...backup, settings: { ...backup.settings, ...profile }, ...metadata(profile) };
-    Storage.validateBackup(data);
-    return JSON.stringify(data, null, 2);
+    PunchlyStorage.validateBackup(data);
+    const content = JSON.stringify(data);
+    if (new Blob([content]).size > BackupCrypto.maxBytes) {
+      throw new Error('Backup exceeds the 10 MB restore limit. Export reports for safekeeping and reduce the profile photo size before retrying.');
+    }
+    return content;
   }
   async function exportBackup() {
     const encrypted = await ExportDelivery.chooseEncryption(BackupCrypto.available() &&
@@ -768,7 +773,7 @@
         return deliver(content, filename(encrypted ? 'encrypted-backup' : 'backup', 'json'), 'application/json');
       });
       if (!delivered) return false;
-      recorded = Storage.markBackup();
+      recorded = PunchlyStorage.markBackup();
       window.dispatchEvent(new Event('punchly:backup-exported'));
     } catch (error) { exportOutcome(respond, format, error.message || 'The backup could not be downloaded.'); throw error; }
     exportOutcome(respond, format);
@@ -782,20 +787,20 @@
     finally { backupExporting = false; }
   };
   window.createFolderBackup = () => {
-    const content = backupContent(Storage.profileDetails(Storage.getSettings()));
-    if (new Blob([content]).size > 10 * 1024 * 1024) throw new Error('This backup exceeds the 10 MB restore limit.');
+    const content = backupContent(PunchlyStorage.profileDetails(PunchlyStorage.getSettings()));
     return { content, name: filename('automatic-backup', 'json') };
   };
   window.downloadRecoveryData = async () => {
     try {
       const delivered = await ExportDelivery.prepareReport(async (deliver, signal, progress) => {
         await progress(25, 'Preparing preserved records…');
-        return deliver(JSON.stringify(Storage.recoveryData(), null, 2), filename('recovery', 'json'), 'application/json');
+        return deliver(JSON.stringify(PunchlyStorage.recoveryData(), null, 2), filename('recovery', 'json'), 'application/json');
       });
       if (delivered) {
         window.showPunchlyToast?.('Recovery data export started. Keep this file private.');
       }
-    } catch (error) { window.showPunchlyToast?.('Could not export recovery data.', 'export.recovery.error'); }
+      return Boolean(delivered);
+    } catch (error) { window.showPunchlyToast?.('Could not export recovery data.', 'export.recovery.error'); return false; }
   };
   window.downloadPunchlySettings = async () => {
     const profile = await chooseProfile();
@@ -803,7 +808,7 @@
     try {
       const delivered = await ExportDelivery.prepareReport(async (deliver, signal, progress) => {
         await progress(25, 'Preparing saved preferences…');
-        return deliver(JSON.stringify({ format: 'punchly-settings', version: 1, ...metadata(profile), settings: Storage.getSettings() },
+        return deliver(JSON.stringify({ format: 'punchly-settings', version: 1, ...metadata(profile), settings: PunchlyStorage.getSettings() },
           null, 2), filename('settings', 'json'), 'application/json');
       });
       if (!delivered) return;
@@ -858,19 +863,19 @@
         const password = await backupPassword(false);
         if (!password) return false;
         backup = JSON.parse(await BackupCrypto.decrypt(backup, password));
-        Storage.validateBackup(backup);
+        PunchlyStorage.validateBackup(backup);
       } else if (file.size > BackupCrypto.maxBytes) throw new Error('Choose a Punchly JSON file of up to 10 MB.');
       if (backup?.format === 'punchly-settings') {
         if (!confirm('Apply these Punchly preferences? Your punches and time reports will be kept.')) return false;
-        Storage.importSettings(backup);
+        PunchlyStorage.importSettings(backup);
         window.dispatchEvent(new CustomEvent('punchly:settings-imported'));
         notify('Settings imported.');
         respond('import.settings.success');
         return true;
       }
-      const mode = await chooseRestoreMode(Storage.previewBackup(backup), respond);
+      const mode = await chooseRestoreMode(PunchlyStorage.previewBackup(backup), respond);
       if (mode !== 'merge' && mode !== 'replace') { respond('import.cancel'); return false; }
-      const count = Storage.importBackup(backup, mode === 'merge');
+      const count = PunchlyStorage.importBackup(backup, mode === 'merge');
       window.dispatchEvent(new CustomEvent('punchly:backup-imported'));
       notify(`${mode === 'replace' ? 'Backup restored.' : 'Backup merged.'} ${count} ${count === 1 ? 'record' : 'records'} added.`);
       respond('import.backup.success');
@@ -882,7 +887,7 @@
     }
     finally {
       input.value = '';
-      if (Storage.diagnostics) window.dispatchEvent(new Event('punchly:storage-diagnostics'));
+      if (PunchlyStorage.diagnostics) window.dispatchEvent(new Event('punchly:storage-diagnostics'));
     }
   };
 })();

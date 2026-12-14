@@ -4,6 +4,10 @@ See the [developer changelog](docs/developer-changelog/README.md) for implementa
 
 ## v44
 
+- Show setup on a clean installation and after Reset. Wait for folder disconnection and erase pending recovery data during Reset.
+- Protect in-progress punches when merging backups. Check compact backups against the restore size limit before saving.
+- Keep Undo available for its original 12 seconds when a status message arrives. Detect same-version updates by build ID.
+
 - Keep punch Undo available when switching app tabs during the 12-second undo window, including on mobile.
 - Produce sharper A4 PDF timesheets with a dedicated profile and filter summary page, an employee ID header on every page, numbered footers, and leave category codes.
 - Show saved data and site storage estimates in Data & backups. About & help shows the device and foreground session estimates for memory and main-thread activity.

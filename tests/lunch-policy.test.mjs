@@ -87,7 +87,7 @@ test('settings and backups preserve the option and use the packaged default when
     removeItem: key => data.delete(key),
   }
   const browser = { Shift, localStorage, Audit: { valid: () => true }, console }
-  runInNewContext(readFileSync('js/storage.js', 'utf8') + '\nthis.Storage = Storage', browser)
+  runInNewContext(readFileSync('js/storage.js', 'utf8') + '\nthis.Storage = PunchlyStorage', browser)
   const { Storage } = browser
   const { minimumLunch } = JSON.parse(readFileSync('config/app-defaults.json', 'utf8'))
   assert.equal(Storage.getSettings().minimumLunch, minimumLunch)

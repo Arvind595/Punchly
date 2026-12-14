@@ -14,7 +14,7 @@ function worker(scope = 'https://example.test/Punchly/') {
     addEventListener: (name, fn) => { handlers[name] = fn }, skipWaiting: async () => {},
     clients: { claim: async () => {} },
   }
-  let response = new Response(`<meta name="punchly-release" content="${version}">`)
+  let response = new Response(readFileSync('index.html', 'utf8'))
   let failAssets = false
   const caches = {
     async open(name) {
@@ -145,4 +145,17 @@ test('tapping the Android timer notification focuses an open app or opens Punch'
   w.self.clients.matchAll = async () => []
   await dispatch(w.handlers.notificationclick, { notification })
   assert.equal(actions.at(-1), 'https://example.test/Punchly/index.html#punch-view')
+})
+
+test('worker reports its build and rejects a mismatched page on the same release', async () => {
+  const w = worker()
+  const marker = JSON.parse(readFileSync('version.json', 'utf8'))
+  let actual
+  w.handlers.message({ data: { type: 'punchly-build' }, ports: [{ postMessage: value => { actual = value } }] })
+  assert.deepEqual({ ...actual }, marker)
+  assert.match(marker.build, /^[a-f0-9]{12}$/)
+  assert.ok(w.config.CACHE_NAME.endsWith('-' + marker.build))
+  w.setResponse(new Response(readFileSync('index.html', 'utf8').replace(marker.build, 'wrong-build')))
+  await assert.rejects(dispatch(w.handlers.install), /still updating/)
+  assert.equal(w.stores.size, 0)
 })

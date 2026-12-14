@@ -15,7 +15,7 @@ const UsageDiagnostics = (() => {
   }
 
   function connect() {
-    const byId = id => document.getElementById(id);
+    const byId = /** @type {Document['getElementById']} */ (id => document.getElementById(id));
     const settingsView = byId('settings-view');
     const about = byId('aboutHeading').closest('details');
     const backups = byId('dataHeading').closest('details');
@@ -49,7 +49,7 @@ const UsageDiagnostics = (() => {
     }
 
     function refreshStorage() {
-      show('savedDataUsage', bytesLabel(Storage.localUsageBytes()));
+      show('savedDataUsage', bytesLabel(PunchlyStorage.localUsageBytes()));
       if (storageRequest) return;
       storageRequest = Promise.resolve().then(() => navigator.storage?.estimate?.())
         .then(estimate => show('siteStorageUsage', bytesLabel(estimate?.usage)), () => show('siteStorageUsage', unavailable))

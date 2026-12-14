@@ -437,7 +437,7 @@ test('retains mute, volume, and typing preferences across app instances', () => 
     const browsingContext = { localStorage }
     runInNewContext(readFileSync('js/shift.js', 'utf8'), browsingContext)
     runInNewContext(
-      readFileSync('js/storage.js', 'utf8') + '\nthis.appStorage = Storage;',
+      readFileSync('js/storage.js', 'utf8') + '\nthis.appStorage = PunchlyStorage;',
       browsingContext,
     )
     return browsingContext.appStorage
@@ -496,7 +496,7 @@ test('backup import sounds follow the committed restore, cancellation, invalid f
     window,
     Shift: { fields: [] },
     Audit: {},
-    Storage: storage,
+    PunchlyStorage: storage,
     BackupCrypto: {
       format: 'punchly-encrypted-backup',
       maxBytes: 10 * 1024 * 1024,

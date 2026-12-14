@@ -50,7 +50,7 @@ function environment() {
     document: { getElementById: id => nodes[id], querySelector: () => ({ content: '30' }),
       createElement: type => type === 'canvas' ? canvas : { click() {} } },
     window: { dispatchEvent() {}, showPunchlyToast() {}, XLSX },
-    BackupCrypto: { available: () => false },
+    BackupCrypto: { available: () => false, maxBytes: 10 * 1024 * 1024 },
     ExportDelivery: {
       chooseEncryption: async () => false,
       prepareReport(make) { return make((...args) => this.offer(...args), undefined, () => {}) },
@@ -60,7 +60,7 @@ function environment() {
     Setup: { isDeviceProfile: async () => false }, Charts: { exportChart: () => canvas },
   }
   for (const name of ['shift', 'holidays', 'audit', 'leave-balances', 'storage', 'export-workbook']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), context)
-  runInNewContext('this.Storage = Storage', context)
+  runInNewContext('this.Storage = PunchlyStorage', context)
   context.Storage.importBackup(backup, false)
   context.window.getExportRecords = () => context.Storage.getHistory().slice(0, 2)
   runInNewContext(readFileSync('js/export.js', 'utf8'), context)
@@ -212,5 +212,19 @@ test('canceling encryption choice or delivery does not record a backup export', 
   context.ExportDelivery.chooseEncryption = async () => false
   context.ExportDelivery.offer = async () => null
   assert.equal(await context.window.downloadBackup(), false)
+  assert.equal(context.Storage.lastBackup(), '')
+})
+
+test('manual and folder backups enforce the same compact UTF-8 limit before delivery', async () => {
+  const { context, blobs } = environment()
+  const profile = context.Storage.getSettings()
+  context.Storage.saveSettings({ ...profile, displayName: 'ಮೈಸೂರು' })
+  const { content } = context.window.createFolderBackup()
+  assert.equal(content, JSON.stringify(JSON.parse(content)))
+  assert.ok(Buffer.byteLength(content) > content.length)
+  context.BackupCrypto.maxBytes = content.length
+  assert.throws(() => context.window.createFolderBackup(), /restore limit/)
+  await assert.rejects(context.window.downloadBackup(), /restore limit/)
+  assert.equal(blobs.length, 0)
   assert.equal(context.Storage.lastBackup(), '')
 })

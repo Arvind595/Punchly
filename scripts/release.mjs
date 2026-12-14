@@ -117,13 +117,17 @@ html = html.replace(/((?:src|href|data-xlsx-worker|data-sheet-js)=")(js\/[^"?]+|
 const oldWorker = (await readFile(join(root, 'service-worker.js'), 'utf8')).replace(/\r\n/g, '\n')
 if (!oldWorker.includes('// BEGIN GENERATED ASSETS') || !oldWorker.includes('// END GENERATED ASSETS')) throw new Error('Service-worker asset markers are missing')
 const workerTemplate = oldWorker.replace(/\/\/ BEGIN GENERATED ASSETS[\s\S]*?\/\/ END GENERATED ASSETS/, '// GENERATED ASSETS')
+// Normalize the previous build ID before hashing so repeated syncs are stable.
+html = html.replace(/<meta name="punchly-build" content="[^"]*">/, '<meta name="punchly-build" content="pending">')
+if (!html.includes('<meta name="punchly-build" content="pending">')) throw new Error('Missing build marker')
 const cacheDigest = hash(Buffer.from(JSON.stringify([config.version, entries, hash(Buffer.from(html)), hash(Buffer.from(workerTemplate))]))).slice(0, 12)
+html = html.replace('name="punchly-build" content="pending"', `name="punchly-build" content="${cacheDigest}"`)
 const eagerAssets = assets.filter(file => !holidayScenePath.test(file))
-const block = `// BEGIN GENERATED ASSETS\nconst RELEASE = ${config.version};\nconst CACHE_NAME = 'punchly-static-v${config.version}-${cacheDigest}';\nconst APP_ASSETS = ${JSON.stringify(eagerAssets.map(urlFor), null, 2)}\n  .map(path => new URL(path, self.registration.scope).href);\nconst HOLIDAY_SCENES = ${JSON.stringify(sceneUrls, null, 2)}\n  .map(path => new URL(path, self.registration.scope).href);\n// END GENERATED ASSETS`
+const block = `// BEGIN GENERATED ASSETS\nconst RELEASE = ${config.version};\nconst BUILD = '${cacheDigest}';\nconst CACHE_NAME = 'punchly-static-v${config.version}-${cacheDigest}';\nconst APP_ASSETS = ${JSON.stringify(eagerAssets.map(urlFor), null, 2)}\n  .map(path => new URL(path, sw.registration.scope).href);\nconst HOLIDAY_SCENES = ${JSON.stringify(sceneUrls, null, 2)}\n  .map(path => new URL(path, sw.registration.scope).href);\n// END GENERATED ASSETS`
 const worker = oldWorker.replace(/\/\/ BEGIN GENERATED ASSETS[\s\S]*?\/\/ END GENERATED ASSETS/, block)
 entries['index.html'] = { sha256: hash(Buffer.from(html)), bytes: Buffer.byteLength(html) }
 entries['service-worker.js'] = { sha256: hash(Buffer.from(worker)), bytes: Buffer.byteLength(worker) }
-const versionFile = JSON.stringify({ version: config.version }) + '\n'
+const versionFile = JSON.stringify({ version: config.version, build: cacheDigest }) + '\n'
 entries['version.json'] = { sha256: hash(Buffer.from(versionFile)), bytes: Buffer.byteLength(versionFile) }
 const manifest = JSON.stringify({ version: config.version, cache: `punchly-static-v${config.version}-${cacheDigest}`,
   assets: entries, mutableAssets: ['config/holidays.json', 'config/traffic.json'] }, null, 2) + '\n'

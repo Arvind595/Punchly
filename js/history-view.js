@@ -44,7 +44,7 @@ const HistoryView = (() => {
 
     function filteredHistory(now, includeUnpunched = false) {
       const query = historySearch.value.trim().toLocaleLowerCase();
-      return historyRecords(Storage.getHistory(), now, historyRange.value, historyFilter.value, includeUnpunched).filter(record => {
+      return historyRecords(PunchlyStorage.getHistory(), now, historyRange.value, historyFilter.value, includeUnpunched).filter(record => {
         if (!query) return true;
         const [year, month, day] = record.date.split('-');
         const numericDate = new Date(`${record.date}T12:00:00`).toLocaleDateString();
@@ -110,7 +110,7 @@ const HistoryView = (() => {
         remove.addEventListener('click', () => {
           const question = record.hasDraft ? 'Delete this daily record and its draft?' : `Delete this ${record.kind} record?`;
           if (!confirm(question)) return;
-          if (!Storage.deleteRecord(record.id)) return toast(Storage.lastError() || 'Could not delete the record.', 'error');
+          if (!PunchlyStorage.deleteRecord(record.id)) return toast(PunchlyStorage.lastError() || 'Could not delete the record.', 'error');
           afterDelete(record);
           updateHistory();
           toast('Record deleted.', 'history.delete');

@@ -11,10 +11,11 @@ function browser(initial = {}) {
   let storageEvent
   let fail = () => false
   let discard = () => false
+  let reads = 0
   const localStorage = {
     get length() { return data.size },
     key: index => [...data.keys()][index] ?? null,
-    getItem: key => data.get(key) ?? null,
+    getItem(key) { if (key === "punchly_daily_drafts") reads++; return data.get(key) ?? null },
     setItem(key, value) {
       if (fail(key, value)) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' })
       if (!discard(key, value)) data.set(key, String(value))
@@ -27,9 +28,10 @@ function browser(initial = {}) {
     addEventListener: (type, listener) => { if (type === 'storage') storageEvent = listener },
   }, CustomEvent, TextEncoder, console: { warn() {}, error() {} } }
   for (const name of ['shift', 'audit', 'leave-balances', 'storage']) runInNewContext(readFileSync(`js/${name}.js`, 'utf8'), ctx)
-  runInNewContext('this.Storage = Storage; this.Audit = Audit; this.LeaveBalances = LeaveBalances', ctx)
+  runInNewContext('this.Storage = PunchlyStorage; this.Audit = Audit; this.LeaveBalances = LeaveBalances', ctx)
   return { Storage: ctx.Storage, Audit: ctx.Audit, LeaveBalances: ctx.LeaveBalances, data, events,
     setFailure: callback => { fail = callback }, discardWrite: callback => { discard = callback },
+    draftReads: () => reads,
     externalChange(key, value) { data.set(key, value); storageEvent({ key }) },
   }
 }
@@ -230,8 +232,8 @@ test('backup preview reports the overnight punch and overlapping dates before an
   assert.equal(result.drafts, 1)
   assert.equal(result.latestPunch, Date.parse('2026-10-25T06:30Z'))
   assert.deepEqual(Array.from(result.overlappingDates), ['2026-10-24', '2026-10-23'])
-  assert.equal(result.added, 1)
-  assert.equal(result.preserved, 1)
+  assert.equal(result.added, 0)
+  assert.equal(result.preserved, 2)
   assert.deepEqual([...data], before)
 })
 
@@ -386,4 +388,73 @@ test('quota errors creating a recovery copy prevent replacement and are reported
   b.setFailure(key => key === 'punchly_settings')
   assert.equal(b.Storage.saveSettings({}), false)
   assert.match(b.events.at(-1).detail, /storage is full/i)
+})
+
+test('new annual quotas do not mark a clean installation as configured', () => {
+  const { Storage, data } = browser()
+  const initial = Storage.getSettings({ leaveYear: '2026' })
+  assert.equal(initial.leaveQuotas[2026].casual, 6)
+  assert.equal(Storage.needsSetup(), true)
+  assert.equal(data.has(Storage.keys.SETTINGS), false)
+  assert.equal(Storage.finishSetup(initial), true)
+  assert.equal(Storage.needsSetup(), false)
+  assert.equal(Storage.getSettings().leaveQuotas[2026].sick, 6)
+})
+
+test('Merge preserves a local punch through export and Replace even with a newer incoming checkout', () => {
+  const { Storage, Audit } = browser()
+  const date = '2026-12-10'
+  const draft = { morningIn: '10:30', audit: Audit.track(null, {}, { morningIn: '10:30' }, new Date('2026-12-10T05:00Z')) }
+  Storage.saveDraft(date, draft)
+  const incoming = { format: 'punchly-backup', version: 1, history: [
+    { id: 'completed', kind: 'daily', date, in: '09:00', out: '18:00',
+      audit: Audit.track(null, {}, { eveningOut: '18:00' }, new Date('2026-12-10T12:30Z')) },
+    { id: 'other', kind: 'daily', date: '2026-12-09', in: '09:00', out: '18:00' }
+  ], drafts: { [date]: { morningIn: '09:00' } } }
+  assert.deepEqual([...Storage.duplicateDates(incoming)], [date])
+  const preview = Storage.previewBackup(incoming)
+  assert.equal(preview.preserved, 1)
+  assert.equal(preview.added, 1)
+  assert.equal(Storage.importBackup(incoming, true), preview.added)
+  const target = browser().Storage
+  target.importBackup(JSON.parse(JSON.stringify(Storage.exportBackup())), false)
+  for (const app of [Storage, target]) {
+    assert.equal(app.getDaily(date), undefined)
+    assert.deepEqual(JSON.parse(JSON.stringify(app.getDraft(date))), JSON.parse(JSON.stringify(draft)))
+    assert.equal(app.getDaily('2026-12-09').out, '18:00')
+  }
+})
+
+test('reset removes pending recovery and rolls back if the reset marker was discarded', () => {
+  const b = browser({ punchly_settings: '{"displayName":"Original"}', unrelated: 'other' })
+  const { Storage, data } = b
+  data.set('punchly_restore_recovery_v1', JSON.stringify(Storage.recoveryData()))
+  assert.equal(Storage.diagnostics().recovery, true)
+  b.discardWrite(key => key === Storage.resetKey)
+  assert.equal(Storage.reset(), false)
+  assert.equal(Storage.diagnostics().recovery, true)
+  assert.equal(Storage.getSettings().displayName, 'Original')
+  b.discardWrite(() => false)
+  assert.equal(Storage.reset(), true)
+  assert.equal(Storage.diagnostics().recovery, false)
+  assert.throws(() => Storage.recoverPrevious(), /No recovery/)
+  assert.equal(Storage.needsSetup(), true)
+  assert.equal(data.get('unrelated'), 'other')
+})
+
+test('draft cache refreshes on storage events and failed writes never leak into views', () => {
+  const { Storage, draftReads, externalChange, setFailure } = browser()
+  const date = '2026-12-10'
+  Storage.saveDraft(date, { morningIn: '09:00' })
+  const before = draftReads()
+  for (let i = 0; i < 50; i++) assert.equal(Storage.getDraft(date).morningIn, '09:00')
+  assert.equal(draftReads(), before + 1)
+  externalChange(Storage.keys.DRAFTS, JSON.stringify({ [date]: { morningIn: '09:30' } }))
+  assert.equal(Storage.getDraft(date).morningIn, '09:30')
+  setFailure(key => key === Storage.keys.DRAFTS)
+  assert.equal(Storage.saveDraft(date, { morningIn: '10:00' }), false)
+  assert.equal(Storage.getDraft(date).morningIn, '09:30')
+  setFailure(() => false)
+  Storage.deleteDraft(date)
+  assert.equal(Storage.getDraft(date), null)
 })

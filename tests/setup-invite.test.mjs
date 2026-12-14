@@ -50,9 +50,9 @@ test('invite copies the link or exposes it for manual copying when unavailable',
   assert.equal(unavailable.nodes.inviteLink.selected, true)
 })
 
-test('app reset requires CONFIRM and a separate Yes while profile deletion uses its own confirmation', () => {
+test('app reset requires CONFIRM and a separate Yes while profile deletion uses its own confirmation', async () => {
   const ids = ['resetDialog', 'resetForm', 'resetHeading', 'resetDescription', 'resetStatus', 'resetApp',
-    'resetBackup', 'deleteProfile', 'confirmReset', 'resetPhrase', 'resetPhraseField',
+    'resetBackup', 'resetBackupLabel', 'deleteProfile', 'confirmReset', 'resetPhrase', 'resetPhraseField',
     'resetFinalActions', 'applyReset', 'cancelFullReset']
   const nodes = Object.fromEntries(ids.map(id => [id, element()]))
   Object.assign(nodes.resetDialog, {
@@ -63,10 +63,11 @@ test('app reset requires CONFIRM and a separate Yes while profile deletion uses 
   let profiles = 0
   const context = {
     document: { getElementById: id => nodes[id] }, UiSounds: { play() {} },
-    Storage: { reset() { resets++; return true }, deleteProfile() { profiles++; return true } },
+    PunchlyStorage: { diagnostics: () => ({ recovery: false }), reset() { resets++; return true }, deleteProfile() { profiles++; return true } },
   }
   runInNewContext(readFileSync('js/app-tools.js', 'utf8') + '\nthis.AppTools = AppTools', context)
-  context.AppTools.connectReset({ onReset() {}, onProfileDeleted() {} })
+  let disconnect = async () => { throw new Error('Folder still connected') }
+  context.AppTools.connectReset({ onReset() {}, onProfileDeleted() {}, disconnectFolder: () => disconnect() })
   const submit = () => nodes.resetForm.handlers.submit({ preventDefault() {} })
   nodes.resetApp.handlers.click()
   nodes.resetPhrase.value = 'confirm'
@@ -85,7 +86,15 @@ test('app reset requires CONFIRM and a separate Yes while profile deletion uses 
   assert.equal(nodes.resetPhrase.value, '')
   nodes.resetPhrase.value = 'CONFIRM'
   submit()
-  nodes.applyReset.handlers.click()
+  await nodes.applyReset.handlers.click()
+  assert.equal(resets, 0)
+  assert.match(nodes.resetStatus.textContent, /disconnect/)
+  const pending = Promise.withResolvers()
+  disconnect = () => pending.promise
+  const resetting = nodes.applyReset.handlers.click()
+  assert.equal(resets, 0)
+  pending.resolve()
+  await resetting
   assert.equal(resets, 1)
   nodes.deleteProfile.handlers.click()
   assert.equal(nodes.resetPhrase.disabled, true)
@@ -116,7 +125,7 @@ test('setup previews themes, prefills imported settings, and saves the final cho
   }
   const context = {
     document: { getElementById: id => nodes[id], createElement: () => element() },
-    Preferences: { themeGroups: [] }, Storage,
+    Preferences: { themeGroups: [] }, PunchlyStorage: Storage,
     AppTools: { modal: () => ({ open() {}, close() {} }) },
     UiSounds: { feedback: () => () => {}, play() {} },
     window: { importBackupFile: async () => {
@@ -131,7 +140,7 @@ test('setup previews themes, prefills imported settings, and saves the final cho
   const setup = context.Setup.connect(settings, () => {}, theme => previews.push(theme))
   setup.open()
   assert.equal(nodes.setupForm.elements.minimumLunch.checked, true)
-  assert.equal(nodes.setupLeaveYear.textContent, year)
+  assert.equal(nodes.setupLeaveYear.textContent, String(year))
   assert.equal(nodes.setupForm.elements.casual.value, '')
   const theme = nodes.setupForm.elements.theme
   theme.value = 'amoled'

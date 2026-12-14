@@ -5,7 +5,7 @@ const Attendance = (() => {
     incomplete: 'Incomplete shift', draft: 'Draft', optional: 'Optional leave'
   };
   const asDate = date => new Date(`${date}T12:00:00`);
-  const byId = id => document.getElementById(id);
+  const byId = /** @type {Document['getElementById']} */ (id => document.getElementById(id));
   const monthTitle = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
   const monthLabel = new Intl.DateTimeFormat(undefined, { month: 'short' });
   const fullDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -106,7 +106,7 @@ const Attendance = (() => {
     });
     byId('calendarPickerBack').addEventListener('click', () => {
       showYears();
-      (years.querySelector('[aria-current]') || years.firstElementChild).focus();
+      (years.querySelector('[aria-current]') || years.querySelector('button'))?.focus();
     });
     byId('calendarToday').addEventListener('click', () => {
       selectToday();
@@ -134,6 +134,7 @@ const Attendance = (() => {
 
     function refreshHolidayList(year) {
       const { holidays, optionalLeaves } = Shift.holidaysForYear(year);
+      /** @type {[HTMLUListElement, [string, string][]][]} */
       const lists = [[byId('calendarHolidayList'), [...holidays]], [byId('calendarOptionalList'), [...optionalLeaves]]];
       const key = JSON.stringify([year, ...lists.map(([, dates]) => dates)]);
       if (key === renderedHolidays) return;
@@ -288,7 +289,7 @@ const Attendance = (() => {
     });
     grid.addEventListener('keydown', event => {
       const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
-      if (!step || !event.target.matches('.calendar-day')) return;
+      if (!step || !(event.target instanceof HTMLElement) || !event.target.matches('.calendar-day')) return;
       event.preventDefault();
       const date = asDate(event.target.dataset.date);
       date.setDate(date.getDate() + step);

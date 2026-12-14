@@ -85,7 +85,7 @@ const TodayForm = (() => {
       setText(document.getElementById('todayStatus'), status);
 
       const lunch = document.getElementById('lunchStatus');
-      const savedRecord = Storage.getDaily(selectedDay());
+      const savedRecord = PunchlyStorage.getDaily(selectedDay());
       const policy = lunchPolicy(savedRecord);
       const showMinimum = policy.minimumLunch && mode !== 'half' && result.started;
       lunch.hidden = result.lunch === null && !showMinimum;

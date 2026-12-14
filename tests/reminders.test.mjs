@@ -24,7 +24,7 @@ function browser(shared = new Map(), quota = false) {
     localStorage: { getItem: key => shared.get(key) ?? null, setItem: (key, value) => { if (quota) throw new Error('full'); shared.set(key, value) } },
     Shift: { parseTime: value => value ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : null, isHoliday: () => false },
     UiSounds: { feedback: () => () => {}, play() {} },
-    Storage: {
+    PunchlyStorage: {
       hasBackupRecords: () => hasRecords,
       lastBackup: () => shared.get('backup') || '',
       lastBackupReminder: () => shared.get('backupReminder') || '',

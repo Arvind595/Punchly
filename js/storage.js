@@ -1,4 +1,4 @@
-const Storage = (() => {
+const PunchlyStorage = (() => {
   const keys = { TODAY: 'punchly_today_state', DRAFTS: 'punchly_daily_drafts', HISTORY: 'punchly_history', SETTINGS: 'punchly_settings', WEEK: 'punchly_week_state' };
   const avatarOptions = [['fox', 'Fox'], ['whale', 'Whale'], ['fern', 'Fern'], ['coffee', 'Coffee'], ['orbit', 'Orbit'], ['initials', 'Initials']];
   const oldAvatars = new Map([['sun', 'fox'], ['moon', 'orbit'], ['bolt', 'coffee'], ['leaf', 'fern']]);
@@ -13,7 +13,9 @@ const Storage = (() => {
   const issues = new Map();
   let lastWriteFailure = '';
   let historyCache;
+  let draftCache;
   if (typeof window !== 'undefined') window.addEventListener?.('storage', event => {
+    if (event.key === null || event.key === keys.DRAFTS) draftCache = null;
     if (event.key === null || historyKeys.includes(event.key)) historyCache = null;
   });
   const profileLengths = { displayName: 48, employeeId: 40, employeeEmail: 254, role: 60, department: 60 };
@@ -82,6 +84,7 @@ const Storage = (() => {
     if (issues.has(key)) { lastWriteFailure = 'Saved data is damaged. Open Data & backups to download recovery data.'; return false; }
     try {
       localStorage.setItem(key, JSON.stringify(value));
+      if (key === keys.DRAFTS) draftCache = null;
       if (historyKeys.includes(key)) historyCache = null;
       lastWriteFailure = '';
       return true;
@@ -195,8 +198,10 @@ const Storage = (() => {
       return LeaveBalances.usedEarnedLeave(history, fromYear, toYear, date => Shift.calendarHoliday(date, workdays));
     });
   }
+  /** @param {{leaveYear?: string}} [options] */
   function getSettings({ leaveYear } = {}) {
-    let value = read(keys.SETTINGS, {});
+    const saved = read(keys.SETTINGS, undefined);
+    let value = saved === undefined ? {} : saved;
     if (!validSettings(value)) {
       issues.set(keys.SETTINGS, 'Saved settings are malformed.');
       value = {};
@@ -206,7 +211,7 @@ const Storage = (() => {
       const quotas = annualLeaveQuotas(settings.leaveQuotas, leaveYear, settings.workdays);
       if (quotas !== settings.leaveQuotas) {
         settings.leaveQuotas = quotas;
-        if (!issues.has(keys.SETTINGS)) write(keys.SETTINGS, settings);
+        if (saved && !issues.has(keys.SETTINGS)) write(keys.SETTINGS, settings);
       }
     }
     return settings;
@@ -227,7 +232,7 @@ const Storage = (() => {
     }
   }
   function normalizeSettings(value) {
-    const settings = Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, value?.[key] ?? fallback]));
+    const settings = /** @type {typeof defaults} */ (Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, value?.[key] ?? fallback])));
     if (Shift.parseTime(settings.lateEntryTime) === null) settings.lateEntryTime = defaults.lateEntryTime;
     if (!validBirthday(settings.birthday)) settings.birthday = defaults.birthday;
     if (!validCompOffExpiry(settings.compOffExpiryDays)) settings.compOffExpiryDays = defaults.compOffExpiryDays;
@@ -298,11 +303,18 @@ const Storage = (() => {
     return write(keys.HISTORY, history);
   }
 
-  function getDrafts() {
+  function getDrafts(fresh = false) {
+    if (!fresh && draftCache) return draftCache;
+    draftCache = null;
     const drafts = read(keys.DRAFTS, {});
     if (!object(drafts) || !Object.entries(drafts).every(([date, draft]) => dateKey(date) && validDraft(draft))) {
       issues.set(keys.DRAFTS, 'Saved drafts are malformed.');
       return {};
+    }
+    if (!issues.has(keys.DRAFTS)) {
+      // Drafts are shared between views. Writers use a new map, never mutate cached data.
+      for (const draft of Object.values(drafts)) Object.freeze(draft);
+      draftCache = Object.freeze(drafts);
     }
     return drafts;
   }
@@ -311,9 +323,7 @@ const Storage = (() => {
 
   function saveDraft(date, draft) {
     if (!dateKey(date) || !validDraft(draft)) return rejectSave('This draft has invalid fields and could not be saved.');
-    const drafts = getDrafts();
-    drafts[date] = draft;
-    return write(keys.DRAFTS, drafts);
+    return write(keys.DRAFTS, { ...getDrafts(true), [date]: draft });
   }
 
   function validSettings(value) {
@@ -364,9 +374,10 @@ const Storage = (() => {
     restoreWithRecovery([[keys.SETTINGS, normalizeSettings(data.settings)]], 'settings');
   }
 
-  function restoreKeys(entries) {
+  function restoreKeys(entries, verify = false) {
     const previous = entries.map(([key]) => [key, localStorage.getItem(key)]);
     const changed = [];
+    if (entries.some(([key]) => key === keys.DRAFTS)) draftCache = null;
     if (entries.some(([key]) => historyKeys.includes(key))) historyCache = null;
     try {
       entries.forEach(([key, value], index) => {
@@ -374,6 +385,7 @@ const Storage = (() => {
         else localStorage.setItem(key, JSON.stringify(value));
         changed.push(previous[index]);
       });
+      if (verify) verifyReadback(entries.map(([key, value]) => [key, value == null ? null : JSON.stringify(value)]));
     } catch (error) {
       changed.forEach(([key]) => localStorage.removeItem(key));
       changed.forEach(([key, value]) => { if (value !== null) localStorage.setItem(key, value); });
@@ -384,7 +396,7 @@ const Storage = (() => {
   function punchState(date, fresh = false) {
     const history = normalizeHistory(true, fresh);
     const record = historyCache ? historyCache.daily.get(date) : history.find(item => item.kind === 'daily' && item.date === date);
-    const draft = getDrafts()[date];
+    const draft = getDrafts(fresh)[date];
     return { record, draft };
   }
 
@@ -395,7 +407,7 @@ const Storage = (() => {
     if (!same(current, after)) return false;
     const changes = [];
     if (!same(before.draft, after.draft)) {
-      const drafts = getDrafts();
+      const drafts = { ...getDrafts() };
       if (before.draft) drafts[date] = before.draft;
       else delete drafts[date];
       changes.push([keys.DRAFTS, drafts]);
@@ -435,6 +447,7 @@ const Storage = (() => {
         !recoveryKeys.every(key => Object.hasOwn(snapshot.raw, key) && (snapshot.raw[key] === null || typeof snapshot.raw[key] === 'string'))) {
       throw new Error('The recovery copy is invalid.');
     }
+    draftCache = null;
     historyCache = null;
     recoveryKeys.forEach(key => localStorage.removeItem(key));
     recoveryKeys.forEach(key => { if (snapshot.raw[key] !== null) localStorage.setItem(key, snapshot.raw[key]); });
@@ -470,7 +483,7 @@ const Storage = (() => {
   }
   function diagnostics() {
     normalizeHistory(false);
-    getDrafts();
+    getDrafts(true);
     getSettings();
     const today = read(keys.TODAY, null);
     const week = read(keys.WEEK, null);
@@ -533,10 +546,13 @@ const Storage = (() => {
   }
 
   function reset() {
-    const entries = [...Object.values(keys), setupKey, legacyWeekKey, migrationKey, lastBackupKey, backupReminderKey,
+    const entries = [...Object.values(keys), setupKey, recoveryKey, legacyWeekKey, migrationKey, lastBackupKey, backupReminderKey,
+      'punchly_seen_release', 'punchly_holiday_calendar_v1',
       'punchly_reminder_log', 'punchly_mobile_timer_alerts'].map(key => [key, null]);
     try {
-      restoreKeys([...entries, [resetKey, new Date().toISOString()]]);
+      restoreKeys([...entries, [resetKey, new Date().toISOString()]], true);
+      issues.clear();
+      lastWriteFailure = '';
       return true;
     } catch (error) {
       console.warn('Punchly could not reset browser storage.', error);
@@ -587,6 +603,12 @@ const Storage = (() => {
     return drafts;
   }
 
+  function protectedDates(records, drafts) {
+    const dates = new Set(Object.keys(drafts));
+    for (const record of records) if (record.kind === 'daily') dates.add(record.date);
+    return dates;
+  }
+
   function importBackup(data, merge = true) {
     validateBackup(data);
     const identity = record => record.kind === 'daily' ? `daily:${record.date}` : `weekly:${record.id}`;
@@ -595,11 +617,12 @@ const Storage = (() => {
     const history = new Map(existing.map(record => [identity(record), record]));
     const usedIds = new Set(existing.map(record => record.id));
     const reservedIds = new Set([...usedIds, ...data.history.map(record => record.id)]);
-    const retainedDates = new Set(existing.filter(record => record.kind === 'daily').map(record => record.date));
+    const localDrafts = merge ? getDrafts() : {};
+    const retainedDates = protectedDates(existing, localDrafts);
     let added = 0;
     for (const record of data.history) {
       const key = identity(record);
-      if (history.has(key)) continue;
+      if (history.has(key) || (record.kind === 'daily' && retainedDates.has(record.date))) continue;
       // Weekly archive entries use the ID as their identity across backups.
       if (record.kind === 'weekly' && usedIds.has(record.id)) {
         throw new Error(`A weekly report ID is already used by another record: ${record.id}.`);
@@ -610,7 +633,7 @@ const Storage = (() => {
       history.set(key, { ...reconcileImportedRecord(record), id });
       added++;
     }
-    const drafts = importedDrafts(data, merge ? getDrafts() : {}, retainedDates, history);
+    const drafts = importedDrafts(data, localDrafts, retainedDates, history);
     const entries = [
       [keys.HISTORY, [...history.values()]],
       [keys.DRAFTS, drafts],
@@ -630,12 +653,8 @@ const Storage = (() => {
   }
   function duplicateDates(data) {
     validateBackup(data);
-    try {
-      const current = JSON.parse(localStorage.getItem(keys.HISTORY) || '[]');
-      if (!Array.isArray(current)) return [];
-      const dates = new Set(current.filter(record => record?.date && (record.kind === 'daily' || !record.kind)).map(record => isoDate(record.date)));
-      return data.history.filter(record => record.kind === 'daily' && dates.has(record.date)).map(record => record.date);
-    } catch (error) { return []; }
+    const dates = protectedDates(normalizeHistory(false), getDrafts(true));
+    return data.history.filter(record => record.kind === 'daily' && dates.has(record.date)).map(record => record.date);
   }
   function previewBackup(data) {
     validateBackup(data);
@@ -643,11 +662,10 @@ const Storage = (() => {
     const weekly = data.history.filter(record => record.kind === 'weekly');
     const drafts = Object.entries(data.drafts ?? {});
     const existing = normalizeHistory(false);
-    const existingDates = new Set(existing.filter(record => record.kind === 'daily').map(record => record.date));
+    const existingDates = protectedDates(existing, getDrafts(true));
     const existingIds = new Map(existing.map(record => [record.id, record.kind]));
-    const localDrafts = getDrafts();
     const overlappingDates = [...new Set([...daily.map(record => record.date), ...drafts.map(([date]) => date)])]
-      .filter(date => existingDates.has(date) || Object.hasOwn(localDrafts, date)).sort().reverse();
+      .filter(date => existingDates.has(date)).sort().reverse();
     const preserved = daily.filter(record => existingDates.has(record.date)).length +
       weekly.filter(record => existingIds.get(record.id) === 'weekly').length;
     const mergeBlocked = weekly.some(record => existingIds.get(record.id) === 'daily');
@@ -673,7 +691,7 @@ const Storage = (() => {
     getDraft(date) { return getDrafts()[date] || null; },
     getDrafts,
     saveDraft,
-    deleteDraft(date) { const drafts = getDrafts(); delete drafts[date]; return write(keys.DRAFTS, drafts); },
+    deleteDraft(date) { const drafts = { ...getDrafts(true) }; delete drafts[date]; return write(keys.DRAFTS, drafts); },
     getWeek: () => read(keys.WEEK, null), saveWeek: data => write(keys.WEEK, data),
     getHistory: () => normalizeHistory().slice(),
     getDaily(date) {

@@ -32,7 +32,7 @@ const Reminders = (() => {
   }
 
   function connect(settings) {
-    const buttons = ['enableNotifications', 'setupNotifications'].map(id => document.getElementById(id));
+    const buttons = [document.getElementById('enableNotifications'), document.getElementById('setupNotifications')];
     const statuses = ['notificationStatus', 'setupNotificationStatus'].map(id => document.getElementById(id));
     const banner = document.getElementById('reminderBanner');
     const message = document.getElementById('reminderMessage');
@@ -114,12 +114,12 @@ const Reminders = (() => {
     }
     function checkBackup(now) {
       if (document.hidden) return;
-      const exported = Date.parse(Storage.lastBackup()) || 0;
+      const exported = Date.parse(PunchlyStorage.lastBackup()) || 0;
       if (exported >= lastBackupReminder && exported > 0) hideBackupReminder();
-      const latest = Math.max(exported, lastBackupReminder, Date.parse(Storage.lastBackupReminder()) || 0);
-      if (now.getTime() - latest < backupInterval || !Storage.hasBackupRecords()) return;
+      const latest = Math.max(exported, lastBackupReminder, Date.parse(PunchlyStorage.lastBackupReminder()) || 0);
+      if (now.getTime() - latest < backupInterval || !PunchlyStorage.hasBackupRecords()) return;
       lastBackupReminder = now.getTime();
-      Storage.markBackupReminder(now.toISOString());
+      PunchlyStorage.markBackupReminder(now.toISOString());
       backupBanner.hidden = false;
     }
     return { check, checkBackup };

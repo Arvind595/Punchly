@@ -51,12 +51,14 @@ The GitHub Pages site uses an isolated Cloudflare Web Analytics frame to measure
 - If damaged data or an interrupted import is detected, **Data & backups** offers recovery diagnostics and a download of the original stored data.
 - **Settings → Data & backups → Storage usage** shows the size of Punchly’s saved browser data and a separate estimate for the site, which can include cached offline files. Downloaded files and folder backups are outside these measurements. [Storage and backup settings](docs/SETTINGS.md#data-and-backups)
 - **Export settings** saves your preferences and profile without shift records. **Import backup** reads either kind of Punchly file. For a full backup, **Merge** adds entries and **Replace** restores the backup’s data and preferences.
-- Imports validate the backup and flag duplicate attendance dates. Merge keeps existing dates; Replace creates a temporary recovery copy before changing data. An import cannot proceed if the browser cannot store that recovery copy.
+- Imports validate the backup and flag duplicate attendance dates. Merge keeps local shifts and drafts on overlapping dates. Replace creates a temporary recovery copy before changing data. An import cannot proceed if the browser cannot store that recovery copy.
 - **Delete profile** removes saved profile details and its picture. **Reset Punchly** clears the app’s local data after you type `CONFIRM` and choose **Yes, reset**. Both actions offer a backup before confirmation.
 
 **Settings → About & help** shows the device label available to the browser, average JavaScript heap usage, and the share of foreground time spent on long main-thread tasks. These browser estimates cover the current session. The RAM estimate may include shared JavaScript memory, and the CPU estimate measures page activity. Unsupported measurements show as unavailable. [Device and usage details](docs/SETTINGS.md#install-updates-and-support)
 
 ## Run and build
+
+The automated browser test uses a temporary Chrome profile and a separate local origin. Install Chrome or set `PUNCHLY_BROWSER` to `msedge` to use an installed Edge browser. This is only needed for browser testing and full preflight.
 
 On Windows 11, double-click [Punchly Tester.cmd](Punchly%20Tester.cmd). The launcher opens regular or simulated-date previews, the live defaults and SFX preview, and the app’s Settings page. It also opens both configuration files for editing and runs `npm test`, the full preflight, or individual checks with output in the launcher. Use **Install dependencies (npm ci)** if the local dependencies are missing. Node.js 24 or later is required.
 
@@ -87,6 +89,7 @@ npm ci
 npm run format
 npm run typecheck
 npm test
+npm run test:browser
 npm run build
 npm run release:sync
 npm run links:check

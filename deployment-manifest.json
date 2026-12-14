@@ -1,6 +1,6 @@
 {
   "version": 44,
-  "cache": "punchly-static-v44-a07e2b893ee4",
+  "cache": "punchly-static-v44-bdf635ee8297",
   "assets": {
     "LICENSE": {
       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -231,16 +231,16 @@
       "bytes": 72278
     },
     "js/app-tools.js": {
-      "sha256": "61a3e32024d8dc9d4b301c80744459efb010cb0c7709833f95645b9adb1f0f14",
-      "bytes": 23516
+      "sha256": "69f00a76a64347b158173283fbc1c70ed7ea223619f1721d79d9694b8008f896",
+      "bytes": 24974
     },
     "js/app.js": {
-      "sha256": "1f0b11d11caa9d27bcacf1f7d3fbf3fc64b30574f679875cd04e4756fc2c2d48",
-      "bytes": 71119
+      "sha256": "4f89429e51dd581c01f7759a166bcf99402814ea2dfe326053d7bc8a9f07c7e4",
+      "bytes": 72630
     },
     "js/attendance.js": {
-      "sha256": "ba6e73af5471682a1c08abf2b29afa599eb6bcc8023dc0d3db10142b3e7ae008",
-      "bytes": 14123
+      "sha256": "48f1fcc144f8ce1f91d4d7be079dbdaaf774eda6d3fd5848047ac42b015a9183",
+      "bytes": 14278
     },
     "js/audit.js": {
       "sha256": "e05731d35e1582336e6f117d7ac77247db70c7959ad0ec63367173e646d6a133",
@@ -271,20 +271,20 @@
       "bytes": 410
     },
     "js/export.js": {
-      "sha256": "708f55cc002d00a49fa6c2e7cd091d874953356fa6823d59e31f9d8e9edc3f37",
-      "bytes": 44473
+      "sha256": "3b8080eddc3e2571ad0ad8aed0422a14b8730ebecbff464e43ccbf833bd8ccef",
+      "bytes": 44911
     },
     "js/folder-backups.js": {
-      "sha256": "bf4f896186e1128396311381db85f5ba0a9cdacff6f6af3c460d4cc8b9990c6f",
-      "bytes": 8789
+      "sha256": "09316865555088ba5ca9b0930214f43d7af8e8667ad28490276fa19aa98880af",
+      "bytes": 8904
     },
     "js/guided-punch.js": {
-      "sha256": "f95976f75f55f17cb95b67e157eac407b8ddcdd164f190df9ab9fc6cdd8121ce",
-      "bytes": 10753
+      "sha256": "77c8c616aade3064c5131d526ca4f868d2ab0c8b487dade2c766746a0130c082",
+      "bytes": 10797
     },
     "js/history-view.js": {
-      "sha256": "6e2faccc70b5d71bc8be0475b99b383efff32399177e90a59107cb9d0bd9939b",
-      "bytes": 6966
+      "sha256": "9668624feb4ab035d6eef548809000103b07f29351c25f4abf205533ee5ddc75",
+      "bytes": 6987
     },
     "js/holidays.js": {
       "sha256": "f0a48c8c0278dd6c58dfa3935bda5a0887b418aec41138eb9c5780d1e8ab83d2",
@@ -299,56 +299,56 @@
       "bytes": 7178
     },
     "js/mini-timer.js": {
-      "sha256": "a486d80bec48d28bd694f2ea10bda437d75b57327eeba0bfc686145c43a7d8d8",
-      "bytes": 6485
+      "sha256": "be3db11805f98b72919965c519da81941b9d743cd8b904964ba73e35e795bcdd",
+      "bytes": 6528
     },
     "js/mobile-timer.js": {
       "sha256": "5d16e43b88d3ac1459b6c01a1f333981d174d06496180d8ff4be4cacbd50a8a6",
       "bytes": 3745
     },
     "js/reminders.js": {
-      "sha256": "ce5471246ff26d90168e6aea60c7d0e45a3e41930a3ce8b7fe89ece9bb534089",
-      "bytes": 6704
+      "sha256": "0445cf7d3d21da0f4c744da97c74b1c1149c42c7b212404ab8b312c2f7ff02c8",
+      "bytes": 6743
     },
     "js/settings-layout.js": {
       "sha256": "7e52d795a7a4ed384309fbae5ff2e04acf75e4afd6a21b5a84a7d2f23f26faa2",
       "bytes": 2797
     },
     "js/settings.js": {
-      "sha256": "be058cc6352df172bebee8d432564051855f08863bdfe317660421d4a9934206",
-      "bytes": 21679
+      "sha256": "619a6e65064c754c0510d562c57918a8b58a72f49d5e155407754bce71450ee3",
+      "bytes": 21862
     },
     "js/setup.js": {
-      "sha256": "f13f002fab96257d3a7687d5828659175f9e666f4e51be289af8ebaf605a1d0c",
-      "bytes": 9637
+      "sha256": "2d5acc2d972ac5c66a5115e0381b228a3a38b04e9dd1c9d3a699e4fde54066c3",
+      "bytes": 9687
     },
     "js/shift.js": {
-      "sha256": "a75e34b0684c0b85e6c0cf5663ce5ac09a8ae630f1b6e38bf41e5e830a287c5f",
-      "bytes": 9729
+      "sha256": "80c42842d3d1be7b800544f84005380fa5ab31c4d1aae33e7c5052d33d3d1548",
+      "bytes": 9809
     },
     "js/statistics.js": {
-      "sha256": "6164a658786f658941f1bf5543420ace440cdf18ae8545316be952d24b91b095",
-      "bytes": 7696
+      "sha256": "cb3c27fc2f7f1e7260bba920db84b488ab7bd4c1dc57002b1f68630cd0355200",
+      "bytes": 7716
     },
     "js/stats-view.js": {
-      "sha256": "303dc10067b9222900d8f7adf5f7f3247914cd6dc43f6d2c2bbf7504a6dde285",
-      "bytes": 8771
+      "sha256": "cb178d89740f9b98b2c4d6c9b7e3ad5cec81b88e674d72f96e4b5823160efc4d",
+      "bytes": 8785
     },
     "js/storage.js": {
-      "sha256": "c9cd8726249fd9b6290fcb7d6bd199c61eabf197c273fb0a3f2851fbb0a9d80c",
-      "bytes": 37373
+      "sha256": "1daedbf49e006696ec0e0d80d340c19126dea799251e051695ca66ea4a1ddb2b",
+      "bytes": 38257
     },
     "js/today-form.js": {
-      "sha256": "6a77fa0d330e40a68f01d4d3ca42349f2d238992f6d67904ae3c4e30930e121a",
-      "bytes": 7093
+      "sha256": "28595bccfa1604181411d8295b9556ab5d5bf7e9085c356f69e9a46da784065d",
+      "bytes": 7100
     },
     "js/usage-diagnostics.js": {
-      "sha256": "624122fb9c1cbc506722c4f939c8e22e89f74e79e632be1c43f736752f721bc6",
-      "bytes": 3943
+      "sha256": "31cb26b179001082c636105d560ba10e0ae77d168a2ff491bd674608b902ddd5",
+      "bytes": 3994
     },
     "js/web-traffic.js": {
-      "sha256": "1edd3bea8e4fa66b20c2e7ec97c293b786b658315b6834a44cf0380385c8f76e",
-      "bytes": 4720
+      "sha256": "3986ceff943673995b0f7f49bbc30ec0d80340dbd7de76fea3460ed624a894d1",
+      "bytes": 4753
     },
     "manifest.webmanifest": {
       "sha256": "3df73cfcd1326756872483db8d040547b982f6383066f31aad661f0ac552392b",
@@ -363,16 +363,16 @@
       "bytes": 279523
     },
     "index.html": {
-      "sha256": "cc6771635614f585a4dd49037d18d43655e3f1cb94ab7d74be62ce5b66af5125",
-      "bytes": 102839
+      "sha256": "60b9f53dbc0c597f2da5a1a3322e2b69cc3c585bf65661d160e2edaa305e15a1",
+      "bytes": 103299
     },
     "service-worker.js": {
-      "sha256": "f75f9b46285c0ea8ce2aed8a12d2945fb668f3c7da8e9ff9c2a2cf3389ec939c",
-      "bytes": 9379
+      "sha256": "b3f3dced933b26960c949b058dbe0db9354fb954a13ed5c23cf30dd4a8b07c41",
+      "bytes": 9577
     },
     "version.json": {
-      "sha256": "19e8d34ec6e3fe6a00e60dcf8fc6489f45274762dee169579b0c7166d2b64847",
-      "bytes": 15
+      "sha256": "7e4652f66cf139b7579886c754f276c6d5fc1728b34cb5938c700fcd16ed2cb7",
+      "bytes": 38
     }
   },
   "mutableAssets": [

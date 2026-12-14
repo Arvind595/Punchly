@@ -50,6 +50,7 @@
         document.getElementById('settings-view').hidden || !panel.closest('details').open) return;
     loading = true;
     try {
+      /** @type {RequestInit} */
       const options = { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) };
       if (!endpoint) {
         const config = await fetch('config/traffic.json', { ...options, cache: 'no-cache' });

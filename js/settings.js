@@ -25,6 +25,7 @@ const Preferences = (() => {
     { id: 'amoled-amber', name: 'AMOLED Amber', dark: true, colors: ['#000000', '#ffd18b', '#754417', '#7a3428'] },
     { id: 'amoled-silver', name: 'AMOLED Silver', dark: true, colors: ['#000000', '#dce2ef', '#41495a', '#50495f'] }
   ];
+  /** @type {[string, (typeof deviceTheme & { dark?: boolean })[]][]} */
   const themeGroups = [
     ['Device appearance', [deviceTheme]], ['Light themes', lightThemes], ['Dark themes', darkThemes],
     ['AMOLED themes', amoledVariants]
@@ -51,7 +52,7 @@ const Preferences = (() => {
   ];
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
-  const byId = id => document.getElementById(id);
+  const byId = /** @type {Document['getElementById']} */ (id => document.getElementById(id));
 
   function resolveTheme(id, prefersDark) {
     const theme = themes.find(option => option.id === id) || lightThemes[0];
@@ -149,8 +150,9 @@ const Preferences = (() => {
     const lateEntryTime = byId('lateEntryTime');
     const quotaYear = byId('leaveQuotaYear');
     const compOffExpiry = byId('compOffExpiryDays');
-    quotaYear.value = new Date().getFullYear();
-    const quotaInputs = LeaveBalances.quotaTypes.map(type => [type, byId(`leaveQuota${type[0].toUpperCase()}${type.slice(1)}`)]);
+    quotaYear.value = String(new Date().getFullYear());
+    /** @type {[string, HTMLInputElement][]} */
+    const quotaInputs = LeaveBalances.quotaTypes.map(type => [type, /** @type {HTMLInputElement} */ (byId(`leaveQuota${type[0].toUpperCase()}${type.slice(1)}`))]);
     function refreshQuotas() {
       const quotas = settings.leaveQuotas[quotaYear.value];
       for (const [type, input] of quotaInputs) input.value = quotas?.[type] ?? '';
@@ -165,7 +167,7 @@ const Preferences = (() => {
       const isCurrentYear = year === String(new Date().getFullYear());
       if (isCurrentYear || entries.length) leaveQuotas[year] = Object.fromEntries(entries);
       else delete leaveQuotas[year];
-      if (isCurrentYear) leaveQuotas = Storage.annualLeaveQuotas(leaveQuotas, year, settings.workdays);
+      if (isCurrentYear) leaveQuotas = PunchlyStorage.annualLeaveQuotas(leaveQuotas, year, settings.workdays);
       save({ leaveQuotas, compOffExpiryDays: compOffExpiry.valueAsNumber || 0 }, 'leave', 'Leave quotas saved.', 'settings.leave.save');
       refreshQuotas();
     });
@@ -176,7 +178,7 @@ const Preferences = (() => {
       option.style.fontFamily = stack;
       byId('fontSelect').append(option);
     }
-    for (const [id, name] of Storage.avatarOptions) {
+    for (const [id, name] of PunchlyStorage.avatarOptions) {
       const label = document.createElement('label');
       label.className = 'avatar-option';
       const input = document.createElement('input');
@@ -212,7 +214,7 @@ const Preferences = (() => {
       label.className = 'weekday-option';
       const input = document.createElement('input');
       input.type = 'checkbox';
-      input.value = (index + 1) % 7;
+      input.value = String((index + 1) % 7);
       input.setAttribute('aria-label', day);
       const text = document.createElement('span');
       text.textContent = day.slice(0, 3);
@@ -246,16 +248,16 @@ const Preferences = (() => {
         checkedPhoto = photo;
         AppTools.compactSavedPhoto(photo).then(compact => {
           if (compact === photo || settings.profilePhoto !== photo) return;
-          const current = Storage.getSettings();
-          if (current.profilePhoto !== photo || !Storage.saveSettings({ ...current, profilePhoto: compact })) return;
+          const current = PunchlyStorage.getSettings();
+          if (current.profilePhoto !== photo || !PunchlyStorage.saveSettings({ ...current, profilePhoto: compact })) return;
           checkedPhoto = settings.profilePhoto = compact;
           applyProfile(settings.displayName, settings.avatar, compact);
         }).catch(() => {});
       }
-      for (const [name, value] of Object.entries(Storage.profileDetails(settings))) profileForm.elements[name].value = value;
+      for (const [name, value] of Object.entries(PunchlyStorage.profileDetails(settings))) profileForm.elements[name].value = value;
       const [month = '', day = ''] = settings.birthday.split('-');
-      byId('birthdayMonth').value = month ? Number(month) : '';
-      byId('birthdayDay').value = day ? Number(day) : '';
+      byId('birthdayMonth').value = month ? String(Number(month)) : '';
+      byId('birthdayDay').value = day ? String(Number(day)) : '';
       refreshQuotas();
       compOffExpiry.value = settings.compOffExpiryDays;
       byId('fontSelect').value = settings.font;
@@ -298,9 +300,9 @@ const Preferences = (() => {
     function save(changes, section, message, sound) {
       const next = { ...settings, ...changes };
       const changedHistoryDefault = next.historyRange !== settings.historyRange;
-      if (!Storage.saveSettings(next)) {
+      if (!PunchlyStorage.saveSettings(next)) {
         refresh();
-        notify(Storage.lastError() || 'Browser storage is unavailable. Settings could not be saved.');
+        notify(PunchlyStorage.lastError() || 'Browser storage is unavailable. Settings could not be saved.');
         UiSounds.play('settings.error');
         return;
       }
@@ -313,6 +315,7 @@ const Preferences = (() => {
     }
 
     themeOptions.addEventListener('change', event => {
+      if (!(event.target instanceof HTMLInputElement)) return;
       save({ theme: event.target.value }, 'appearance', null, 'settings.theme');
     });
     const onSystemTheme = () => {
@@ -323,12 +326,15 @@ const Preferences = (() => {
     };
     if (systemDark.addEventListener) systemDark.addEventListener('change', onSystemTheme);
     else if (systemDark.addListener) systemDark.addListener(onSystemTheme);
-    byId('fontSelect').addEventListener('change', event => save({ font: event.target.value }, 'appearance', null, 'settings.font'));
+    byId('fontSelect').addEventListener('change', () => save({ font: byId('fontSelect').value }, 'appearance', null, 'settings.font'));
     const toggleCue = checked => checked ? 'settings.toggle.on' : 'settings.toggle.off';
-    byId('compactMode').addEventListener('change', event => save({ compactMode: event.target.checked }, 'appearance', null, toggleCue(event.target.checked)));
-    byId('mobileHaptics').addEventListener('change', event => save({ mobileHaptics: event.target.checked }, 'interaction', null, toggleCue(event.target.checked)));
-    byId('punchAudio').addEventListener('change', event => save({ punchAudio: event.target.checked }, 'sound', null, toggleCue(event.target.checked)));
-    typingSounds.addEventListener('change', event => save({ typingSounds: event.target.checked }, 'sound', null, toggleCue(event.target.checked)));
+    function connectToggle(input, setting, section) {
+      input.addEventListener('change', () => save({ [setting]: input.checked }, section, null, toggleCue(input.checked)));
+    }
+    connectToggle(byId('compactMode'), 'compactMode', 'appearance');
+    connectToggle(byId('mobileHaptics'), 'mobileHaptics', 'interaction');
+    connectToggle(byId('punchAudio'), 'punchAudio', 'sound');
+    connectToggle(typingSounds, 'typingSounds', 'sound');
     soundVolume.addEventListener('input', () => { soundVolumeLabel.value = `${soundVolume.value}%`; });
     soundVolume.addEventListener('change', () => save({ soundVolume: soundVolume.valueAsNumber }, 'sound', null, 'settings.volume'));
     byId('remindersForm').addEventListener('submit', event => {
@@ -346,11 +352,11 @@ const Preferences = (() => {
     });
     function saveProfile(photo, message) {
       if (!profileForm.reportValidity()) return;
-      const profile = Storage.profileDetails(Object.fromEntries(new FormData(profileForm)));
+      const profile = PunchlyStorage.profileDetails(Object.fromEntries(new FormData(profileForm)));
       const month = byId('birthdayMonth').value;
       const day = byId('birthdayDay');
       const birthday = month || day.value ? `${month.padStart(2, '0')}-${day.value.padStart(2, '0')}` : '';
-      if (birthday && !Storage.validBirthday(birthday)) {
+      if (birthday && !PunchlyStorage.validBirthday(birthday)) {
         day.setCustomValidity('Enter a valid birthday month and day, or leave both blank.');
         day.reportValidity();
         return;

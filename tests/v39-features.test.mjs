@@ -114,7 +114,7 @@ test('the .ics export defaults to named holidays and avoids duplicate events wit
   const browser = classic('export', 'window', {
     window: {}, Blob, CalendarFile: tool, Audit: {},
     Shift: { fields: [], holidaysForYear: () => ({ holidays }), calendarHoliday: date => holidays.get(date) },
-    Storage: { getHistory: () => records },
+    PunchlyStorage: { getHistory: () => records },
     ExportDelivery: { prepareReport: make => make(async content => { downloads.push(content); return 'download' }, undefined, () => {}) },
     document: { querySelector: () => ({content: '39'}) },
   })
@@ -195,4 +195,51 @@ test('update polling uses version.json and reloads only after the user chooses R
   await listeners.get('applyUpdate')()
   assert.equal(reloads, 1)
   assert.deepEqual(calls.at(-1), ['punchly-update-39', '40'])
+})
+
+test('a same-version update requires Reload and waits for a matching worker build', async () => {
+  const nodes = new Map()
+  const notices = []
+  let reloads = 0
+  let current = '111111111111'
+  let published = current
+  const controller = {
+    postMessage({ type }, [port]) {
+      assert.equal(type, 'punchly-build')
+      port.postMessage({ version: 44, build: current })
+      port.close()
+    }
+  }
+  const serviceWorker = {
+    controller, addEventListener() {}, removeEventListener() {},
+    register: async () => ({ active: controller, update: async () => {} })
+  }
+  const app = classic('app-tools', 'AppTools', {
+    AbortController, MessageChannel, setTimeout, clearTimeout, setInterval() {},
+    navigator: { onLine: true, serviceWorker },
+    location: { protocol: 'https:', reload() { reloads++ } },
+    window: { isSecureContext: true, addEventListener() {} },
+    document: {
+      addEventListener() {}, querySelector: () => null,
+      getElementById(id) {
+        if (!nodes.has(id)) nodes.set(id, {
+          dataset: {}, setAttribute() {}, removeAttribute() {},
+          addEventListener(name, handle) { this[name] = handle }
+        })
+        return nodes.get(id)
+      }
+    },
+    fetch: async () => Response.json({ version: 44, build: published })
+  })
+  assert.equal(await app.connectUpdates('44', msg => notices.push(msg), current), 'current')
+  published = '222222222222'
+  await nodes.get('refreshPage').click()
+  assert.equal(nodes.get('updateReady').hidden, false)
+  assert.equal(reloads, 0)
+  await nodes.get('applyUpdate').click()
+  assert.match(notices.at(-1), /still preparing/)
+  assert.equal(reloads, 0)
+  current = published
+  await nodes.get('applyUpdate').click()
+  assert.equal(reloads, 1)
 })
