@@ -21,7 +21,7 @@ The early-version table, initial product changelog additions, and original hando
 
 ## Code map by feature
 
-The code links below are pinned to the v34 release tree. The [v44 implementation links](v35-v44.md#v44) cover the latest PDF and usage diagnostics.
+The code links below are pinned to the v34 release tree. The [v44 implementation links](v35-v44.md#v44) cover PDF export and usage diagnostics. The [v44 maintenance changes](v35-v44.md#v44-maintenance) cover draft conflicts, reset, first-run setup, Undo, backup limits, caching, build IDs, and browser verification.
 
 | Feature | Read the v34 release code | Verification |
 | --- | --- | --- |
