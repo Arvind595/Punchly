@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 254" width="1060" height="254" role="img" aria-labelledby="title desc">
+  <title id="title">Explore the Punchly repository map</title>
+  <desc id="desc">Open the interactive overview to trace punch capture, attendance and exports to their source files.</desc>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#dfd8f7"/></pattern>
+    <linearGradient id="wash" x2="1" y2=".35"><stop stop-color="#f2edff"/><stop offset="1" stop-color="#faf9ff"/></linearGradient>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4 0 8Z" fill="#9183c8"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1058" height="252" rx="22" fill="url(#wash)" stroke="#d8cef3"/>
+  <rect x="349" y="1" width="700" height="252" rx="20" fill="url(#dots)"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#201b42">
+    <text x="34" y="52" font-weight="bold" font-size="15" letter-spacing="2" fill="#5d43ba">PUNCHLY  /  CODE</text>
+    <text x="32" y="97" font-weight="bold" font-size="33">Repository map</text>
+    <text x="34" y="131" font-size="17" fill="#534e71">Trace a feature to its source.</text>
+    <rect x="33" y="161" width="238" height="51" rx="12" fill="#5136be"/>
+    <text x="54" y="193" font-size="17" font-weight="bold" fill="white">Open interactive map</text>
+    <path d="M233 192l12-12m-12 0h12v12" stroke="white" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <g text-anchor="middle">
+      <path d="M686 92v14Q686 116 676 116H474Q464 116 464 126V147M686 92V147M686 92v14Q686 116 696 116H898Q908 116 908 126V147" stroke="#9183c8" stroke-width="2.3" fill="none"/>
+      <g stroke="#9183c8" stroke-width="2.3" marker-end="url(#arrow)"><path d="M464 143v8"/><path d="M686 143v8"/><path d="M908 143v8"/></g>
+      <rect x="577" y="23" width="218" height="69" rx="14" fill="#e2dafa" stroke="#b9a8ee"/>
+      <rect x="359" y="153" width="210" height="76" rx="14" fill="#dbe7ff" stroke="#9bb6f7"/>
+      <rect x="581" y="153" width="210" height="76" rx="14" fill="#ffe7cf" stroke="#efbd95"/>
+      <rect x="803" y="153" width="210" height="76" rx="14" fill="#d4f4ed" stroke="#8bd3c1"/>
+      <g font-size="18" font-weight="bold">
+        <text x="686" y="52">App &amp; punch dial</text>
+        <text x="464" y="185">Punch capture</text><text x="686" y="185">Attendance</text><text x="908" y="185">Reports</text>
+      </g>
+      <g font-family="Consolas, monospace" font-size="15" fill="#4e486c">
+        <text x="686" y="74">app.js</text><text x="464" y="209">guided-punch.js</text>
+        <text x="686" y="209">attendance.js</text><text x="908" y="209">export.js</text>
+      </g>
+    </g>
+  </g>
+</svg>

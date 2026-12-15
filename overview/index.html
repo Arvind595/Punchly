@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Repository map · Punchly</title>
+  <link rel="icon" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="map.css">
+  <script type="module" src="map.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../"><img src="../assets/favicon.svg" alt="" width="34" height="34">Punchly</a>
+    <h1>Repository map</h1>
+    <a class="repo" href="https://github.com/Arvind595/Punchly">GitHub ↗</a>
+  </header>
+  <main>
+    <div class="controls">
+      <button id="home" disabled>Overview</button>
+      <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="search" type="search" placeholder="Find a file or feature" aria-label="Find a file or feature" autocomplete="off">
+      </label>
+      <div class="zoom">
+        <button id="minus" aria-label="Zoom out">−</button>
+        <button id="scale" title="Actual size" aria-label="Reset zoom to 100%">100%</button>
+        <button id="plus" aria-label="Zoom in">+</button>
+        <button id="fit">Fit</button>
+        <button id="full" aria-label="Enter fullscreen" title="Fullscreen" hidden>
+          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+        </button>
+      </div>
+    </div>
+    <section id="viewport" tabindex="0" aria-label="Interactive diagram. Pan with arrow keys. Use plus and minus to zoom.">
+      <div id="stage"></div>
+      <p id="notice" role="status">Reading published files…</p>
+      <noscript>Enable JavaScript to explore the map.</noscript>
+    </section>
+    <footer><span id="info" aria-live="polite"></span><span id="hint">Select a card to trace references · ↗ opens code · Drag to pan · Ctrl + scroll to zoom</span></footer>
+  </main>
+</body>
+</html>

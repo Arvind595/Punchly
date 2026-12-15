@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const files = ['index.html', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'docs/HANDOFF.md', 'test-data/README.md', 'css/style.css']
+files.push('overview/index.html', 'overview/map.css')
 const external = new Set()
 const failures = []
 for (const file of files) {

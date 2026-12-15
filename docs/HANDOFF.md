@@ -22,6 +22,12 @@ Punchly is a static time tracker and attendance PWA hosted on [GitHub Pages](htt
 | Install and offline | [`manifest.webmanifest`](../manifest.webmanifest) configures standalone launch. [`service-worker.js`](../service-worker.js) owns the versioned app cache. The install button in [`js/app.js`](../js/app.js) uses the browser prompt when available and opens the hosted app when the user is running a local file. |
 | Usage diagnostics | [`js/usage-diagnostics.js`](../js/usage-diagnostics.js) shows local storage measurements and foreground session estimates in Settings. It keeps memory samples and long-task totals in memory and pauses sampling while the page is hidden. |
 
+## Interactive repository map
+
+The README image links to [the live map](https://arvind595.github.io/Punchly/overview/). The SVG is a compact illustration. The interactive page rebuilds its file list and references on each visit. GitHub Pages renders [the Jekyll inventory](../overview/files.json) from the published files and revision. The deployment manifest supplies the app inventory when Jekyll metadata is unavailable. The map reads public code as text and never runs the tracker or reads attendance data. GitDiagram is an optional external link with its own refresh behavior.
+
+Run `npm run preview` and open `/overview/` on the printed origin. The local preview supplements the manifest with tracked source files. [The model](../overview/model.js) groups known files by feature and puts new modules in a matching directory group or **Other modules**. Edit the labels there to refine a new feature’s placement. The overview lines group features. Select a card for directional references inferred from script globals, window hooks and literal paths. These may include cache references and can miss paths constructed at runtime.
+
 ## How a shift becomes a record
 
 History calculates late entry from the current cutoff and the full-day start punch. The cutoff saves independently of the rest of Tracking defaults. History retains the range and filter the user chose. The History download button snapshots its matching records and opens the shared format dialog. The Week view reads the current week and the previous Monday through Sunday in the same batch.

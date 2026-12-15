@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import { previewDefaultsFiles, readPreviewDefaultsAsset } from './app-defaults.mjs'
@@ -21,6 +22,14 @@ if (input !== undefined) {
 const root = new URL('../', import.meta.url)
 const manifest = JSON.parse(await readFile(new URL('deployment-manifest.json', root), 'utf8'))
 const assets = new Set([...Object.keys(manifest.assets), ...manifest.mutableAssets])
+// Mirror the published map inventory without running Jekyll in local previews.
+const overviewFiles = ['index.html', 'map.css', 'map.js', 'model.js', 'preview.svg']
+for (const file of overviewFiles) assets.add('overview/' + file)
+const tracked = spawnSync('git', ['ls-files', '-z', '--', 'js', 'src', 'scripts', 'workers', 'config', 'css'], { cwd: root, encoding: 'utf8' })
+for (const path of (tracked.stdout || '').split('\0')) {
+  if (/^[\w/-]+\.(?:ts|mjs|js|css|json|toml)$/.test(path)) assets.add(path)
+}
+assets.add('deployment-manifest.json')
 const mimeTypes = {
   '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -44,7 +53,11 @@ const server = createServer(async (request, response) => {
     await soundPreview.serveConfigPreview(pathname, response)
     return
   }
-  const file = pathname === '/' ? 'index.html' : pathname.slice(1)
+  if (pathname === '/overview/files.json') {
+    response.writeHead(200, { ...contentHeaders, 'Content-Type': 'application/json' }).end(JSON.stringify({ files: [...assets] }))
+    return
+  }
+  const file = pathname === '/' || pathname === '/overview/' ? pathname.slice(1) + 'index.html' : pathname.slice(1)
   if (configPreview && file === 'service-worker.js') {
     response.writeHead(404, contentHeaders).end()
     return

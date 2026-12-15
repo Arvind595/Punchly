@@ -1,0 +1,7 @@
+---
+layout: null
+---
+{
+  "revision": {{ site.github.build_revision | default: 'main' | jsonify }},
+  "files": [{% for file in site.static_files %}{{ file.path | jsonify }}{% unless forloop.last %},{% endunless %}{% endfor %}]
+}

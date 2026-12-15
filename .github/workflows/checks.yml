@@ -47,6 +47,7 @@ jobs:
             config/
             css/
             js/
+            overview/
             vendor/
   external-links:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

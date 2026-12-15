@@ -8,6 +8,12 @@ Punchly is a private time tracker for daily punches, weekly hours, and monthly a
 
 [![Punchly traffic over the last seven days](https://punchly-traffic.punchly-traffic.workers.dev/badge.svg)](https://punchly-traffic.punchly-traffic.workers.dev/stats)
 
+[![Explore the interactive Punchly repository map](overview/preview.svg)](https://arvind595.github.io/Punchly/overview/)
+
+[Explore the repository map](https://arvind595.github.io/Punchly/overview/) · [Open in GitDiagram](https://gitdiagram.com/arvind595/punchly)
+
+Search by feature or filename, select a card to trace code references, or use ↗ to open the source on GitHub. The Punchly map refreshes from the published files on each visit.
+
 ## How to use
 
 ### Set up Punchly
