@@ -453,7 +453,8 @@
       object(page + 2, `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 ${filter} /Length ${data.size} >>\nstream\n`, data, '\nendstream');
     }
     const stream = value => `<< /Length ${value.length} >>\nstream\n${value}endstream`;
-    object(blankGlyph, stream('0 0 d0\n'));
+    // The box gives viewers an area to highlight for search and selection.
+    object(blankGlyph, stream('500 0 0 -250 500 1000 d1\n'));
     for (const [index, characters] of textLayer.fonts.entries()) {
       object(fontId(index), `<< /Type /Font /Subtype /Type3 /FontBBox [0 -250 1000 1000] /FontMatrix [.001 0 0 .001 0 0] /Resources << >>
 /CharProcs << /blank ${blankGlyph} 0 R >> /Encoding << /Type /Encoding /Differences [1${' /blank'.repeat(characters.length)}] >>

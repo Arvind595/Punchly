@@ -1,6 +1,6 @@
 {
   "version": 45,
-  "cache": "punchly-static-v45-1df684c71d99",
+  "cache": "punchly-static-v45-c26e2e57b21b",
   "assets": {
     "LICENSE": {
       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -235,8 +235,8 @@
       "bytes": 24974
     },
     "js/app.js": {
-      "sha256": "fbfe369099afd4bbcf52d09b39e712446ec280fd5f0506edc098883421c1cf10",
-      "bytes": 77775
+      "sha256": "7470970fecada528543750f3fbee845de9d60ce8aa035d763bb894a8a4950b54",
+      "bytes": 77789
     },
     "js/attendance.js": {
       "sha256": "c449b40f4900ad0f9acd22586dfa4389f95e371ad3736e58d756be50ad9a90e9",
@@ -271,8 +271,8 @@
       "bytes": 410
     },
     "js/export.js": {
-      "sha256": "02a7ee20d23379eb796aaf7f8752a80367471fa5ce7a0ffeaf3f52740c03f102",
-      "bytes": 48787
+      "sha256": "09d27ff947360e6e15d1a0f0ffa2ead88dd68e0c46731b9a26c3b11f406ab50c",
+      "bytes": 48881
     },
     "js/folder-backups.js": {
       "sha256": "a5f7a77e8a4fd0e71e134d0acda9ebed896a99bdbb49a36241c98dce557603ba",
@@ -363,15 +363,15 @@
       "bytes": 279523
     },
     "index.html": {
-      "sha256": "9adb689373d2ac96b169ac54025f5fff21f29e1e6da719f4d1642f95e70c04c5",
+      "sha256": "bb2e20b0899bc361b935f11f11497a110e6a35bd70675dd19beaa563ca03245a",
       "bytes": 105991
     },
     "service-worker.js": {
-      "sha256": "8bddbdac0c40997f605a73ed17870c91efdfd5d926c93484b72d306d2ed3fe71",
+      "sha256": "accb26e123b04714cd86ffc4a3d0aa4e73f1344033c1328221646cce69cdda4e",
       "bytes": 9577
     },
     "version.json": {
-      "sha256": "4edce704ae121368fbdcab2979ae7f187e655810d7a698b3d3026f1e06c7f388",
+      "sha256": "a64aad8169593cc98ec5b2beb56fc840c78954a3a047c5418c35f4ec9eff9811",
       "bytes": 38
     }
   },

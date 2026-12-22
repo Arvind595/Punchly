@@ -46,6 +46,17 @@ test('half-day leave with work, draft pruning, History Undo, and overnight check
   await click('toastUndo')
   assert.deepEqual(await saved(), ['half', 'casual', 0.5, '14:15'])
 
+  // A range that ends before the first record has no missed punches to report.
+  const unpunched = await page.evaluate(() => {
+    const set = (id, value) => { const input = document.getElementById(id); input.value = value; input.dispatchEvent(new Event('change', { bubbles: true })) }
+    set('exportRange', 'custom')
+    set('exportFrom', '2026-11-02')
+    set('exportTo', '2026-11-20')
+    document.getElementById('exportCustomRange').requestSubmit()
+    return getPdfExportRecords().length
+  })
+  assert.equal(unpunched, 0)
+
   // Unplanned overtime still belongs to the evening's shift after midnight.
   await page.evaluate(() => PunchlyStorage.saveDraft('2026-12-11', { morningIn: '14:00', lunchOut: '', lunchReturn: '', eveningOut: '', mode: 'full', notes: '' }))
   await page.clock.setFixedTime(new Date('2026-12-12T00:10:00'))

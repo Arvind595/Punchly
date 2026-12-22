@@ -1,8 +1,8 @@
 const sw = /** @type {ServiceWorkerGlobalScope & typeof globalThis} */ (self);
 // BEGIN GENERATED ASSETS
 const RELEASE = 45;
-const BUILD = '1df684c71d99';
-const CACHE_NAME = 'punchly-static-v45-1df684c71d99';
+const BUILD = 'c26e2e57b21b';
+const CACHE_NAME = 'punchly-static-v45-c26e2e57b21b';
 const APP_ASSETS = [
   "./LICENSE",
   "./analytics-frame.html",
@@ -42,7 +42,7 @@ const APP_ASSETS = [
   "./assets/punchly-neon.svg",
   "./css/style.css?v=5ad507a47cf7",
   "./js/app-tools.js?v=69f00a76a643",
-  "./js/app.js?v=fbfe369099af",
+  "./js/app.js?v=7470970fecad",
   "./js/attendance.js?v=c449b40f4900",
   "./js/audit.js?v=967137fc679c",
   "./js/backup-crypto.js?v=00305fc4a79f",
@@ -51,7 +51,7 @@ const APP_ASSETS = [
   "./js/export-delivery.js?v=eac3d97b6ac5",
   "./js/export-workbook.js?v=4c99475fa260",
   "./js/export-xlsx-worker.js?v=2c51d86bd98b",
-  "./js/export.js?v=02a7ee20d233",
+  "./js/export.js?v=09d27ff94736",
   "./js/folder-backups.js?v=a5f7a77e8a4f",
   "./js/guided-punch.js?v=ab4f90387d12",
   "./js/history-view.js?v=85d600002cdc",

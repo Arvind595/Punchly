@@ -1394,7 +1394,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function withUnpunchedWorkdays(records, range, now, selection) {
     const end = selection?.end ?? localDateKey(now);
     const requested = selection?.start ?? periodStart(range, now);
-    const since = trackedSince(end);
+    const since = trackedSince(localDateKey(now));
     const start = requested < since ? since : requested;
     const loggedDays = new Set(records.filter(record => record.kind === 'daily').map(record => record.date));
     const unpunched = [];
