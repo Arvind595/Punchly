@@ -18,13 +18,16 @@ const FolderBackups = (() => {
     const choose = document.getElementById('chooseBackupFolder');
     const stop = document.getElementById('stopFolderBackups');
     const encrypt = document.getElementById('encryptFolderBackups');
-    if (!section || !status || !(choose instanceof HTMLButtonElement) || !stop || !(encrypt instanceof HTMLInputElement)) {
+    const change = document.getElementById('changeFolderPassword');
+    if (!section || !status || !(choose instanceof HTMLButtonElement) || !stop || !(encrypt instanceof HTMLInputElement) ||
+        !(change instanceof HTMLButtonElement)) {
       return { clear: async () => {} };
     }
     const statusLine = status;
     const chooseButton = choose;
     const stopButton = stop;
     const encryptBox = encrypt;
+    const changeButton = change;
     /** @type {WriteAccess} */
     const permission = { mode: 'readwrite' };
     const key = 'folder';
@@ -33,6 +36,7 @@ const FolderBackups = (() => {
     let busy = false;
     let loaded = false;
     let choosing = false;
+    let retryAt = 0;
     encryptBox.disabled = !BackupCrypto.available();
     if (encryptBox.disabled) encryptBox.checked = false;
     section.hidden = false;
@@ -113,6 +117,7 @@ const FolderBackups = (() => {
             loaded = true;
           }
           stopButton.hidden = !saved;
+          changeButton.hidden = !saved?.protection;
           chooseButton.textContent = saved ? 'Update or reconnect folder' : 'Choose backup folder';
           if (!saved) { statusLine.textContent = ''; return; }
           const { folder, lastSaved } = saved;
@@ -121,21 +126,28 @@ const FolderBackups = (() => {
             return;
           }
           if (Date.now() - lastSaved >= week) {
+            // After a failure, wait an hour or until the user acts on the folder.
+            if (Date.now() < retryAt) return;
+            retryAt = Date.now() + 60 * 60 * 1000;
             const { content, name } = createBackup();
             const data = saved.protection ? await BackupCrypto.encryptWith(content, saved.protection) : content;
             const handle = await unusedFile(folder, name);
-            const stream = await handle.createWritable();
+            /** @type {FileSystemWritableFileStream | undefined} */
+            let stream;
             try {
+              stream = await handle.createWritable();
               await stream.write(data);
               await stream.close();
             } catch (error) {
-              await stream.abort().catch(() => {});
+              await stream?.abort().catch(() => {});
+              await folder.removeEntry(handle.name).catch(() => {});
               throw error;
             }
             const file = await handle.getFile();
             saved.files = [...(saved.files ?? []), { name: file.name, size: file.size, lastModified: file.lastModified }];
             saved.lastSaved = Date.now();
             await write(saved);
+            retryAt = 0;
             onSaved();
           }
           await trim(saved);
@@ -168,11 +180,32 @@ const FolderBackups = (() => {
           await write({ folder, protection, lastSaved: same && !modeChanged ? saved.lastSaved : 0,
             files: same ? saved.files : [] });
         });
+        retryAt = 0;
         await tick();
       } catch (error) {
         if (!(error instanceof DOMException && error.name === 'AbortError')) status.textContent = 'Could not open the backup folder.';
       } finally {
         choosing = chooseButton.disabled = false;
+      }
+    });
+    changeButton.addEventListener('click', async () => {
+      if (choosing) return;
+      choosing = changeButton.disabled = true;
+      try {
+        const password = await requestPassword();
+        if (!password) return;
+        const protection = await BackupCrypto.prepare(password);
+        await lock(async () => {
+          const saved = await read();
+          // Save a backup under the new password now, so the newest file always matches it.
+          if (saved?.protection) await write({ ...saved, protection, lastSaved: 0 });
+        });
+        retryAt = 0;
+        await tick();
+      } catch {
+        statusLine.textContent = 'Could not change the folder password. The previous password still applies.';
+      } finally {
+        choosing = changeButton.disabled = false;
       }
     });
     async function clear() {

@@ -51,6 +51,7 @@ const PunchlyStorage = (() => {
     "leaveQuotas": {},
     "compOffExpiryDays": 0,
     "mobileHaptics": true,
+    "websiteAnalytics": true,
     "punchAudio": true,
     "soundVolume": 70,
     "typingSounds": false,
@@ -110,7 +111,8 @@ const PunchlyStorage = (() => {
   const time = value => value == null || value === '' || Shift.parseTime(value) !== null;
   const punches = value => object(value) && Shift.fields.every(field => time(value[field]));
   const validMode = mode => mode == null || ['full', 'half', 'leave', 'holiday', 'sat1', 'sat3'].includes(mode);
-  const validLeave = value => (value.leaveDays == null || (value.mode === 'leave' && [0.5, 1].includes(value.leaveDays))) &&
+  const validLeave = value => (value.leaveDays == null || (value.mode === 'leave' && [0.5, 1].includes(value.leaveDays)) ||
+      (value.mode === 'half' && value.leaveDays === 0.5)) &&
     (value.leaveType == null || ['', 'casual', 'sick', 'earned', 'comp'].includes(value.leaveType));
   const validDay = value => object(value) && validMode(value.mode) && validLeave(value) &&
     (value.workHoliday == null || typeof value.workHoliday === 'boolean') &&
@@ -256,6 +258,7 @@ const PunchlyStorage = (() => {
     if (typeof settings.compactMode !== 'boolean') settings.compactMode = defaults.compactMode;
     if (!['', 'device', 'user'].includes(settings.profileNameSource)) settings.profileNameSource = '';
     settings.mobileHaptics = settings.mobileHaptics !== false;
+    settings.websiteAnalytics = settings.websiteAnalytics !== false;
     settings.punchAudio = settings.punchAudio !== false;
     if (!Number.isInteger(settings.soundVolume) || settings.soundVolume < 0 || settings.soundVolume > 100) {
       settings.soundVolume = defaults.soundVolume;
@@ -317,6 +320,13 @@ const PunchlyStorage = (() => {
       draftCache = Object.freeze(drafts);
     }
     return drafts;
+  }
+
+  // Drop drafts that only repeat a saved record.
+  function pruneDrafts(isCopy) {
+    const drafts = getDrafts(true);
+    const kept = Object.entries(drafts).filter(([date, draft]) => !isCopy(date, draft));
+    return kept.length === Object.keys(drafts).length || write(keys.DRAFTS, Object.fromEntries(kept));
   }
 
   const validCompOffExpiry = value => Number.isInteger(value) && value >= 0 && value <= 3650;
@@ -512,9 +522,10 @@ const PunchlyStorage = (() => {
     try { localStorage.setItem(key, value); return true; } catch (error) { return false; }
   }
 
+  const hasDayData = draft => Shift.hasPunches(draft?.punches ?? draft) ||
+    Shift.isDayOff(draft?.mode) || draft?.workHoliday === true || (typeof draft?.notes === 'string' && Boolean(draft.notes.trim()));
+
   function hasBackupRecords() {
-    const hasDayData = draft => Shift.hasPunches(draft?.punches ?? draft) ||
-      Shift.isDayOff(draft?.mode) || draft?.workHoliday === true || (typeof draft?.notes === 'string' && Boolean(draft.notes.trim()));
     return normalizeHistory().length > 0 || Object.values(getDrafts()).some(hasDayData) ||
       hasDayData(read(keys.TODAY, null)) || Boolean(read(keys.WEEK, null)?.rows?.length);
   }
@@ -690,7 +701,7 @@ const PunchlyStorage = (() => {
     getToday: () => read(keys.TODAY, null), saveToday: data => write(keys.TODAY, data),
     getDraft(date) { return getDrafts()[date] || null; },
     getDrafts,
-    saveDraft,
+    saveDraft, pruneDrafts,
     deleteDraft(date) { const drafts = { ...getDrafts(true) }; delete drafts[date]; return write(keys.DRAFTS, drafts); },
     getWeek: () => read(keys.WEEK, null), saveWeek: data => write(keys.WEEK, data),
     getHistory: () => normalizeHistory().slice(),
@@ -712,7 +723,7 @@ const PunchlyStorage = (() => {
       return { format: 'punchly-backup', version: 1, exportedAt: new Date().toISOString(), settings: getSettings(), today: read(keys.TODAY, null), drafts: read(keys.DRAFTS, {}), week: read(keys.WEEK, null), history: normalizeHistory() };
     },
     validateBackup, previewBackup, importBackup, importSettings, needsSetup, finishSetup, deleteProfile, reset,
-    diagnostics, recoveryData, recoverPrevious, duplicateDates, hasBackupRecords,
+    diagnostics, recoveryData, recoverPrevious, duplicateDates, hasDayData, hasBackupRecords,
     lastBackup: () => storedStamp(lastBackupKey), markBackup: () => markStamp(lastBackupKey, new Date().toISOString()),
     lastBackupReminder: () => storedStamp(backupReminderKey), markBackupReminder: stamp => markStamp(backupReminderKey, stamp),
     lastError: () => lastWriteFailure

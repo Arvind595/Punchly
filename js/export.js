@@ -174,8 +174,8 @@
       record.kind === 'daily' ? Shift.label(record.mode) : '',
       record.kind === 'daily' ? record.targetMinutes : '',
       record.lunchMinutes ?? '', record.lunchDeductionMinutes ?? record.lunchMinutes ?? '', record.extraMinutes ?? '',
-      record.kind === 'daily' && record.mode === 'leave' ? LeaveBalances.categoryLabel(record.leaveType) : '',
-      record.kind === 'daily' && record.mode === 'leave' ? LeaveBalances.durationLabel(record.leaveDays) : '',
+      record.kind === 'daily' && Shift.leaveDays(record) ? LeaveBalances.categoryLabel(record.leaveType) : '',
+      record.kind === 'daily' && Shift.leaveDays(record) ? LeaveBalances.durationLabel(Shift.leaveDays(record)) : '',
       ...(includeLogs ? [...punchFields.map(field => Audit.punchedAt(record.audit, field, record.punches?.[field])),
         record.audit?.createdAt || '', record.audit?.updatedAt || ''] : [])
     ]);
@@ -378,7 +378,51 @@
     exportOutcome(respond, 'png');
   };
 
-  function pdfBlob(images, width, height) {
+  // The pages are images. Blank glyphs over each line make the text searchable, and ToUnicode covers every script.
+  function pdfTextLayer() {
+    const glyphs = new Map();
+    const fonts = [];
+    const hex = (value, digits) => value.toString(16).padStart(digits, '0');
+    function glyph(character, width) {
+      let found = glyphs.get(character);
+      if (!found) {
+        if (!fonts.length || fonts.at(-1).length === 255) fonts.push([]);
+        const characters = fonts.at(-1);
+        characters.push({ character, width: Math.round(width) });
+        found = { font: fonts.length - 1, code: hex(characters.length, 2), width: Math.round(width) };
+        glyphs.set(character, found);
+      }
+      return found;
+    }
+    function draw(ctx, value, x, baseline, size, pageHeight) {
+      const characters = [...value].map(character => glyph(character, ctx.measureText(character).width / size * 1000));
+      const natural = characters.reduce((sum, { width }) => sum + width, 0) * size / 1000;
+      if (!natural) return '';
+      const width = ctx.measureText(value).width;
+      let content = `BT 1 0 0 1 ${x.toFixed(2)} ${(pageHeight - baseline).toFixed(2)} Tm ${(width / natural * 100).toFixed(2)} Tz\n`;
+      for (let index = 0; index < characters.length;) {
+        const { font } = characters[index];
+        let codes = '';
+        while (characters[index]?.font === font) codes += characters[index++].code;
+        content += `/F${font} ${size} Tf <${codes}> Tj\n`;
+      }
+      return `${content}ET\n`;
+    }
+    function unicodeMap(characters) {
+      const rows = characters.map(({ character }, index) => `<${hex(index + 1, 2)}> <${
+        Array.from({ length: character.length }, (_, unit) => hex(character.charCodeAt(unit), 4)).join('')}>`);
+      let map = '/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CMapType 2 def\n/CMapName /Punchly def\n' +
+        '1 begincodespacerange\n<00> <ff>\nendcodespacerange\n';
+      for (let first = 0; first < rows.length; first += 100) {
+        const block = rows.slice(first, first + 100);
+        map += `${block.length} beginbfchar\n${block.join('\n')}\nendbfchar\n`;
+      }
+      return `${map}endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n`;
+    }
+    return { fonts, draw, unicodeMap };
+  }
+
+  function pdfBlob(images, width, height, textLayer) {
     const encoder = new TextEncoder();
     const parts = [];
     const offsets = [0];
@@ -397,13 +441,24 @@
     write('%PDF-1.4\n');
     object(1, '<< /Type /Catalog /Pages 2 0 R >>');
     const pages = images.map((_, i) => 3 + i * 3);
+    const blankGlyph = 3 + images.length * 3;
+    const fontId = index => blankGlyph + 1 + index * 2;
+    const fontResources = textLayer.fonts.map((_, index) => `/F${index} ${fontId(index)} 0 R`).join(' ');
     object(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map(id => `${id} 0 R`).join(' ')}] >>`);
-    for (const [index, { data, filter }] of images.entries()) {
+    for (const [index, { data, filter, text }] of images.entries()) {
       const page = pages[index];
-      const drawing = 'q 595 0 0 842 0 0 cm /Im0 Do Q\n';
-      object(page, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${page + 2} 0 R >> >> /Contents ${page + 1} 0 R >>`);
+      const drawing = 'q 595 0 0 842 0 0 cm /Im0 Do Q\n' + text;
+      object(page, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${page + 2} 0 R >> /Font << ${fontResources} >> >> /Contents ${page + 1} 0 R >>`);
       object(page + 1, `<< /Length ${drawing.length} >>\nstream\n${drawing}endstream`);
       object(page + 2, `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 ${filter} /Length ${data.size} >>\nstream\n`, data, '\nendstream');
+    }
+    const stream = value => `<< /Length ${value.length} >>\nstream\n${value}endstream`;
+    object(blankGlyph, stream('0 0 d0\n'));
+    for (const [index, characters] of textLayer.fonts.entries()) {
+      object(fontId(index), `<< /Type /Font /Subtype /Type3 /FontBBox [0 -250 1000 1000] /FontMatrix [.001 0 0 .001 0 0] /Resources << >>
+/CharProcs << /blank ${blankGlyph} 0 R >> /Encoding << /Type /Encoding /Differences [1${' /blank'.repeat(characters.length)}] >>
+/FirstChar 1 /LastChar ${characters.length} /Widths [${characters.map(({ width }) => width).join(' ')}] /ToUnicode ${fontId(index) + 1} 0 R >>`);
+      object(fontId(index) + 1, stream(textLayer.unicodeMap(characters)));
     }
     const xref = length;
     write(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
@@ -448,6 +503,7 @@
     if (!hasPunches) return [['No punch']];
     const labels = [];
     if (Shift.calendarHoliday(record.date, prefs.workdays)) labels.push(['Worked on holiday', holidayColor]);
+    else if (Shift.leaveDays(record)) labels.push(['Half-day leave', '#693291']);
     if (!complete) labels.push(['Incomplete shift', '#ad2538']);
     else if (record.targetMet || (record.targetMinutes > 0 && record.totalMinutes >= record.targetMinutes)) labels.push(['Target met', '#14532d']);
     else labels.push(['Below target']);
@@ -472,6 +528,8 @@
     const margin = 50;
     const lineWidth = pageWidth - 2 * margin;
     const pages = [];
+    const textLayer = pdfTextLayer();
+    let searchable = '';
     const ink = '#26243d';
     const muted = '#46465b';
     const accent = '#4938a5';
@@ -487,7 +545,8 @@
       const punches = [start && 'In ' + start, lunchOut && 'Lunch out ' + lunchOut,
         lunchReturn && 'Lunch return ' + lunchReturn, end && 'Out ' + end].filter(Boolean);
       const complete = Boolean(start && end && record.entryStatus !== 'Draft · Check punches');
-      const leave = record.kind === 'daily' && record.mode === 'leave';
+      // Scheduled holidays do not use leave, matching the balances and Statistics.
+      const leave = record.kind === 'daily' && !Shift.calendarHoliday(record.date, prefs.workdays) ? Shift.leaveDays(record) : 0;
       const labels = pdfStatuses(record, prefs, punches.length > 0, complete);
       const code = leaveCodes.get(record.leaveType) ?? 'NA';
       if (leave) labels.push([code, '#693291']);
@@ -500,8 +559,9 @@
       if (record.date < firstDate) firstDate = record.date;
       if (record.date > lastDate) lastDate = record.date;
       if (record.kind === 'weekly') weekly++;
-      else if (leave) leaveDays.set(code, leaveDays.get(code) + (record.leaveDays === 0.5 ? 0.5 : 1));
-      else if (record.mode === 'holiday' || (Shift.isSaturday(record.mode) && !punches.length)) holidays++;
+      if (leave) leaveDays.set(code, leaveDays.get(code) + leave);
+      if (record.kind === 'weekly' || (leave && record.mode === 'leave')) continue;
+      if (Shift.isDayOff(record.mode) || (Shift.isSaturday(record.mode) && !punches.length)) holidays++;
       else if (!punches.length) unpunched++;
       else if (!complete) incomplete++;
       else {
@@ -518,7 +578,10 @@
         ctx.font = font(size, bold);
         ctx.fillStyle = color;
         ctx.textAlign = /** @type {CanvasTextAlign} */ (align);
-        ctx.fillText(String(value), x, baseline);
+        const line = String(value);
+        ctx.fillText(line, x, baseline);
+        const shift = align === 'center' ? .5 : align === 'right' ? 1 : 0;
+        searchable += textLayer.draw(ctx, line, x - ctx.measureText(line).width * shift, baseline, size, pageHeight);
       });
     }
     function rectangle(x, top, width, height, color) {
@@ -672,12 +735,13 @@
       text(meta.reportSource, margin, 818, { size: marginTextSize });
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, pageWidth, pageHeight);
+      searchable = '';
       content.forEach(draw => draw());
-      images.push(await pdfPageImage(canvas));
+      images.push({ ...await pdfPageImage(canvas), text: searchable });
       await progress(64 + 31 * (index + 1) / pages.length, 'Rendering high-resolution pages…');
     }
     await progress(96, 'Assembling the PDF…');
-    return pdfBlob(images, canvas.width, canvas.height);
+    return pdfBlob(images, canvas.width, canvas.height, textLayer);
   }
 
   window.exportVisiblePDF = async (deliver = deliverFile, signal, progress = noProgress, selection) => {

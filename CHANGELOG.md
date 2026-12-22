@@ -2,6 +2,22 @@
 
 See the [developer changelog](docs/developer-changelog/README.md) for implementation history, commit diffs, and code references from v0 onward.
 
+## v45
+
+- Work half of a half-day leave. Choose Half day, then set the other half as leave. Balances, Statistics, History, and exports count both halves.
+- Search and select text in PDF timesheets.
+- Undo a History deletion for 12 seconds, delete leftover drafts, and page through long histories 100 records at a time.
+- Change the folder-backup password without reconnecting the folder. A failed folder backup no longer leaves an empty file.
+- Turn off website traffic measurement in About & help.
+- Keep an open shift going past midnight until 5:00 AM, even when the overtime was not planned.
+- Show days off as Day off in Dates and leave them out of Unpunched dates. Days before your first record no longer count as missed.
+- Stop Alt with the number pad, or Alt with a number while typing, from recording a punch. Now is refused on past dates.
+- Refresh Today when another tab changes the same day, and show errors immediately while Undo is available.
+- Limit dates to 2000 onward so a mistyped year cannot freeze History or Statistics.
+- Send punch-out reminders for overnight shifts that end on a day off, and count leave on a holiday as a holiday in Statistics and PDFs.
+- Store saved days once by removing drafts that only repeat them.
+- Keep the Holidays list below the day and leave controls in Dates, and correct the 2027 dates for Bakrid and Krishna Jayanti.
+
 ## v44
 
 - Show setup on a clean installation and after Reset. Wait for folder disconnection and erase pending recovery data during Reset.

@@ -93,16 +93,19 @@ test('hosted traffic UI isolates the page-view beacon and renders aggregate coun
     webTraffic: { hidden: true, closest: () => ({ open: true, addEventListener() {} }) },
     webTrafficStatus: {}, webTrafficTotals: { hidden: true },
     webPageViews: {}, webVisits: {}, 'settings-view': { hidden: true },
+    websiteAnalytics: { addEventListener(type, callback) { this[type] = callback } },
   }
-  const frame = { contentWindow: {}, setAttribute(name, value) { this[name] = value } }
+  const frame = { contentWindow: {}, isConnected: false, remove() { this.isConnected = false }, setAttribute(name, value) { this[name] = value } }
+  let websiteAnalytics = true
   const reports = []
   const context = {
     location: { origin: 'https://arvind595.github.io', pathname: '/Punchly/' },
     document: {
       hidden: false, referrer: 'https://github.com/private/search?query=secret',
-      body: { append(node) { calls.push(node.src) } }, addEventListener() {},
+      body: { append(node) { node.isConnected = true; calls.push(node.src) } }, addEventListener() {},
       createElement: tag => { assert.equal(tag, 'iframe'); return frame }, getElementById: id => elements[id],
     },
+    PunchlyStorage: { getSettings: () => ({ websiteAnalytics }) },
     window: { addEventListener(name, callback) { handlers[name] = callback }, setInterval() {} },
     URL, AbortSignal,
     fetch: async (url, options) => {
@@ -140,6 +143,14 @@ test('hosted traffic UI isolates the page-view beacon and renders aggregate coun
   handlers.message({ ...measurement, origin: context.location.origin })
   handlers.message({ ...measurement, data: { ...measurement.data, payload: '"invalid"' } })
   assert.equal(reports.length, 0)
+  websiteAnalytics = false
+  elements.websiteAnalytics.change()
+  assert.equal(frame.isConnected, false)
+  handlers.message(measurement)
+  assert.equal(reports.length, 0)
+  websiteAnalytics = true
+  elements.websiteAnalytics.change()
+  assert.equal(frame.isConnected, true)
   for (let i = 0; i < 5; i++) handlers.message(measurement)
   assert.equal(reports.length, 4)
   assert.equal(reports[0].location, 'https://arvind595.github.io/Punchly/')

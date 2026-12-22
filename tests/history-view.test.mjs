@@ -11,7 +11,7 @@ test('the Late entry filter keeps its name and updates History and exports when 
       append(...nodes) { children.push(...nodes) },
       replaceChildren() { children.length = 0 },
       addEventListener(type, listener) { this[type] = listener },
-      setAttribute() {},
+      setAttribute() {}, querySelector() {},
     }
   }
   const body = element()
@@ -22,7 +22,7 @@ test('the Late entry filter keeps its name and updates History and exports when 
   const range = { ...element(), value: 'all' }
   const nodes = {
     historySearch: element(), historyFilter: filter, 'history-view': { hidden: false },
-    'export-view': { hidden: true }, historyTableBody: body, emptyHistory: element(),
+    'export-view': { hidden: true }, historyTableBody: body, historyMore: element(), emptyHistory: element(),
   }
   const records = [
     { kind: 'daily', date: '2026-12-02', mode: 'full', in: '09:45', out: '18:50', targetMet: true },
@@ -66,4 +66,14 @@ test('the Late entry filter keeps its name and updates History and exports when 
   assert.deepEqual(exportDates, ['2026-12-03', '2026-12-02'])
   assert.equal(body.children.length, 2)
   assert.equal(cutoffOption.textContent, 'Late entry')
+
+  filter.value = 'all'
+  const many = Array.from({ length: 130 }, () => records[0])
+  const view2 = HistoryView.connect({ historyRange: range, settings, localDateKey: () => '2026-12-03', formatDate: date => date,
+    formatDuration: () => '', historyRecords: () => many, updateExport: visible => assert.equal(visible.length, 130) })
+  view2.update()
+  assert.equal(body.children.length, 100)
+  nodes.historyMore.click()
+  assert.equal(body.children.length, 130)
+  assert.equal(nodes.historyMore.hidden, true)
 })

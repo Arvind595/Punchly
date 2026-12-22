@@ -5,6 +5,9 @@ const festivalAliases = new Map([
 ])
 const movable = new Set(['maha-shivaratri', 'ramzan', 'bakrid', 'good-friday', 'onam', 'ugadi',
   'ganesh-chaturthi', 'dussehra', 'deepavali', 'krishna-jayanti'])
+// Festivals that follow a lunar calendar return after 12 lunar months, or 13 where a leap month is added.
+const lunar = new Map([...['ramzan', 'bakrid'].map(name => [name, [354]]),
+  ...['maha-shivaratri', 'ugadi', 'ganesh-chaturthi', 'dussehra', 'deepavali', 'krishna-jayanti'].map(name => [name, [354, 384]])])
 const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 function goodFriday(year) {
@@ -41,8 +44,13 @@ export function holidayWarnings(years, today = new Date()) {
       const earlier = previous.get(festival)
       const monthDay = value => Date.parse(`2000-${value.slice(5)}`)
       if (earlier && Number(earlier.slice(0, 4)) === Number(key) - 1) {
+        const interval = (Date.parse(date) - Date.parse(earlier)) / day
+        const expected = lunar.get(festival)
+        if (expected && !expected.some(days => Math.abs(interval - days) <= 3)) {
+          warnings.push(`${name} falls ${interval} days after ${earlier}, on ${date}. Expected about ${expected.join(' or ')} days. Verify the approved date.`)
+        }
         const difference = Math.abs(monthDay(date) - monthDay(earlier)) / day
-        if (Math.min(difference, 366 - difference) > 21) {
+        if (!expected && Math.min(difference, 366 - difference) > 21) {
           warnings.push(`${name} moves by more than three weeks between ${earlier} and ${date}. Verify the approved date.`)
         }
       }

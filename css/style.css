@@ -566,7 +566,7 @@ textarea { resize: vertical; }
 [data-attendance="incomplete"] { --attendance-bg: #f8e4ef; --attendance-ink: #922d61; }
 [data-attendance="draft"] { --attendance-bg: #e8edf5; --attendance-ink: #435d7b; }
 [data-attendance="optional"] { --attendance-bg: #efe8ff; --attendance-ink: #573998; }
-[data-attendance="day-off"] { --attendance-ink: var(--text-secondary); }
+[data-attendance="day-off"], [data-attendance="untracked"] { --attendance-ink: var(--text-secondary); }
 [data-color-mode="dark"] [data-attendance="completed"] { --attendance-bg: #183c30; --attendance-ink: #8fe3aa; }
 [data-color-mode="dark"] [data-attendance="no-punch"] { --attendance-bg: #492536; --attendance-ink: #ff9fb0; }
 [data-color-mode="dark"] [data-attendance="leave"] { --attendance-bg: #43371c; --attendance-ink: #ffdc74; }
@@ -591,7 +591,7 @@ textarea { resize: vertical; }
   min-width: 0; min-height: 44px; padding: .2rem; border: 1px solid var(--border-color); border-radius: 8px;
   background: var(--attendance-bg, var(--input-bg)); color: var(--attendance-ink, var(--text-primary)); font-weight: 650;
 }
-.calendar-day[data-attendance="upcoming"] { color: var(--text-secondary); background: var(--surface-color); }
+.calendar-day:is([data-attendance="upcoming"], [data-attendance="day-off"], [data-attendance="untracked"]) { color: var(--text-secondary); background: var(--surface-color); }
 .calendar-day[aria-current="date"] { text-decoration: underline; text-underline-offset: .2em; }
 .calendar-day[aria-pressed="true"] { border-color: var(--accent-color); box-shadow: inset 0 0 0 1px var(--accent-color); }
 .attendance-legend { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin: .8rem 0 1rem; padding: 0; list-style: none; color: var(--text-secondary); font-size: .78rem; }

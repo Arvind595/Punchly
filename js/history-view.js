@@ -1,12 +1,22 @@
 const HistoryView = (() => {
-  function connect({ historyRange, historyRecords, localDateKey, formatDate, formatDuration, settings, updateExport, openDailyLog, loadDailyRecord, afterDelete, toast }) {
+  function connect({ historyRange, historyRecords, localDateKey, formatDate, formatDuration, settings, updateExport, openDailyLog, loadDailyRecord, deleteRecord }) {
     const historySearch = document.getElementById('historySearch');
     const historyFilter = document.getElementById('historyFilter');
+    const more = document.getElementById('historyMore');
+    const pageSize = 100;
     let lastHistoryRender = '';
+    let lastFilters = '';
+    let shown = pageSize;
 
     historyRange.addEventListener('change', updateHistory);
     historySearch.addEventListener('input', () => updateHistory());
     historyFilter.addEventListener('change', updateHistory);
+    more.addEventListener('click', () => {
+      const next = shown;
+      shown += pageSize;
+      updateHistory();
+      if (more.hidden) document.getElementById('historyTableBody').children[next]?.querySelector('button')?.focus();
+    });
 
     function changeLog(audit) {
       const details = document.createElement('details');
@@ -63,14 +73,19 @@ const HistoryView = (() => {
       const visible = filteredHistory(now);
       window.getVisibleHistory = () => visible;
       if (document.getElementById('history-view').hidden) { updateExport(visible); return; }
-      const renderKey = JSON.stringify([visible, today, settings.clockFormat, settings.lateEntryTime, historySearch.value, historyFilter.value]);
+      const filters = JSON.stringify([historyRange.value, historySearch.value, historyFilter.value]);
+      if (filters !== lastFilters) shown = pageSize;
+      lastFilters = filters;
+      const renderKey = JSON.stringify([visible, shown, today, settings.clockFormat, settings.lateEntryTime, historySearch.value, historyFilter.value]);
       if (renderKey === lastHistoryRender) { updateExport(visible); return; }
       lastHistoryRender = renderKey;
       const body = document.getElementById('historyTableBody'); body.replaceChildren();
       const empty = document.getElementById('emptyHistory');
       empty.hidden = visible.length > 0;
       empty.textContent = historySearch.value.trim() || historyFilter.value !== 'all' ? 'No records match these filters.' : 'No records in this date range yet.';
-      visible.forEach(record => {
+      more.hidden = visible.length <= shown;
+      more.textContent = `Show more · ${Math.min(shown, visible.length)} of ${visible.length} records`;
+      visible.slice(0, shown).forEach(record => {
         const tr = document.createElement('tr');
         tr.setAttribute('role', 'row');
         const date = document.createElement('td'); date.textContent = formatDate(record.date); tr.append(date);
@@ -108,15 +123,10 @@ const HistoryView = (() => {
         const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn-text icon-button danger';
         remove.append(Icons.make('delete'), 'Delete');
         remove.addEventListener('click', () => {
-          const question = record.hasDraft ? 'Delete this daily record and its draft?' : `Delete this ${record.kind} record?`;
-          if (!confirm(question)) return;
-          if (!PunchlyStorage.deleteRecord(record.id)) return toast(PunchlyStorage.lastError() || 'Could not delete the record.', 'error');
-          afterDelete(record);
-          updateHistory();
-          toast('Record deleted.', 'history.delete');
+          deleteRecord(record);
         });
         if (record.kind === 'daily' && record.date <= today) actions.append(edit);
-        if (!record.derived) actions.append(remove);
+        if (!record.derived || record.hasDraft) actions.append(remove);
         tr.append(actions);
         Array.from(tr.cells).forEach(cell => cell.setAttribute('role', 'cell'));
         body.append(tr);

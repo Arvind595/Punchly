@@ -263,6 +263,7 @@ const Preferences = (() => {
       byId('fontSelect').value = settings.font;
       byId('compactMode').checked = settings.compactMode;
       byId('mobileHaptics').checked = settings.mobileHaptics;
+      byId('websiteAnalytics').checked = settings.websiteAnalytics;
       refreshSoundControls();
       avatarInputs.find(input => input.value === settings.avatar).checked = true;
       byId('reminderIn').value = settings.reminderIn;
@@ -333,6 +334,7 @@ const Preferences = (() => {
     }
     connectToggle(byId('compactMode'), 'compactMode', 'appearance');
     connectToggle(byId('mobileHaptics'), 'mobileHaptics', 'interaction');
+    connectToggle(byId('websiteAnalytics'), 'websiteAnalytics', 'analytics');
     connectToggle(byId('punchAudio'), 'punchAudio', 'sound');
     connectToggle(typingSounds, 'typingSounds', 'sound');
     soundVolume.addEventListener('input', () => { soundVolumeLabel.value = `${soundVolume.value}%`; });

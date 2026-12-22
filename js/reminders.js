@@ -85,9 +85,11 @@ const Reminders = (() => {
         const minute = Shift.parseTime(value);
         return minute !== null && elapsed >= minute && elapsed - minute <= 5;
       }
-      const workingDay = !Shift.isHoliday(day.mode, day.punches);
       const pendingClockOut = Boolean(activeShift?.punches.morningIn && !activeShift.punches.eveningOut);
-      if (settings.workdays.includes(now.getDay()) && workingDay) {
+      const overnight = pendingClockOut && activeShift.date !== today;
+      // An overnight shift follows the workday it started on.
+      if (overnight ? settings.workdays.includes(new Date(`${activeShift.date}T12:00:00`).getDay()) :
+          settings.workdays.includes(now.getDay()) && !Shift.isHoliday(day.mode, day.punches)) {
         if (!day.punches.morningIn && !pendingClockOut && due(settings.reminderIn) &&
             claim(`${today}:in:${settings.reminderIn}`, today)) messages.push('Time to punch in.');
         if ((day.punches.morningIn && !day.punches.eveningOut || pendingClockOut) && due(settings.reminderOut) &&

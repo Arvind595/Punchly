@@ -22,6 +22,7 @@
   "leaveQuotas": {},
   "compOffExpiryDays": 0,
   "mobileHaptics": true,
+  "websiteAnalytics": true,
   "punchAudio": true,
   "soundVolume": 70,
   "typingSounds": false,

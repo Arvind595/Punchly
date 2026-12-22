@@ -1,6 +1,6 @@
 # Punchly developer changelog
 
-Technical release history from v0 through v44. Each chapter connects changes to Git diffs, code at fixed commits, storage and UI contracts, and tests where available. The [product changelog](../../CHANGELOG.md) summarizes user-facing changes. The [maintainer handoff](../HANDOFF.md) describes how to work on the current app.
+Technical release history from v0 through v45. Each chapter connects changes to Git diffs, code at fixed commits, storage and UI contracts, and tests where available. The [product changelog](../../CHANGELOG.md) summarizes user-facing changes. The [maintainer handoff](../HANDOFF.md) describes how to work on the current app.
 
 | Releases | Developer history |
 | --- | --- |
@@ -10,6 +10,7 @@ Technical release history from v0 through v44. Each chapter connects changes to 
 | [v26–v31](v26-v31.md) | Minimum lunch deduction, report privacy, share link, export naming, countdown, and recoverable backup imports |
 | [v32–v34](v32-v34.md) | Release and offline verification, history indexing, punch undo, period statistics, timer settings, and Custom dates |
 | [v35–v44](v35-v44.md) | Holiday feeds, safer imports, updates, leave balances, report delivery, A4 timesheets, and storage and device diagnostics |
+| [v45](v45.md) | Worked half-day leave, searchable PDFs, History Undo and paging, overnight rule, and draft pruning |
 
 ## How to read the evidence
 

@@ -141,6 +141,7 @@ test('PNG metadata and PDF container survive report export', async () => {
   const pdf = Buffer.from(await e.blobs.at(-1).arrayBuffer())
   assert.ok(pdf.subarray(0, 8).toString().startsWith('%PDF-1.4'))
   assert.match(pdf.subarray(-256).toString(), /startxref\n\d+\n%%EOF/)
+  assert.match(pdf.toString('latin1'), /\/ToUnicode \d+ 0 R/)
   assert.ok(e.lines.some(line => line.includes('User notes:')))
 })
 

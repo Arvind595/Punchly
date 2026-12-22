@@ -26,18 +26,15 @@ const LeaveBalances = (() => {
     }));
   }
 
-  /** @param {RecordDay} record */
-  const leaveDuration = record => record.leaveDays === 0.5 ? 0.5 : 1;
-
   /** @param {RecordDay[]} records @param {string} fromYear @param {string} toYear
    * @param {(date: string) => unknown} isHoliday */
   function usedEarnedLeave(records, fromYear, toYear, isHoliday) {
     const start = `${fromYear}-01-01`;
     const end = `${toYear}-01-01`;
     return records.reduce((used, record) => {
-      if (record.kind !== 'daily' || record.mode !== 'leave' || record.leaveType !== 'earned' ||
+      if (record.kind !== 'daily' || record.leaveType !== 'earned' ||
           record.date < start || record.date >= end || isHoliday(record.date)) return used;
-      return used + leaveDuration(record);
+      return used + Shift.leaveDays(record);
     }, 0);
   }
 
@@ -87,9 +84,8 @@ const LeaveBalances = (() => {
       const inYear = record.date >= start;
       const holiday = Boolean(isHoliday(record.date));
       const date = Date.parse(record.date);
-      if (record.mode === 'leave') {
-        if (holiday) continue;
-        const duration = leaveDuration(record);
+      const duration = Shift.leaveDays(record);
+      if (duration && !holiday) {
         if (inYear) {
           if (record.leaveType && Object.hasOwn(used, record.leaveType)) used[/** @type {keyof typeof used} */ (record.leaveType)] += duration;
           else unclassified += duration;

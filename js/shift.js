@@ -1,6 +1,8 @@
 const Shift = (() => {
   const MINUTES_PER_DAY = 1440;
   const MAX_WORK_SEGMENT = 18 * 60;
+  // Earlier dates are typing errors, and ranges that start there would list hundreds of thousands of days.
+  const minDate = '2000-01-01';
   /** @type {Array<"morningIn" | "lunchOut" | "lunchReturn" | "eveningOut">} */
   const fields = ['morningIn', 'lunchOut', 'lunchReturn', 'eveningOut'];
   const nationalHolidays = new Map([
@@ -30,6 +32,25 @@ const Shift = (() => {
 
   function isDayOff(mode) {
     return mode === 'leave' || mode === 'holiday';
+  }
+
+  // Days of leave a record uses. A half day of work can carry leave for its other half.
+  function leaveDays(record) {
+    if (record?.mode === 'leave') return record.leaveDays === 0.5 ? 0.5 : 1;
+    return record?.mode === 'half' && record.leaveDays === 0.5 ? 0.5 : 0;
+  }
+
+  function emptyDayState(date, workdays, untracked) {
+    if (untracked) return 'untracked';
+    return workdays.includes(new Date(date + 'T12:00:00Z').getUTCDay()) ? 'no-punch' : 'day-off';
+  }
+
+  // Unplanned overtime can continue until 05:00. A target after midnight keeps the shift open for its full 24 hours.
+  function continuesOvernight(day, elapsed) {
+    const start = parseTime(day.punches.morningIn);
+    if (start === null || elapsed === null || elapsed < start || elapsed - start >= MINUTES_PER_DAY) return false;
+    const plan = measure({ ...day, now: null });
+    return !plan.complete && plan.started && (plan.targetOut >= MINUTES_PER_DAY || elapsed < MINUTES_PER_DAY + 300);
   }
 
   function label(mode) {
@@ -219,12 +240,13 @@ const Shift = (() => {
     if (record.kind === 'weekly') return 'Saved report';
     if (isDayOff(record.mode)) return record.mode === 'leave' && record.leaveDays === 0.5 ? 'Half-day leave' : label(record.mode);
     if (isSaturday(record.mode) && !hasPunches(record.punches) && !record.in && !record.out) return label(record.mode) + ' holiday';
-    const status = record.targetMet ? 'Target met' : record.out ? 'Below target' : 'In progress';
+    const progress = record.targetMet ? 'Target met' : record.out ? 'Below target' : 'In progress';
+    const status = leaveDays(record) ? `Half-day leave · ${progress}` : progress;
     return record.out && record.date && calendarHoliday(record.date, workdays) && (record.in || hasPunches(record.punches))
       ? `Worked on holiday · ${status}` : status;
   }
 
-  return { fields, label, normalizeMode, dayPeriod, isDayOff, isSaturday, saturdayMode, saturdayNotes, isSundayHoliday, nationalHoliday, calendarHoliday,
+  return { minDate, fields, label, leaveDays, emptyDayState, continuesOvernight, normalizeMode, dayPeriod, isDayOff, isSaturday, saturdayMode, saturdayNotes, isSundayHoliday, nationalHoliday, calendarHoliday,
     nationalHolidayDates, holidaysForYear, optionalLeave, setHolidayCalendar: years => { holidayCalendar = years; },
     holidayNotes, hasPunches, isHoliday, parseTime, isLateEntry, isOverLunch, punchesForMode, measure, recordStatus };
 })();
