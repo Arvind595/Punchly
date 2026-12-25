@@ -1,6 +1,6 @@
 # Punchly Settings
 
-This guide covers Punchly v42. Check the version number next to the app name if a control or behavior differs.
+This guide covers Punchly v45. Check the version number next to the app name if a control or behavior differs.
 
 Open **Settings** in the desktop navigation or under **More** on mobile. On desktop, choose a section from the sidebar. On mobile, expand a section in the list. Settings are saved to the current browser profile. Use **Export settings** to copy them to another device, or **Export backup** to include attendance records.
 
@@ -75,7 +75,7 @@ On Windows, the browser assigns the taskbar entry for the Picture-in-Picture win
 | Action | What it does |
 |---|---|
 | Export backup | Asks whether to use password protection, then prepares JSON with attendance, drafts, change logs, and preferences. Choose **Download locally** or use the system share sheet if supported. The timestamp records when the file was handed off. Keep the password for restore. |
-| Weekly folder backup | In supported desktop Chrome and Edge sessions, choose a folder. Encryption is selected by default for new folders. Enter a password once to encrypt new files and keep it for restore. Punchly writes while open and keeps the eight newest files it manages in the active folder. Choose or reconnect the folder to apply encryption changes or renew access. **Stop folder backups** disconnects the folder. |
+| Weekly folder backup | In supported desktop Chrome and Edge sessions, choose a folder. Encryption is selected by default for new folders. Enter a password once to encrypt new files and keep it for restore. Punchly writes while open and keeps the eight newest files it manages in the active folder. Choose or reconnect the folder to apply encryption changes or renew access. **Change folder password** encrypts new files with another password and saves one straight away. Older files still open with the password they were saved with. If a save fails, Punchly tries again after an hour or when you choose the folder. **Stop folder backups** disconnects the folder. |
 | Export settings | Shares or downloads preferences and profile details without the attendance history. |
 | Import backup | Reads a Punchly JSON file and previews saved shifts, drafts, the latest punch, and overlapping dates. **Merge** preserves existing daily dates and adds missing records. **Replace** restores the records and preferences from the file. A settings-only import applies preferences while keeping records. |
 | Request persistent storage | Asks the browser to protect this origin against automatic storage eviction. Click the button in Data & backups to request it. Keep regular backups for manual browser data clearing or device changes. |
@@ -106,7 +106,7 @@ Add an optional month and day in **Profile** for a birthday scene on Punch. Febr
 
 **AMOLED Lavender**, formerly AMOLED Black, shares the AMOLED section with Blue, Teal, Rose, Amber, and Silver. Saved light Sanzo Wada themes switch to Periwinkle, and saved dark Sanzo Wada themes switch to AMOLED Lavender.
 
-Set casual, sick, and earned leave quotas for the current year during setup, or use **Tracking defaults** to edit them for any year. Blank fields in the current year use the annual defaults and any unused earned balance. Blank fields for other years leave the quota unset. The earned-leave quota accepts quarter-day amounts such as 1.25. Today and Dates support full-day and half-day leave. Half-day leave deducts 0.5 days. Older leave without a category appears as Uncategorized. Calendar holidays are unavailable for new reservations and are excluded from quota use. Older reservations on holidays can still be canceled.
+Set casual, sick, and earned leave quotas for the current year during setup, or use **Tracking defaults** to edit them for any year. Blank fields in the current year use the annual defaults and any unused earned balance. Blank fields for other years leave the quota unset. The earned-leave quota accepts quarter-day amounts such as 1.25. Today and Dates support full-day and half-day leave. Half-day leave deducts 0.5 days. To work the other half, choose **Half day** and set **Other half of the day** to a leave category. The working half uses half the daily target and two punches. Older leave without a category appears as Uncategorized. Calendar holidays are unavailable for new reservations and are excluded from quota use. Older reservations on holidays can still be canceled.
 
 A completed holiday shift earns 0.5 comp-off days at half the saved full-day work target and 1 day at the full target. Credits carry forward and are used oldest first. Set **Comp-off expiry (days)** to expire each credit that many calendar days after the holiday shift. The default of 0 keeps credits available until they are used. Dates uses the displayed year and Statistics uses the selected period’s end year.
 

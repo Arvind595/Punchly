@@ -128,6 +128,7 @@ const GuidedPunch = (() => {
       const holiday = shift.mode !== 'leave' && shift.holiday;
       const line = shift.result.error ? `Review your punches in Today. ${shift.result.error}` :
         off && holiday ? `${holiday} · No punches scheduled.` :
+        off && shift.firstPunch && shift.leaveDays === 0.5 ? 'Half-day leave · Punch in for the half you work.' :
         off && shift.firstPunch ? `${Shift.label(shift.mode)} · Choose today’s day type to continue.` :
         off ? `${holiday || Shift.label(shift.mode)} · No punches scheduled.` :
         shift.saved && shift.result.complete ? `Shift saved · ${formatDuration(shift.result.total)} worked.` :
@@ -156,7 +157,7 @@ const GuidedPunch = (() => {
           actionIcon.dataset.icon = icon;
           Icons.draw(actionIcon, icon);
         }
-        actionLabel.textContent = off && shift.firstPunch ? (holiday ? 'Work this holiday' : 'Set day type') : step?.[2] || 'Save shift';
+        actionLabel.textContent = off && shift.firstPunch ? (holiday ? 'Work this holiday' : shift.leaveDays === 0.5 ? 'Start half-day work' : 'Set day type') : step?.[2] || 'Save shift';
       }
       done.hidden = Boolean(next);
       done.textContent = off ? Shift.label(shift.mode) : shift.result.error ? 'Review punches' : 'Shift complete';

@@ -12,7 +12,7 @@ const schema = {
   ],
   number: ['lunchLimit', 'compOffExpiryDays', 'soundVolume', 'miniTimerOpacity'],
   boolean: [
-    'compactMode', 'minimumLunch', 'mobileHaptics', 'punchAudio', 'typingSounds', 'miniTimerOnTop',
+    'compactMode', 'minimumLunch', 'mobileHaptics', 'websiteAnalytics', 'punchAudio', 'typingSounds', 'miniTimerOnTop',
     'mobileTimerEnabled', 'mobileTimerTarget', 'mobileTimerOvertime', 'reminderTarget',
   ],
   array: ['workdays'],

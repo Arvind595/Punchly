@@ -1,5 +1,5 @@
 const TodayForm = (() => {
-  function connect({ todayView, currentDay, dayInputs, selectedDay, shiftMode, dayLeaveType, dayLeaveDays, shiftTarget, dayNotes,
+  function connect({ todayView, currentDay, dayInputs, selectedDay, shiftMode, dayLeaveType, dayLeaveDays, dayHalfLeave, shiftTarget, dayNotes,
     settings, logInput, toMinutes, formatClock, readPunches, setText, measureDay, displayClock, formatDuration,
     formatDate, offsetDate, lunchPolicy }) {
     function renderDayHeading() {
@@ -21,6 +21,9 @@ const TodayForm = (() => {
       shiftMode.value = mode;
       dayLeaveType.value = draft?.leaveType ?? record?.leaveType ?? '';
       dayLeaveDays.value = (draft?.leaveDays ?? record?.leaveDays) === 0.5 ? '0.5' : '1';
+      // A half-day leave keeps its category when the day type changes to a worked half day.
+      const leave = draft?.mode ? draft : record;
+      dayHalfLeave.value = leave?.leaveDays === 0.5 ? leave.leaveType ?? '' : 'none';
       const hasShiftTarget = toMinutes(savedTarget) > 0;
       shiftTarget.value = hasShiftTarget ? savedTarget : settings.targetShift;
       dayNotes.value = Shift.holidayNotes(draft?.notes ?? record?.notes, date);
@@ -41,6 +44,7 @@ const TodayForm = (() => {
       document.getElementById('punchDetails').hidden = dayOff;
       document.getElementById('workHolidayBtn').hidden = !holidayView;
       document.getElementById('dayLeaveFields').hidden = mode !== 'leave';
+      document.getElementById('dayHalfLeaveField').hidden = !half || Boolean(holiday);
       document.querySelectorAll('[data-lunch-punch]').forEach(group => { group.hidden = half; });
       setText(document.getElementById('punchInLabel'), half ? 'Start punch' : 'Morning in');
       setText(document.getElementById('punchOutLabel'), half ? 'End punch' : 'Evening out');

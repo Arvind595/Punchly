@@ -6,7 +6,8 @@ const Audit = (() => {
   };
 
   function leaveFields({ mode, leaveType, leaveDays }) {
-    return mode === 'leave' ? { leaveType: leaveType || 'uncategorized', leaveDays: leaveDays ?? 1 } : { leaveType: '', leaveDays: '' };
+    const days = Shift.leaveDays({ mode, leaveDays });
+    return days ? { leaveType: leaveType || 'uncategorized', leaveDays: days } : { leaveType: '', leaveDays: '' };
   }
 
   function track(audit, before, after, now = new Date(), editingNotes = false) {

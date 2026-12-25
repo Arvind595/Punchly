@@ -1,5 +1,5 @@
 const StatsView = (() => {
-  function connect({ readDayEntries, workdays, localDateKey, formatDate, formatDuration, setText, showLeaveBalances }) {
+  function connect({ readDayEntries, trackedSince, workdays, localDateKey, formatDate, formatDuration, setText, showLeaveBalances }) {
     const statsRange = document.getElementById('statsRange');
     const statsCustomRange = document.getElementById('statsCustomRange');
     const statsFrom = document.getElementById('statsFrom');
@@ -33,7 +33,7 @@ const StatsView = (() => {
     function statisticsDays(start, end, now) {
       return readDayEntries(Statistics.datesBetween(start, end), now).map(entry => ({
         ...entry, target: entry.analyticsTarget, state: Statistics.classify(entry, workdays())
-      }));
+      })).filter(entry => entry.state !== 'untracked');
     }
 
     function statisticsChart(period, days, now) {
@@ -93,7 +93,7 @@ const StatsView = (() => {
         ['Worst week', current.worstWeek ? `${formatDuration(current.worstWeek.total)} · Week of ${formatDate(current.worstWeek.date)}` : '—'],
         ['Highest overtime day', current.highestOvertime ? datedHours({ ...current.highestOvertime, total: current.highestOvertime.extra }) : '—'],
         ['Incomplete shifts', current.counts.incomplete], ['No-punch days', current.counts['no-punch']],
-        ['Leave days', current.counts.leave + current.counts['half-leave'] * 0.5], ['Holidays', current.counts.holiday]
+        ['Leave days', current.leaveDays], ['Holidays', current.counts.holiday]
       ]);
     }
 
@@ -112,9 +112,7 @@ const StatsView = (() => {
           customStatsPeriod = Statistics.customPeriod(statsFrom.value, statsTo.value, today);
         }
       }
-      const first = range === 'all' ? [
-        ...PunchlyStorage.getHistory().filter(record => record.kind === 'daily').map(record => record.date), ...Object.keys(PunchlyStorage.getDrafts())
-      ].filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today && Number.isFinite(Date.parse(date))).sort()[0] || today : today;
+      const first = range === 'all' ? trackedSince(today) : today;
       const period = range === 'custom' ? customStatsPeriod : Statistics.period(range, today, first);
       const days = statisticsDays(period.start, period.through, now);
       const current = Statistics.summarize(days);

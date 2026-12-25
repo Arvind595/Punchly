@@ -43,8 +43,8 @@
       ],
       "optionalLeaves": [
         { "date": "26-03-2027", "name": "Good Friday" },
-        { "date": "26-05-2027", "name": "Bakrid" },
-        { "date": "10-08-2027", "name": "Krishna Jayanti" }
+        { "date": "17-05-2027", "name": "Bakrid" },
+        { "date": "25-08-2027", "name": "Krishna Jayanti" }
       ]
     }
   }

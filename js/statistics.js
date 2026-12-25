@@ -56,11 +56,11 @@ const Statistics = (() => {
   }
 
   function customPeriod(start, end, today) {
-    const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= '0001-01-01' &&
+    const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= Shift.minDate &&
       Number.isFinite(date(value).getTime()) && key(date(value)) === value;
     if (!validDate(start) || !validDate(end) || start > end || end > today) return null;
     const previousStart = shiftDate(start, -daysInRange(start, end));
-    const previous = previousStart >= '0001-01-01' ? { start: previousStart, end: shiftDate(start, -1) } : null;
+    const previous = previousStart >= Shift.minDate ? { start: previousStart, end: shiftDate(start, -1) } : null;
     return { range: 'custom', start, end, through: end, previous };
   }
 
@@ -71,23 +71,25 @@ const Statistics = (() => {
 
   function classify(entry, workdays) {
     const punched = Shift.hasPunches(entry.punches);
-    if (entry.mode === 'leave') return entry.leaveDays === 0.5 ? 'half-leave' : 'leave';
+    // Leave balances skip scheduled holidays, so statistics count those dates as holidays too.
     if (entry.mode === 'holiday' || (!punched && (Shift.isSaturday(entry.mode) ||
         Shift.calendarHoliday(entry.date, workdays)))) return 'holiday';
+    if (entry.mode === 'leave' || (!punched && Shift.leaveDays(entry))) return Shift.leaveDays(entry) === 0.5 ? 'half-leave' : 'leave';
     if (punched) {
       if (!entry.complete || !Number.isFinite(entry.total)) return 'incomplete';
       return entry.mode === 'half' ? 'half' : 'completed';
     }
-    return workdays.includes(date(entry.date).getUTCDay()) ? 'no-punch' : 'day-off';
+    return Shift.emptyDayState(entry.date, workdays, entry.untracked);
   }
 
   function summarize(days) {
     const counts = Object.fromEntries(Object.keys(labels).map(state => [state, 0]));
     const weeks = new Map();
-    let total = 0, overtime = 0, eligible = 0, met = 0;
+    let total = 0, overtime = 0, eligible = 0, met = 0, leaveDays = 0;
     let longest, shortest, highestOvertime;
     for (const day of days) {
       counts[day.state]++;
+      if (day.state !== 'holiday' && !day.holiday) leaveDays += Shift.leaveDays(day);
       if (!isWorkedDay(day.state)) continue;
       total += day.total;
       if (!longest || day.total > longest.total) longest = day;
@@ -108,7 +110,7 @@ const Statistics = (() => {
       if (!worstWeek || minutes < worstWeek.total) worstWeek = { date: start, total: minutes };
     }
     const completed = counts.completed + counts.half;
-    return { counts, completed, total, overtime, eligible, met, rate: eligible ? met / eligible : null,
+    return { counts, leaveDays, completed, total, overtime, eligible, met, rate: eligible ? met / eligible : null,
       average: completed ? Math.round(total / completed) : null,
       longest, shortest, bestWeek, worstWeek, highestOvertime };
   }

@@ -49,6 +49,34 @@ test('regular holidays are named and working on them still counts toward attenda
   assert.equal(Shift.calendarHoliday('2026-11-14'), '')
 })
 
+test('Dates and Stats agree on days off, days before tracking, and leave on a holiday', () => {
+  const weekdays = [1, 2, 3, 4, 5]
+  const both = (date, entry) => [Attendance.stateFor(date, '2026-12-31', entry, weekdays), Stats.classify({ date, ...entry }, weekdays)]
+  assert.deepEqual(both('2026-11-28'), ['day-off', 'day-off'])
+  assert.deepEqual(both('2026-11-27'), ['no-punch', 'no-punch'])
+  assert.deepEqual(both('2026-11-27', { untracked: true }), ['untracked', 'untracked'])
+  assert.equal(Stats.classify({ date: '2026-08-15', mode: 'leave' }, weekdays), 'holiday')
+})
+
+test('a half day worked with half-day leave counts as work and as half a day of leave', () => {
+  const day = { date: '2026-11-24', mode: 'half', leaveDays: 0.5, complete: true, total: 250, target: 250,
+    punches: { morningIn: '09:00', eveningOut: '13:10' } }
+  day.state = Stats.classify(day, workdays)
+  assert.equal(day.state, 'half')
+  const summary = Stats.summarize([day])
+  assert.deepEqual([summary.leaveDays, summary.completed, summary.average], [0.5, 1, 250])
+  assert.match(Shift.recordStatus({ ...day, kind: 'daily', out: '13:10', targetMet: true }), /^Half-day leave · Target met$/)
+})
+
+test('an open shift continues past midnight until 05:00, or longer when its target is after midnight', () => {
+  const day = (morningIn, lunchOut = '') => ({ mode: 'full', baseTarget: 500, lunchLimit: 45, minimumLunch: true, punches: { morningIn, lunchOut } })
+  assert.equal(Shift.continuesOvernight(day('09:00'), 1470), true)
+  assert.equal(Shift.continuesOvernight(day('09:00'), 1740), false)
+  assert.equal(Shift.continuesOvernight(day('09:00', '13:00'), 1860), false)
+  assert.equal(Shift.continuesOvernight(day('20:00'), 1860), true)
+  assert.equal(Shift.continuesOvernight({ ...day('20:00'), punches: { morningIn: '20:00', eveningOut: '04:00' } }, 1860), false)
+})
+
 test('half days have their own breakdown category and count once toward hours, averages, and targets', () => {
   const half = { date: '2026-11-24', mode: 'half', complete: true, total: 250, target: 250,
     punches: { morningIn: '09:00', eveningOut: '13:10' } }
@@ -159,7 +187,8 @@ test('custom dates include both ends and compare with the preceding range of equ
   assert.equal(daily.grain, 'day')
   assert.deepEqual(Array.from(daily.rows, row => row.minutes), [480, 0, 0, 0, 300])
   assert.equal(Stats.customPeriod(today, today, today).previous.start, '2026-11-23')
-  assert.equal(Stats.customPeriod('0001-01-01', '0001-01-02', today).previous, null)
+  assert.equal(Stats.customPeriod('2000-01-01', '2000-01-02', today).previous, null)
+  assert.equal(Stats.customPeriod('1999-12-31', today, today), null)
   assert.equal(Stats.customPeriod(today, '2026-11-25', today), null)
   assert.equal(Stats.customPeriod(today, '2026-11-23', today), null)
   assert.equal(Stats.customPeriod('', today, today), null)

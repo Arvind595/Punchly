@@ -21,4 +21,6 @@ Listed holidays mark unworked dates as holidays. Optional leave appears on the c
 
 After editing the file, run `npm run release:sync` to refresh the bundled copy used when opening the local HTML file, then run `npm test` to validate the calendar. A holiday-only edit needs no app version bump. On the hosted app or localhost, Punchly checks for updates on open, every 15 minutes while visible, when back online, and on manual refresh. It keeps the last valid calendar available offline.
 
+The release check compares each year with the one before. Lunar festivals should return after about 354 days, or about 384 days for Hindu festivals in a leap-month year. Good Friday is checked against the date of Easter, and other movable dates against a three-week range. A festival missing from the earlier year cannot be compared, so the 2027 Krishna Jayanti date has no automatic check. Always confirm dates against the approved list.
+
 In **Dates**, expand **Holidays** to see the displayed year's dates, weekdays, and optional leave. Choose **Download [year] holiday calendar (PNG)** below the lists to export those details with the approver and approval date. A missing approval is shown as **Approval not recorded**.

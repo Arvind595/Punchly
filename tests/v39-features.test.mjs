@@ -6,7 +6,7 @@ import { holidayWarnings } from '../scripts/holiday-check.mjs'
 
 function classic(file, name, context = {}) {
   return runInNewContext(`${readFileSync(`js/${file}.js`, 'utf8')}\n${name}`, {
-    TextEncoder, TextDecoder, crypto, btoa, atob, ...context,
+    TextEncoder, TextDecoder, crypto, btoa, atob, ...(name === 'LeaveBalances' ? { Shift: classic('shift', 'Shift') } : {}), ...context,
   })
 }
 
@@ -40,11 +40,13 @@ test('half-day leave and comp-off use holiday exclusions, target thresholds, and
     record('2027-01-04', 'leave', { leaveType: 'casual', leaveDays: 0.5 }),
     record('2027-01-05', 'leave', { leaveType: 'casual' }),
     record('2027-01-06', 'leave'),
+    record('2027-01-07', 'half', { ...completed(250, 250), leaveType: 'sick', leaveDays: 0.5 }),
+    record('2027-01-08', 'half', completed(250, 250)),
   ]
   const rows = Object.fromEntries(tool.summarize('2027', records, { casual: 0.5 }, date => calendar.has(date)))
   assert.equal(rows['Casual leave'], '1 over quota · 1.5 of 0.5 used or reserved')
   assert.equal(rows['Comp-off'], '0.5 remaining · 0 earned this year · 1 used or reserved')
-  assert.equal(rows['Sick leave'], '0 used or reserved · No quota set')
+  assert.equal(rows['Sick leave'], '0.5 used or reserved · No quota set')
   assert.equal(rows['Uncategorized leave'], '1')
 })
 
@@ -144,8 +146,13 @@ test('holiday check detects missing upcoming coverage and a bad Good Friday date
   years.set('2027', calendar(2027))
   assert.deepEqual(holidayWarnings(years, new Date('2026-11-30')), [
     'Good Friday is listed as 2027-03-15. The Gregorian date is 2027-03-26.',
-    'Diwali moves by more than three weeks between 2026-10-01 and 2027-11-12. Verify the approved date.',
+    'Diwali falls 407 days after 2026-10-01, on 2027-11-12. Expected about 354 or 384 days. Verify the approved date.',
   ])
+  const list = (...rows) => ({ holidays: new Map(rows), optionalLeaves: new Map() })
+  const pair = (first, second, name) => holidayWarnings(new Map([['2026', list([first, name])], ['2027', list([second, name])]]), new Date('2026-10-01'))
+  assert.deepEqual(pair('2026-05-27', '2027-05-17', 'Bakrid'), [])
+  assert.match(pair('2026-05-27', '2027-05-26', 'Bakrid')[0], /364 days/)
+  assert.deepEqual(pair('2026-03-19', '2027-04-07', 'Ugadi'), [])
 })
 
 test('update polling uses version.json and reloads only after the user chooses Reload', async () => {

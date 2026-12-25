@@ -2,7 +2,7 @@ const Attendance = (() => {
   const labels = {
     completed: 'Completed workday', 'no-punch': 'No punch', leave: 'Leave', holiday: 'Holiday',
     sat1: '1st Saturday', sat3: '3rd Saturday', half: 'Half day', upcoming: 'Upcoming',
-    incomplete: 'Incomplete shift', draft: 'Draft', optional: 'Optional leave'
+    incomplete: 'Incomplete shift', draft: 'Draft', optional: 'Optional leave', 'day-off': 'Day off', untracked: 'Before your first record'
   };
   const asDate = date => new Date(`${date}T12:00:00`);
   const byId = /** @type {Document['getElementById']} */ (id => document.getElementById(id));
@@ -21,7 +21,7 @@ const Attendance = (() => {
     if (date > today) return sundayHoliday ? 'holiday' : saturday || 'upcoming';
     if (entry?.mode === 'half' && hasPunches) return 'half';
     if (saturday) return saturday;
-    if (!hasPunches) return sundayHoliday ? 'holiday' : 'no-punch';
+    if (!hasPunches) return sundayHoliday ? 'holiday' : Shift.emptyDayState(date, workdays, entry?.untracked);
     if (entry?.isDraft) return 'draft';
     if (entry?.complete) return 'completed';
     return 'incomplete';
@@ -182,7 +182,8 @@ const Attendance = (() => {
       byId('calendarSelectedDate').textContent = fullDate.format(date);
       byId('calendarSelectedDateCompact').textContent = `${parts.weekday}, ${parts.day}-${parts.month}-${parts.year}`;
       const leaveLabel = entry?.leaveDays === 0.5 ? 'Half-day leave' : 'Leave';
-      const statusLabel = status === 'leave' ? `${leaveLabel}${reserved ? ' reserved' : ''}` : labels[status];
+      const statusLabel = status === 'leave' ? `${leaveLabel}${reserved ? ' reserved' : ''}` :
+        entry?.mode === 'half' && Shift.leaveDays(entry) ? `${labels[status]} · Half-day leave` : labels[status];
       byId('calendarSelectedStatus').textContent = ` · ${statusLabel}${detail}`;
       const punches = entry?.mode ? describePunches(entry).join(' · ') : '';
       const punchLine = byId('calendarPunches');

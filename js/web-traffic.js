@@ -19,9 +19,14 @@
     else referrer = 'https://external-referrer.invalid/';
   } catch { /* Direct traffic or a browser-hidden referrer. */ }
   let relayed = 0;
+  // Settings → About & help can turn measurement off. The public totals below stay readable.
+  function applyChoice() {
+    if (!PunchlyStorage.getSettings().websiteAnalytics) frame.remove();
+    else if (!frame.isConnected) document.body.append(frame);
+  }
   window.addEventListener('message', event => {
     const data = event.data;
-    if (event.origin !== 'null' || event.source !== frame.contentWindow || relayed >= 4 ||
+    if (event.origin !== 'null' || event.source !== frame.contentWindow || !frame.isConnected || relayed >= 4 ||
         data?.type !== 'punchly-traffic-measurement' || typeof data.payload !== 'string' || data.payload.length > 16384) return;
     let report;
     try { report = JSON.parse(data.payload); } catch { return; }
@@ -35,7 +40,9 @@
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report)
     }).catch(() => {});
   });
-  document.body.append(frame);
+  applyChoice();
+  document.getElementById('websiteAnalytics').addEventListener('change', applyChoice);
+  for (const type of ['storage', 'punchly:backup-imported', 'punchly:settings-imported']) window.addEventListener(type, applyChoice);
 
   const panel = document.getElementById('webTraffic');
   const status = document.getElementById('webTrafficStatus');
